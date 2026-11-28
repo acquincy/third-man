@@ -1,4 +1,4 @@
-import { adaptCsvRowsToPlayers, parseCsvText } from '../lib/csvAdapter';
+import { adaptCsvRowsToPlayers, formatShortClubName, parseCsvText } from '../lib/csvAdapter';
 import {
   buildRoleBenchmark,
   getMetricValue,
@@ -87,7 +87,7 @@ export async function getPlayers(filters: PlayerFilterOptions = {}): Promise<Pla
     if (league !== 'ALL' && p.league !== league) return false;
     if (squad !== 'ALL' && p.squad !== squad) return false;
     if (q) {
-      const hay = `${p.name} ${p.squad} ${p.league} ${p.nation} ${p.rawPos} ${p.roleGroup}`.toLowerCase();
+      const hay = `${p.name} ${p.squad} ${formatShortClubName(p.squad)} ${p.league} ${p.nation} ${p.rawPos} ${p.roleGroup}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;

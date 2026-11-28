@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Search, Scale, X } from 'lucide-react';
+import { formatShortClubName } from '../lib/csvAdapter';
 import type { Player } from '../types/player';
 
 interface CommandSearchModalProps {
@@ -40,7 +41,7 @@ export function CommandSearchModal({
     }
     return players
       .filter((p) => {
-        const hay = `${p.name} ${p.squad} ${p.league} ${p.nation} ${p.roleGroup}`.toLowerCase();
+        const hay = `${p.name} ${p.squad} ${formatShortClubName(p.squad)} ${p.league} ${p.nation} ${p.roleGroup}`.toLowerCase();
         return hay.includes(q);
       })
       .sort((a, b) => {
@@ -141,7 +142,7 @@ export function CommandSearchModal({
                         {player.name}
                       </div>
                       <div className="text-xs text-[#9898A0] truncate mt-0.5">
-                        {player.squad} · {player.league} · {player.roleGroup}
+                        {formatShortClubName(player.squad)} · {player.league} · {player.roleGroup}
                       </div>
                     </div>
                     <div className="font-mono text-xs tabular-nums text-[#9898A0] shrink-0">

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Search, Scale, X } from 'lucide-react';
+import { Search } from 'lucide-react';
 import { BrandMark } from './components/BrandMark';
 import { CommandSearchModal } from './components/CommandSearchModal';
 import { DossierView } from './components/DossierView';
@@ -18,22 +18,13 @@ import type {
   FilterMetadata,
   MetricDefinition,
   Player,
-  StatMode,
 } from './types/player';
 
 type ActiveTab = 'index' | 'dossier' | 'verdict';
 
-const MIN_MINUTES_OPTIONS = [
-  { value: 450, label: '450+ mins' },
-  { value: 700, label: '700+ mins' },
-  { value: 900, label: '900+ mins' },
-  { value: 0, label: 'All mins' },
-];
-
 export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('index');
-  const [mode, setMode] = useState<StatMode>('per90');
-  const [minMinutes, setMinMinutes] = useState<number>(450);
+  const [minMinutes] = useState<number>(0);
 
   const [allPlayers, setAllPlayers] = useState<Player[]>([]);
   const [metricsById, setMetricsById] = useState<Record<string, MetricDefinition>>({});
@@ -46,8 +37,8 @@ export default function App() {
   const [playerA, setPlayerA] = useState<Player | null>(null);
   const [playerB, setPlayerB] = useState<Player | null>(null);
 
-  // Subtle staged compare toast when queueing from Index
-  const [stagedPlayer, setStagedPlayer] = useState<Player | null>(null);
+  // Max 2 players staged in the Index bottom Compare tray
+  const [compareTray, setCompareTray] = useState<Player[]>([]);
 
   const [searchOpen, setSearchOpen] = useState(false);
   const [exportPayload, setExportPayload] = useState<ExportCardPayload | null>(null);
@@ -124,25 +115,35 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
-  const handleQueueCompareFromIndex = useCallback(
-    (player: Player) => {
-      if (!stagedPlayer) {
-        setStagedPlayer(player);
-        setPlayerA(player);
-        return;
+  const handleToggleCompareTray = useCallback((player: Player) => {
+    setCompareTray((prev) => {
+      const exists = prev.some((p) => p.id === player.id);
+      if (exists) {
+        return prev.filter((p) => p.id !== player.id);
       }
-      if (stagedPlayer.id === player.id) {
-        setStagedPlayer(null);
-        return;
+      if (prev.length < 2) {
+        return [...prev, player];
       }
-      setPlayerA(stagedPlayer);
-      setPlayerB(player);
-      setStagedPlayer(null);
-      setActiveTab('verdict');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    },
-    [stagedPlayer]
-  );
+      // Replace second slot when 2 are already queued
+      return [prev[0], player];
+    });
+  }, []);
+
+  const handleRemoveFromTray = useCallback((playerId: string) => {
+    setCompareTray((prev) => prev.filter((p) => p.id !== playerId));
+  }, []);
+
+  const handleClearTray = useCallback(() => {
+    setCompareTray([]);
+  }, []);
+
+  const handleLaunchVerdictFromTray = useCallback(() => {
+    if (compareTray.length < 2) return;
+    setPlayerA(compareTray[0]);
+    setPlayerB(compareTray[1]);
+    setActiveTab('verdict');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [compareTray]);
 
   const handleCompareFromDossier = useCallback(
     (player: Player, opponent?: Player) => {
@@ -150,14 +151,12 @@ export default function App() {
       if (opponent) {
         setPlayerB(opponent);
       } else if (playerB && playerB.id === player.id) {
-        // Pick a strong peer in the same role so we don't compare a player against themselves
         const alt =
           allPlayers.find(
             (p) => p.id !== player.id && p.roleGroup === player.roleGroup && p.minutes >= 450
           ) || allPlayers.find((p) => p.id !== player.id);
         if (alt) setPlayerB(alt);
       }
-      setStagedPlayer(null);
       setActiveTab('verdict');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     },
@@ -167,7 +166,6 @@ export default function App() {
   const handleAssignCompareSlot = useCallback((player: Player, slot: 'A' | 'B') => {
     if (slot === 'A') setPlayerA(player);
     else setPlayerB(player);
-    setStagedPlayer(null);
     setActiveTab('verdict');
   }, []);
 
@@ -222,57 +220,12 @@ export default function App() {
             })}
           </nav>
 
-          {/* Right: Per 90 / Totals Toggle + Min. Minutes + Cmd/Ctrl+K Trigger */}
+          {/* Right: Cmd/Ctrl+K Trigger */}
           <div className="flex items-center gap-2 shrink-0">
-            {/* Per 90 / Totals Segmented Control */}
-            <div
-              className="hidden sm:inline-flex items-center p-1 bg-[#19191C] border border-white/[0.08] rounded-lg h-9"
-              role="group"
-              aria-label="Stat calculation mode"
-            >
-              <button
-                type="button"
-                onClick={() => setMode('per90')}
-                className={`px-2.5 h-7 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap ${
-                  mode === 'per90'
-                    ? 'bg-[#232327] text-[#EDEDED] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                    : 'text-[#9898A0] hover:text-[#EDEDED]'
-                }`}
-              >
-                Per 90
-              </button>
-              <button
-                type="button"
-                onClick={() => setMode('total')}
-                className={`px-2.5 h-7 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap ${
-                  mode === 'total'
-                    ? 'bg-[#232327] text-[#EDEDED] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                    : 'text-[#9898A0] hover:text-[#EDEDED]'
-                }`}
-              >
-                Totals
-              </button>
-            </div>
-
-            {/* Min. Minutes Threshold Selector */}
-            <select
-              value={minMinutes}
-              onChange={(e) => setMinMinutes(Number(e.target.value))}
-              aria-label="Minimum minutes threshold"
-              className="hidden md:block h-9 px-3 bg-[#19191C] border border-white/[0.08] focus:border-[#10B981] rounded-lg text-xs font-mono text-[#EDEDED] focus:outline-none cursor-pointer transition-colors duration-150"
-            >
-              {MIN_MINUTES_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-
-            {/* Quick Cmd/Ctrl+K Search Trigger */}
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
-              className="inline-flex items-center gap-2 h-9 px-3 bg-[#19191C] hover:bg-[#232327] border border-white/[0.08] hover:border-white/[0.14] rounded-lg text-xs text-[#9898A0] hover:text-[#EDEDED] transition-colors duration-150 whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-2 h-9 px-3 bg-[#19191C] hover:bg-[#232327] border border-white/[0.08] hover:border-white/[0.14] rounded-lg text-xs text-[#9898A0] hover:text-[#EDEDED] transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60"
               aria-label="Quick search players (Command K)"
             >
               <Search className="w-4 h-4" strokeWidth={1.5} />
@@ -284,42 +237,6 @@ export default function App() {
           </div>
         </div>
       </header>
-
-      {/* Mobile Secondary Control Strip (keeps header single-row on narrow screens) */}
-      <div className="sm:hidden border-b border-white/[0.08] bg-[#0F0F11] px-4 py-2 flex items-center justify-between gap-2">
-        <div className="inline-flex items-center p-1 bg-[#19191C] border border-white/[0.08] rounded-lg">
-          <button
-            type="button"
-            onClick={() => setMode('per90')}
-            className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors duration-150 ${
-              mode === 'per90' ? 'bg-[#232327] text-[#EDEDED]' : 'text-[#9898A0]'
-            }`}
-          >
-            Per 90
-          </button>
-          <button
-            type="button"
-            onClick={() => setMode('total')}
-            className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors duration-150 ${
-              mode === 'total' ? 'bg-[#232327] text-[#EDEDED]' : 'text-[#9898A0]'
-            }`}
-          >
-            Totals
-          </button>
-        </div>
-        <select
-          value={minMinutes}
-          onChange={(e) => setMinMinutes(Number(e.target.value))}
-          aria-label="Minimum minutes threshold"
-          className="px-3 py-1.5 bg-[#19191C] border border-white/[0.08] rounded-lg text-xs font-mono text-[#EDEDED]"
-        >
-          {MIN_MINUTES_OPTIONS.map((opt) => (
-            <option key={opt.value} value={opt.value}>
-              {opt.label}
-            </option>
-          ))}
-        </select>
-      </div>
 
       {/* Main Content Container */}
       <main className="flex-1 w-full max-w-[1360px] mx-auto px-4 sm:px-6 py-6 sm:py-8">
@@ -337,21 +254,20 @@ export default function App() {
           <>
             {activeTab === 'index' && (
               <IndexView
-                mode={mode}
-                minMinutes={minMinutes}
                 metricsById={metricsById}
                 metadata={metadata}
-                compareQueueAId={stagedPlayer?.id ?? null}
-                compareQueueBId={null}
+                compareTray={compareTray}
                 onOpenDossier={handleOpenDossier}
-                onQueueCompare={handleQueueCompareFromIndex}
+                onToggleCompare={handleToggleCompareTray}
+                onRemoveFromTray={handleRemoveFromTray}
+                onClearTray={handleClearTray}
+                onLaunchVerdict={handleLaunchVerdictFromTray}
               />
             )}
 
             {activeTab === 'dossier' && selectedDossierPlayer && (
               <DossierView
                 player={selectedDossierPlayer}
-                mode={mode}
                 minMinutes={minMinutes}
                 metricsById={metricsById}
                 hasXG={hasXG}
@@ -370,7 +286,6 @@ export default function App() {
                 playerA={playerA}
                 playerB={playerB}
                 matchups={matchups}
-                mode={mode}
                 minMinutes={minMinutes}
                 metricsById={metricsById}
                 onSelectPlayerA={setPlayerA}
@@ -383,39 +298,6 @@ export default function App() {
           </>
         )}
       </main>
-
-      {/* Staged 1v1 Compare Floating Bar (when 1 player queued from Index) */}
-      {stagedPlayer && activeTab === 'index' && (
-        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 px-4 py-2.5 bg-[#19191C]/95 backdrop-blur-md border border-[#10B981]/50 rounded-xl shadow-[0_8px_24px_rgba(0,0,0,0.45)] flex items-center gap-4 max-w-[92vw]">
-          <div className="flex items-center gap-2.5 text-xs min-w-0">
-            <Scale className="w-4 h-4 text-[#10B981] shrink-0" strokeWidth={1.5} />
-            <span className="text-[#EDEDED] font-medium truncate">{stagedPlayer.name}</span>
-            <span className="text-[#9898A0] hidden sm:inline whitespace-nowrap">
-              staged · select a second player to compare
-            </span>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                setStagedPlayer(null);
-                setActiveTab('verdict');
-              }}
-              className="px-3 py-1.5 text-xs font-medium bg-[#10B981] text-[#111113] rounded-lg hover:bg-[#14C98E] transition-colors duration-150 whitespace-nowrap"
-            >
-              Open Verdict
-            </button>
-            <button
-              type="button"
-              onClick={() => setStagedPlayer(null)}
-              className="p-1.5 text-[#9898A0] hover:text-[#EDEDED] rounded-lg transition-colors duration-150"
-              aria-label="Clear compare staging"
-            >
-              <X className="w-4 h-4" strokeWidth={1.5} />
-            </button>
-          </div>
-        </div>
-      )}
 
       {/* Quiet Editorial Footer */}
       <footer className="border-t border-white/[0.08] py-4 px-4 sm:px-6 text-xs text-[#7E7E85]">

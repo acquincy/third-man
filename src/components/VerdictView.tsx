@@ -4,6 +4,7 @@ import {
   buildVerdictRows,
   type ExportCardPayload,
 } from '../lib/cardRenderer';
+import { formatShortClubName } from '../lib/csvAdapter';
 import {
   computePercentileRank,
   getComparisonMetrics,
@@ -24,7 +25,6 @@ interface VerdictViewProps {
   playerA: Player;
   playerB: Player;
   matchups: CuratedMatchup[];
-  mode: StatMode;
   minMinutes: number;
   metricsById: Record<string, MetricDefinition>;
   onSelectPlayerA: (player: Player) => void;
@@ -39,7 +39,6 @@ export function VerdictView({
   playerA,
   playerB,
   matchups,
-  mode,
   minMinutes,
   metricsById,
   onSelectPlayerA,
@@ -48,6 +47,7 @@ export function VerdictView({
   onOpenDossier,
   onExportCard,
 }: VerdictViewProps) {
+  const [mode, setMode] = useState<StatMode>('total');
   const [expandedMetrics, setExpandedMetrics] = useState(false);
   const [benchmarkA, setBenchmarkA] = useState<RoleBenchmark | null>(null);
   const [benchmarkB, setBenchmarkB] = useState<RoleBenchmark | null>(null);
@@ -125,12 +125,42 @@ export function VerdictView({
           </p>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {/* Local Totals / Per 90 Toggle */}
+          <div
+            className="inline-flex items-center gap-1 p-1 bg-[#19191C] border border-white/[0.08] rounded-lg h-9"
+            role="group"
+            aria-label="Verdict stat calculation mode"
+          >
+            <button
+              type="button"
+              onClick={() => setMode('total')}
+              className={`px-3 h-7 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60 ${
+                mode === 'total'
+                  ? 'bg-[#232327] text-[#EDEDED] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                  : 'text-[#9898A0] hover:text-[#EDEDED]'
+              }`}
+            >
+              Totals
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode('per90')}
+              className={`px-3 h-7 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60 ${
+                mode === 'per90'
+                  ? 'bg-[#232327] text-[#EDEDED] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                  : 'text-[#9898A0] hover:text-[#EDEDED]'
+              }`}
+            >
+              Per 90
+            </button>
+          </div>
+
           <div className="inline-flex items-center gap-1 p-1 bg-[#19191C] border border-white/[0.08] rounded-lg h-9">
             <button
               type="button"
               onClick={() => setExpandedMetrics(false)}
-              className={`px-3 h-7 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap ${
+              className={`px-3 h-7 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60 ${
                 !expandedMetrics
                   ? 'bg-[#232327] text-[#EDEDED] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
                   : 'text-[#9898A0] hover:text-[#EDEDED]'
@@ -141,7 +171,7 @@ export function VerdictView({
             <button
               type="button"
               onClick={() => setExpandedMetrics(true)}
-              className={`px-3 h-7 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap ${
+              className={`px-3 h-7 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60 ${
                 expandedMetrics
                   ? 'bg-[#232327] text-[#EDEDED] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
                   : 'text-[#9898A0] hover:text-[#EDEDED]'
@@ -166,7 +196,7 @@ export function VerdictView({
                 minMinutes,
               })
             }
-            className="inline-flex items-center gap-1.5 h-9 px-4 text-xs font-medium text-[#111113] bg-[#EDEDED] hover:bg-white rounded-lg transition-colors duration-150 whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 h-9 px-4 text-xs font-medium text-[#111113] bg-[#EDEDED] hover:bg-white rounded-lg transition-colors duration-150 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60"
           >
             <Download className="w-4 h-4" strokeWidth={1.5} />
             Export Card
@@ -226,7 +256,7 @@ export function VerdictView({
                 </div>
               </button>
               <div className="text-xs text-[#9898A0] mt-2 flex flex-wrap items-center gap-1.5">
-                <span className="text-[#EDEDED] font-medium">{playerA.squad}</span>
+                <span className="text-[#EDEDED] font-medium">{formatShortClubName(playerA.squad)}</span>
                 <span>·</span>
                 <span>{playerA.league}</span>
                 <span>·</span>
@@ -292,7 +322,7 @@ export function VerdictView({
                 </div>
               </button>
               <div className="text-xs text-[#9898A0] mt-2 flex flex-wrap items-center md:justify-end gap-1.5">
-                <span className="text-[#EDEDED] font-medium">{playerB.squad}</span>
+                <span className="text-[#EDEDED] font-medium">{formatShortClubName(playerB.squad)}</span>
                 <span>·</span>
                 <span>{playerB.league}</span>
                 <span>·</span>
@@ -517,7 +547,7 @@ function PlayerCombobox({
       >
         <span className="text-[#7E7E85] font-mono shrink-0">{label}</span>
         <span className="text-[#EDEDED] font-medium truncate flex-1 text-left">
-          {selected.name} · {selected.squad}
+          {selected.name} · {formatShortClubName(selected.squad)}
         </span>
         <ChevronDown className="w-4 h-4 text-[#9898A0] shrink-0" strokeWidth={1.5} />
       </button>
@@ -560,7 +590,7 @@ function PlayerCombobox({
                   <div className="min-w-0">
                     <div className="text-xs font-medium text-[#EDEDED] truncate">{p.name}</div>
                     <div className="text-xs text-[#9898A0] truncate">
-                      {p.squad} · {p.roleGroup}
+                      {formatShortClubName(p.squad)} · {p.roleGroup}
                     </div>
                   </div>
                   <span className="font-mono text-xs text-[#9898A0] tabular-nums shrink-0">

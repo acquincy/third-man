@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, Download, Scale, Search } from 'lucide-react';
+import { formatShortClubName } from '../lib/csvAdapter';
 import {
   buildNarrativeCallouts,
   evaluatePlayerProfile,
@@ -17,7 +18,6 @@ import { RadarPlot, type RadarAxisPoint } from './RadarPlot';
 
 interface DossierViewProps {
   player: Player;
-  mode: StatMode;
   minMinutes: number;
   metricsById: Record<string, MetricDefinition>;
   hasXG: boolean;
@@ -58,7 +58,6 @@ const TIER_STYLES = {
 
 export function DossierView({
   player,
-  mode,
   minMinutes,
   metricsById,
   hasXG,
@@ -69,6 +68,7 @@ export function DossierView({
   onOpenSearch,
   onExportCard,
 }: DossierViewProps) {
+  const [mode, setMode] = useState<StatMode>('total');
   const [profile, setProfile] = useState<PercentileProfile | null>(null);
   const [peers, setPeers] = useState<Player[]>([]);
   const [loading, setLoading] = useState(true);
@@ -122,6 +122,8 @@ export function DossierView({
     return `${first}${last}`.toUpperCase();
   }, [player.firstName, player.lastName, player.name]);
 
+  const showPercentiles = mode === 'per90';
+
   return (
     <section aria-label={`Player Dossier for ${player.name}`} className="space-y-6">
       {/* Top Utility Row */}
@@ -129,17 +131,47 @@ export function DossierView({
         <button
           type="button"
           onClick={onBackToIndex}
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-[#9898A0] hover:text-[#EDEDED] transition-colors duration-150 whitespace-nowrap"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-[#9898A0] hover:text-[#EDEDED] transition-colors duration-150 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60 rounded-lg px-1 py-1"
         >
           <ArrowLeft className="w-4 h-4" strokeWidth={1.5} />
           Back to Index
         </button>
 
         <div className="flex flex-wrap items-center gap-2">
+          {/* Local Totals / Per 90 Toggle */}
+          <div
+            className="inline-flex items-center gap-1 p-1 bg-[#19191C] border border-white/[0.08] rounded-lg h-9"
+            role="group"
+            aria-label="Dossier stat calculation mode"
+          >
+            <button
+              type="button"
+              onClick={() => setMode('total')}
+              className={`px-3 h-7 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60 ${
+                mode === 'total'
+                  ? 'bg-[#232327] text-[#EDEDED] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                  : 'text-[#9898A0] hover:text-[#EDEDED]'
+              }`}
+            >
+              Totals
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode('per90')}
+              className={`px-3 h-7 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60 ${
+                mode === 'per90'
+                  ? 'bg-[#232327] text-[#EDEDED] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                  : 'text-[#9898A0] hover:text-[#EDEDED]'
+              }`}
+            >
+              Per 90
+            </button>
+          </div>
+
           <button
             type="button"
             onClick={onOpenSearch}
-            className="inline-flex items-center gap-1.5 h-9 px-3.5 text-xs font-medium text-[#9898A0] hover:text-[#EDEDED] bg-[#19191C] border border-white/[0.08] hover:border-white/[0.16] rounded-lg transition-colors duration-150 whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 h-9 px-3.5 text-xs font-medium text-[#9898A0] hover:text-[#EDEDED] bg-[#19191C] border border-white/[0.08] hover:border-white/[0.16] rounded-lg transition-colors duration-150 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60"
           >
             <Search className="w-4 h-4" strokeWidth={1.5} />
             Switch Player
@@ -147,7 +179,7 @@ export function DossierView({
           <button
             type="button"
             onClick={() => onComparePlayer(player)}
-            className="inline-flex items-center gap-1.5 h-9 px-3.5 text-xs font-medium text-[#EDEDED] bg-[#19191C] hover:bg-[#232327] border border-white/[0.08] hover:border-white/[0.16] rounded-lg transition-colors duration-150 whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 h-9 px-3.5 text-xs font-medium text-[#EDEDED] bg-[#19191C] hover:bg-[#232327] border border-white/[0.08] hover:border-white/[0.16] rounded-lg transition-colors duration-150 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60"
           >
             <Scale className="w-4 h-4 text-[#10B981]" strokeWidth={1.5} />
             Compare Player
@@ -159,7 +191,7 @@ export function DossierView({
               if (!profile) return;
               onExportCard({ kind: 'dossier', profile });
             }}
-            className="inline-flex items-center gap-1.5 h-9 px-4 text-xs font-medium text-[#111113] bg-[#EDEDED] hover:bg-white rounded-lg transition-colors duration-150 disabled:opacity-40 whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 h-9 px-4 text-xs font-medium text-[#111113] bg-[#EDEDED] hover:bg-white rounded-lg transition-colors duration-150 disabled:opacity-40 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60"
           >
             <Download className="w-4 h-4" strokeWidth={1.5} />
             Export Card
@@ -190,7 +222,7 @@ export function DossierView({
               </h1>
               <div className="flex flex-wrap items-center gap-2 text-xs text-[#9898A0] mt-3">
                 <span className="px-2.5 py-1 rounded-full bg-[#232327] text-[#EDEDED] font-medium">
-                  {player.squad}
+                  {formatShortClubName(player.squad)}
                 </span>
                 <span>{player.league}</span>
                 <span aria-hidden="true">·</span>
@@ -280,26 +312,42 @@ export function DossierView({
         </div>
       )}
 
-      {/* Main Analytical Grid: Role-Aware Percentile Bars + Shape Radar */}
+      {/* Main Analytical Grid: Role-Aware Breakdown + Shape Radar (Radar & Percentiles shown in Per 90 mode) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        {/* Percentile Breakdown Bars */}
-        <div className="lg:col-span-8 bg-[#19191C] border border-white/[0.08] rounded-2xl p-6 flex flex-col">
+        {/* Metric Breakdown Card */}
+        <div
+          className={`${
+            showPercentiles ? 'lg:col-span-8' : 'lg:col-span-12'
+          } bg-[#19191C] border border-white/[0.08] rounded-2xl p-6 flex flex-col`}
+        >
           <div className="flex flex-wrap items-baseline justify-between gap-2 pb-4 border-b border-white/[0.08]">
             <div>
               <h2 className="text-sm font-medium text-[#EDEDED]">
-                Positional Percentile Breakdown
+                {showPercentiles ? 'Positional Percentile Breakdown' : 'Season Totals Breakdown'}
               </h2>
               <p className="text-xs text-[#9898A0] mt-1">
-                Ranked 0–99 against{' '}
-                <span className="font-mono text-[#EDEDED] tabular-nums">
-                  {profile?.peerCount ?? '—'}
-                </span>{' '}
-                {player.roleGroup} peers ({minMinutes > 0 ? `${minMinutes}+ mins` : 'all mins'}) ·{' '}
-                {mode === 'per90' ? 'Per 90 rates' : 'Season totals'}
+                {showPercentiles ? (
+                  <>
+                    Ranked 0–99 against{' '}
+                    <span className="font-mono text-[#EDEDED] tabular-nums">
+                      {profile?.peerCount ?? '—'}
+                    </span>{' '}
+                    {player.roleGroup} peers ({minMinutes > 0 ? `${minMinutes}+ mins` : 'all mins'}) ·
+                    Per 90 rates
+                  </>
+                ) : (
+                  <>
+                    Raw season totals across{' '}
+                    <span className="font-mono text-[#EDEDED] tabular-nums">
+                      {player.minutes.toLocaleString('en-US')}
+                    </span>{' '}
+                    minutes ({player.roleGroup})
+                  </>
+                )}
               </p>
             </div>
             <div className="text-xs font-mono text-[#7E7E85] tabular-nums">
-              {mode === 'per90' ? 'Per 90' : 'Total'} · Percentile
+              {showPercentiles ? 'Per 90 · Percentile' : 'Season Total'}
             </div>
           </div>
 
@@ -313,6 +361,28 @@ export function DossierView({
               : profile.evaluations.map((ev) => {
                   const style = TIER_STYLES[ev.tier];
                   const pct = ev.percentile ?? 0;
+
+                  if (!showPercentiles) {
+                    return (
+                      <div
+                        key={ev.metric.id}
+                        className="py-3.5 flex items-center justify-between gap-4"
+                        title={ev.metric.description}
+                      >
+                        <div className="min-w-0">
+                          <div className="text-[13px] font-medium text-[#EDEDED] truncate">
+                            {ev.metric.label}
+                          </div>
+                          <div className="text-xs text-[#7E7E85] font-mono">
+                            {ev.metric.shortLabel}
+                          </div>
+                        </div>
+                        <div className="font-mono text-sm font-medium text-[#EDEDED] tabular-nums shrink-0">
+                          {ev.formattedValue}
+                        </div>
+                      </div>
+                    );
+                  }
 
                   return (
                     <div
@@ -360,18 +430,20 @@ export function DossierView({
           </div>
         </div>
 
-        {/* Right Column: Tactical Radar */}
-        <div className="lg:col-span-4 flex flex-col gap-6">
-          <div className="bg-[#19191C] border border-white/[0.08] rounded-2xl p-6 flex-1 flex flex-col justify-between">
-            <div className="pb-3 border-b border-white/[0.08] mb-3">
-              <h2 className="text-sm font-medium text-[#EDEDED]">Shape Profile</h2>
-              <p className="text-xs text-[#9898A0] mt-1">
-                Core {player.roleGroup} percentile polygon (dashed ring = 50th)
-              </p>
+        {/* Right Column: Tactical Radar (Per 90 mode only) */}
+        {showPercentiles && (
+          <div className="lg:col-span-4 flex flex-col gap-6">
+            <div className="bg-[#19191C] border border-white/[0.08] rounded-2xl p-6 flex-1 flex flex-col justify-between">
+              <div className="pb-3 border-b border-white/[0.08] mb-3">
+                <h2 className="text-sm font-medium text-[#EDEDED]">Shape Profile</h2>
+                <p className="text-xs text-[#9898A0] mt-1">
+                  Core {player.roleGroup} percentile polygon (dashed ring = 50th)
+                </p>
+              </div>
+              <RadarPlot points={radarPoints} nameA={player.lastName} />
             </div>
-            <RadarPlot points={radarPoints} nameA={player.lastName} />
           </div>
-        </div>
+        )}
       </div>
 
       {/* Positional Peers Table for instant 1v1 pivoting */}
@@ -403,7 +475,7 @@ export function DossierView({
                     {peer.name}
                   </div>
                   <div className="text-xs text-[#9898A0] mt-0.5 truncate">
-                    {peer.squad} · {peer.league} ·{' '}
+                    {formatShortClubName(peer.squad)} · {peer.league} ·{' '}
                     <span className="font-mono tabular-nums">{peer.minutes}&apos;</span>
                   </div>
                 </button>

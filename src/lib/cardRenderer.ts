@@ -5,6 +5,7 @@ import type {
   Player,
   StatMode,
 } from '../types/player';
+import { formatShortClubName } from './csvAdapter';
 import { formatMetricValue, getMetricValue } from './statsEngine';
 
 export type CardAspectRatio = '16:9' | '4:5';
@@ -251,7 +252,7 @@ function renderDossierCard(
 
   // Metadata row (unboxed editorial text)
   const metaParts = [
-    player.squad,
+    formatShortClubName(player.squad),
     player.league,
     `${player.rawPos} (${roleGroup})`,
     player.nationCode,
@@ -488,13 +489,13 @@ function renderVerdictCard(
   ctx.fillStyle = COLORS.muted;
   ctx.textAlign = 'left';
   ctx.fillText(
-    `${playerA.squad}  ·  ${playerA.roleGroup}  ·  ${playerA.minutes}'`,
+    `${formatShortClubName(playerA.squad)}  ·  ${playerA.roleGroup}  ·  ${playerA.minutes}'`,
     padX,
     surnameY + 24
   );
   ctx.textAlign = 'right';
   ctx.fillText(
-    `${playerB.squad}  ·  ${playerB.roleGroup}  ·  ${playerB.minutes}'`,
+    `${formatShortClubName(playerB.squad)}  ·  ${playerB.roleGroup}  ·  ${playerB.minutes}'`,
     w - padX,
     surnameY + 24
   );

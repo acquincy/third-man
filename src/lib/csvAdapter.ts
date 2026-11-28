@@ -110,6 +110,42 @@ export function cleanLeague(rawComp: string): string {
   return rawComp.replace(/^[a-z]{2,3}\s+/, '').trim();
 }
 
+const SHORT_CLUB_MAP: Record<string, string> = {
+  'Athletic Club': 'Athletic',
+  'Atlético Madrid': 'Atlético',
+  'Bayern Munich': 'Bayern',
+  'Celta Vigo': 'Celta',
+  'Coventry City': 'Coventry',
+  'Crystal Palace': 'Palace',
+  'Dep. A Coruña': 'Deportivo',
+  'Hamburger SV': 'Hamburg',
+  'Hull City': 'Hull',
+  'Ipswich Town': 'Ipswich',
+  'Leeds United': 'Leeds',
+  'Mainz 05': 'Mainz',
+  'Manchester City': 'Man City',
+  'Manchester Utd': 'Man Utd',
+  'Manchester United': 'Man Utd',
+  'Paderborn 07': 'Paderborn',
+  'Paris SG': 'PSG',
+  'Racing Sant': 'Racing',
+  'Racing Santander': 'Racing',
+  'Racing Strasbourg': 'Strasbourg',
+  'Rayo Vallecano': 'Rayo',
+  'Real Betis': 'Betis',
+  'Real Madrid': 'R. Madrid',
+  'Real Sociedad': 'Sociedad',
+  'Schalke 04': 'Schalke',
+  'Union Berlin': 'U. Berlin',
+  'Werder Bremen': 'Werder',
+};
+
+export function formatShortClubName(squad: string): string {
+  if (!squad) return 'Unknown';
+  if (SHORT_CLUB_MAP[squad]) return SHORT_CLUB_MAP[squad];
+  return squad;
+}
+
 export function parseNumericValue(raw: string | undefined): number | null {
   if (raw === undefined || raw === null) return null;
   const trimmed = raw.trim();
