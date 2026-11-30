@@ -154,16 +154,43 @@ const METRIC_CATALOG: MetricDefinition[] = [
   },
   {
     id: 'goalsPerShot',
-    label: 'Goals / Shot',
+    label: 'Goals per shot',
     shortLabel: 'G/Sh',
-    description: 'Shooting conversion efficiency per attempt',
+    description: 'Shooting conversion efficiency per attempt (season goals / shots)',
     category: 'shooting',
-    requiredColumns: ['G/Sh'],
+    requiredColumns: ['Gls', 'Sh'],
     supportsPer90: false,
     isRate: true,
     per90Format: 'decimal2',
     totalFormat: 'decimal2',
-    extractTotal: (p) => p.metrics['G/Sh'] ?? null,
+    extractTotal: (p) => {
+      const gls = p.metrics['Gls'];
+      const sh = p.metrics['Sh'];
+      if (gls === null || gls === undefined || sh === null || sh === undefined || sh <= 0) {
+        return null;
+      }
+      return gls / sh;
+    },
+  },
+  {
+    id: 'shotConversion',
+    label: 'Shot conversion',
+    shortLabel: 'G/Sh',
+    description: 'Percentage of shots converted into goals (season goals / shots)',
+    category: 'shooting',
+    requiredColumns: ['Gls', 'Sh'],
+    supportsPer90: false,
+    isRate: true,
+    per90Format: 'percent',
+    totalFormat: 'percent',
+    extractTotal: (p) => {
+      const gls = p.metrics['Gls'];
+      const sh = p.metrics['Sh'];
+      if (gls === null || gls === undefined || sh === null || sh === undefined || sh <= 0) {
+        return null;
+      }
+      return (gls / sh) * 100;
+    },
   },
   {
     id: 'goalsPerSot',
@@ -356,6 +383,20 @@ const METRIC_CATALOG: MetricDefinition[] = [
     per90Format: 'decimal2',
     totalFormat: 'integer',
     extractTotal: (p) => p.metrics['Saves'] ?? null,
+  },
+  {
+    id: 'goalsConceded',
+    label: 'Goals conceded',
+    shortLabel: 'GA',
+    description: 'Goals conceded while in goal (lower rate ranks higher)',
+    category: 'goalkeeping',
+    requiredColumns: ['GA'],
+    supportsPer90: true,
+    isRate: false,
+    lowerIsBetter: true,
+    per90Format: 'decimal2',
+    totalFormat: 'integer',
+    extractTotal: (p) => p.metrics['GA'] ?? null,
   },
   {
     id: 'cleanSheets',

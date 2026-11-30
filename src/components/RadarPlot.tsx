@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 export interface RadarAxisPoint {
   id: string;
@@ -15,17 +15,48 @@ interface RadarPlotProps {
   nameA: string;
   nameB?: string;
   size?: number;
+  highlightTopAxes?: number;
+  usePlainLabels?: boolean;
+  interactive?: boolean;
+  showLegend?: boolean;
 }
 
-export function RadarPlot({ points, nameA, nameB, size = 320 }: RadarPlotProps) {
+export function RadarPlot({
+  points,
+  nameA,
+  nameB,
+  size = 320,
+  highlightTopAxes = 0,
+  usePlainLabels = false,
+  interactive = true,
+  showLegend = true,
+}: RadarPlotProps) {
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
 
   const count = points.length;
+
+  const topAxisIndices = useMemo(() => {
+    if (!highlightTopAxes || highlightTopAxes <= 0 || count === 0) {
+      return new Set<number>();
+    }
+    return new Set(
+      points
+        .map((pt, idx) => ({ idx, pct: pt.pctA }))
+        .filter((item): item is { idx: number; pct: number } => item.pct !== null)
+        .sort((a, b) => b.pct - a.pct)
+        .slice(0, highlightTopAxes)
+        .map((item) => item.idx)
+    );
+  }, [points, highlightTopAxes, count]);
+
   if (count < 3) return null;
 
-  const cx = size / 2;
-  const cy = size / 2;
-  const maxR = size * 0.34;
+  // Give plain-language labels generous SVG padding so nothing clips or overlaps the polygon/markers
+  const viewW = usePlainLabels ? 480 : size;
+  const viewH = usePlainLabels ? 370 : size;
+  const cx = viewW / 2;
+  const cy = viewH / 2;
+  const maxR = usePlainLabels ? 94 : size * 0.34;
   const rings = [25, 50, 75, 100];
 
   const polarToXY = (index: number, pct: number) => {
@@ -34,6 +65,19 @@ export function RadarPlot({ points, nameA, nameB, size = 320 }: RadarPlotProps) 
     return {
       x: cx + r * Math.cos(angle),
       y: cy + r * Math.sin(angle),
+      angle,
+    };
+  };
+
+  const getLabelPos = (index: number) => {
+    const angle = (Math.PI * 2 * index) / count - Math.PI / 2;
+    const r = usePlainLabels
+      ? maxR + 22 + 12 * Math.pow(Math.abs(Math.sin(angle)), 2)
+      : maxR * 1.24;
+    return {
+      x: cx + r * Math.cos(angle),
+      y: cy + r * Math.sin(angle),
+      angle,
     };
   };
 
@@ -49,14 +93,19 @@ export function RadarPlot({ points, nameA, nameB, size = 320 }: RadarPlotProps) 
   const polyA = buildPolygon((p) => p.pctA);
   const polyB = nameB ? buildPolygon((p) => p.pctB) : null;
 
-  const activePoint = hoveredIndex !== null ? points[hoveredIndex] : null;
+  const activePoint = interactive && hoveredIndex !== null ? points[hoveredIndex] : null;
+  const hasTopHighlights = topAxisIndices.size > 0;
 
   return (
     <div className="flex flex-col items-center">
-      <div className="relative w-full max-w-[340px] aspect-square flex items-center justify-center">
+      <div
+        className={`relative w-full flex items-center justify-center ${
+          usePlainLabels ? 'max-w-[480px] px-1' : 'max-w-[340px] aspect-square'
+        }`}
+      >
         <svg
-          viewBox={`0 0 ${size} ${size}`}
-          className="w-full h-full overflow-visible select-none"
+          viewBox={`0 0 ${viewW} ${viewH}`}
+          className="w-full h-auto select-none"
           role="img"
           aria-label={`Percentile profile radar for ${nameA}${nameB ? ` compared with ${nameB}` : ''}`}
         >
@@ -73,8 +122,8 @@ export function RadarPlot({ points, nameA, nameB, size = 320 }: RadarPlotProps) 
                 key={ring}
                 points={ringPts}
                 fill="none"
-                stroke={ring === 50 ? '#36363D' : '#232327'}
-                strokeWidth={ring === 50 ? 1 : 0.75}
+                stroke={ring === 50 ? '#3E3E47' : '#232327'}
+                strokeWidth={ring === 50 ? 1.1 : 0.75}
                 strokeDasharray={ring === 50 ? '3 3' : undefined}
               />
             );
@@ -83,7 +132,8 @@ export function RadarPlot({ points, nameA, nameB, size = 320 }: RadarPlotProps) 
           {/* Axis spokes */}
           {points.map((pt, i) => {
             const outer = polarToXY(i, 100);
-            const isHovered = hoveredIndex === i;
+            const isHovered = interactive && hoveredIndex === i;
+            const isTop = topAxisIndices.has(i);
             return (
               <line
                 key={pt.id}
@@ -91,13 +141,13 @@ export function RadarPlot({ points, nameA, nameB, size = 320 }: RadarPlotProps) 
                 y1={cy}
                 x2={outer.x}
                 y2={outer.y}
-                stroke={isHovered ? '#5A5A64' : '#26262B'}
+                stroke={isHovered ? '#5A5A64' : isTop ? 'rgba(16, 185, 129, 0.25)' : '#26262B'}
                 strokeWidth={isHovered ? 1.25 : 0.75}
               />
             );
           })}
 
-          {/* Player B polygon (drawn first so Player A emerald stroke stays crisp on top) */}
+          {/* Player B polygon */}
           {polyB && (
             <polygon
               points={polyB}
@@ -118,22 +168,49 @@ export function RadarPlot({ points, nameA, nameB, size = 320 }: RadarPlotProps) 
             strokeLinejoin="round"
           />
 
-          {/* Interactive vertices & labels */}
+          {/* Vertices & labels */}
           {points.map((pt, i) => {
             const posA = polarToXY(i, pt.pctA ?? 0);
             const posB = nameB ? polarToXY(i, pt.pctB ?? 0) : null;
-            const labelPos = polarToXY(i, 124);
-            const isHovered = hoveredIndex === i;
+            const labelPos = getLabelPos(i);
+            const isHovered = interactive && hoveredIndex === i;
+            const isTop = topAxisIndices.has(i);
+
+            const cos = Math.cos(labelPos.angle);
+            const textAnchor: 'start' | 'end' | 'middle' = usePlainLabels
+              ? cos > 0.25
+                ? 'start'
+                : cos < -0.25
+                  ? 'end'
+                  : 'middle'
+              : 'middle';
+
+            const dotRadius = isHovered ? 5 : isTop ? 4.5 : 2.5;
+            const labelFill = isHovered
+              ? '#EDEDED'
+              : isTop
+                ? '#10B981'
+                : hasTopHighlights
+                  ? '#6E6E77'
+                  : '#9898A0';
+
+            const displayText = usePlainLabels ? pt.label : pt.shortLabel;
 
             return (
               <g
                 key={pt.id}
-                onMouseEnter={() => setHoveredIndex(i)}
-                onMouseLeave={() => setHoveredIndex(null)}
-                className="cursor-pointer"
+                onMouseEnter={interactive ? () => setHoveredIndex(i) : undefined}
+                onMouseLeave={interactive ? () => setHoveredIndex(null) : undefined}
+                className={interactive ? 'cursor-pointer' : undefined}
               >
-                {/* Hit zone */}
-                <circle cx={labelPos.x} cy={labelPos.y} r="18" fill="transparent" />
+                {interactive && (
+                  <>
+                    <title>{`${pt.label} (${pt.shortLabel}): ${pt.valA}${pt.pctA !== null ? ` · ${pt.pctA}th percentile` : ''}`}</title>
+                    {/* Hit zone */}
+                    <circle cx={posA.x} cy={posA.y} r="14" fill="transparent" />
+                    <circle cx={labelPos.x} cy={labelPos.y} r="18" fill="transparent" />
+                  </>
+                )}
 
                 {posB && (
                   <circle
@@ -145,24 +222,39 @@ export function RadarPlot({ points, nameA, nameB, size = 320 }: RadarPlotProps) 
                     strokeWidth="1"
                   />
                 )}
+
+                {isTop && (
+                  <circle
+                    cx={posA.x}
+                    cy={posA.y}
+                    r={dotRadius + 2.5}
+                    fill="none"
+                    stroke="#10B981"
+                    strokeOpacity={0.35}
+                    strokeWidth="1"
+                  />
+                )}
+
                 <circle
                   cx={posA.x}
                   cy={posA.y}
-                  r={isHovered ? 4 : 2.75}
+                  r={dotRadius}
                   fill="#10B981"
                   stroke="#19191C"
-                  strokeWidth="1"
+                  strokeWidth="1.2"
                 />
 
                 <text
                   x={labelPos.x}
                   y={labelPos.y}
-                  textAnchor="middle"
+                  textAnchor={textAnchor}
                   dominantBaseline="middle"
-                  className="font-mono text-[10px] transition-colors duration-150"
-                  fill={isHovered ? '#EDEDED' : '#9898A0'}
+                  className={`${
+                    usePlainLabels ? 'text-[10.5px]' : 'font-mono text-[10px]'
+                  } ${isTop ? 'font-semibold' : 'font-medium'} transition-colors duration-150`}
+                  fill={labelFill}
                 >
-                  {pt.shortLabel}
+                  {displayText}
                 </text>
               </g>
             );
@@ -180,40 +272,59 @@ export function RadarPlot({ points, nameA, nameB, size = 320 }: RadarPlotProps) 
         </svg>
       </div>
 
-      {/* Fixed-height inspection readout (zero layout shift on hover) */}
-      <div className="w-full mt-2 pt-3 border-t border-white/[0.08] min-h-[48px] flex items-center justify-between gap-4 text-xs">
-        {activePoint ? (
-          <>
-            <span className="text-[#EDEDED] font-medium truncate">{activePoint.label}</span>
-            <div className="flex items-center gap-4 font-mono tabular-nums shrink-0">
-              <span className="text-[#10B981]">
-                {activePoint.valA} ({activePoint.pctA ?? '—'}p)
-              </span>
-              {nameB && (
-                <span className="text-[#EDEDED]">
-                  {activePoint.valB} ({activePoint.pctB ?? '—'}p)
+      {/* Legend / optional inspection readout */}
+      {(interactive || showLegend) && (
+        <div
+          className={`w-full mt-2 pt-3 border-t border-white/[0.08] flex items-center justify-between gap-4 text-xs ${
+            interactive ? 'min-h-[48px]' : ''
+          }`}
+        >
+          {interactive && activePoint ? (
+            <>
+              <span className="text-[#EDEDED] font-medium truncate">{activePoint.label}</span>
+              <div className="flex items-center gap-4 font-mono tabular-nums shrink-0">
+                <span className="text-[#10B981]">
+                  {activePoint.valA} ({activePoint.pctA ?? '—'}p)
                 </span>
-              )}
+                {nameB && (
+                  <span className="text-[#EDEDED]">
+                    {activePoint.valB} ({activePoint.pctB ?? '—'}p)
+                  </span>
+                )}
+              </div>
+            </>
+          ) : (
+            <div
+              className={`w-full flex items-center text-[#9898A0] ${
+                interactive ? 'justify-between' : 'justify-end'
+              }`}
+            >
+              {interactive && <span>Hover an axis to inspect</span>}
+              <div className="flex items-center gap-3 font-mono text-xs">
+                {hasTopHighlights ? (
+                  <span className="flex items-center gap-1.5 text-[#10B981]">
+                    <span className="inline-block w-2 h-2 rounded-full bg-[#10B981]" />
+                    Top 3 strengths
+                  </span>
+                ) : (
+                  <>
+                    <span className="flex items-center gap-1.5 text-[#10B981]">
+                      <span className="inline-block w-3 h-[2px] bg-[#10B981]" />
+                      {nameA}
+                    </span>
+                    {nameB && (
+                      <span className="flex items-center gap-1.5 text-[#EDEDED]">
+                        <span className="inline-block w-3 h-[2px] border-t border-dashed border-[#EDEDED]" />
+                        {nameB}
+                      </span>
+                    )}
+                  </>
+                )}
+              </div>
             </div>
-          </>
-        ) : (
-          <div className="w-full flex items-center justify-between text-[#9898A0]">
-            <span>Hover an axis to inspect values</span>
-            <div className="flex items-center gap-3 font-mono text-xs">
-              <span className="flex items-center gap-1.5 text-[#10B981]">
-                <span className="inline-block w-3 h-[2px] bg-[#10B981]" />
-                {nameA}
-              </span>
-              {nameB && (
-                <span className="flex items-center gap-1.5 text-[#EDEDED]">
-                  <span className="inline-block w-3 h-[2px] border-t border-dashed border-[#EDEDED]" />
-                  {nameB}
-                </span>
-              )}
-            </div>
-          </div>
-        )}
-      </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

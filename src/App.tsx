@@ -163,12 +163,6 @@ export default function App() {
     [playerB, allPlayers]
   );
 
-  const handleAssignCompareSlot = useCallback((player: Player, slot: 'A' | 'B') => {
-    if (slot === 'A') setPlayerA(player);
-    else setPlayerB(player);
-    setActiveTab('verdict');
-  }, []);
-
   const handleSwapPlayers = useCallback(() => {
     setPlayerA((prevA) => {
       setPlayerB(prevA);
@@ -274,7 +268,6 @@ export default function App() {
                 hasXA={hasXA}
                 onBackToIndex={() => setActiveTab('index')}
                 onComparePlayer={handleCompareFromDossier}
-                onSelectPlayer={handleOpenDossier}
                 onOpenSearch={() => setSearchOpen(true)}
                 onExportCard={(payload) => setExportPayload(payload)}
               />
@@ -301,13 +294,8 @@ export default function App() {
 
       {/* Quiet Editorial Footer */}
       <footer className="border-t border-white/[0.08] py-4 px-4 sm:px-6 text-xs text-[#7E7E85]">
-        <div className="max-w-[1360px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
-          <span>Third Man · Editorial Football Statistics</span>
-          <span className="font-mono tabular-nums">
-            {metadata
-              ? `${metadata.totalPlayers.toLocaleString('en-US')} players · 5 European leagues · 2026/27`
-              : '2026/27 Season Dataset'}
-          </span>
+        <div className="max-w-[1360px] mx-auto">
+          <span>Third Man</span>
         </div>
       </footer>
 
@@ -317,7 +305,6 @@ export default function App() {
         onClose={() => setSearchOpen(false)}
         players={allPlayers}
         onSelectDossier={handleOpenDossier}
-        onAssignCompare={handleAssignCompareSlot}
       />
 
       <ExportCardModal

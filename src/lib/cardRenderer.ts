@@ -1,6 +1,5 @@
 import type {
   MetricDefinition,
-  MetricEvaluation,
   PercentileProfile,
   Player,
   StatMode,
@@ -10,9 +9,24 @@ import { formatMetricValue, getMetricValue } from './statsEngine';
 
 export type CardAspectRatio = '16:9' | '4:5';
 
+export interface DossierHeadlineStat {
+  label: string;
+  value: string;
+}
+
+export interface DossierRadarAxis {
+  label: string;
+  shortLabel: string;
+  pct: number | null;
+  value: string;
+  isTop: boolean;
+}
+
 export interface DossierCardPayload {
   kind: 'dossier';
   profile: PercentileProfile;
+  headlineStats?: DossierHeadlineStat[];
+  radarAxes?: DossierRadarAxis[];
   customHeadline?: string;
   showGridTexture?: boolean;
 }
@@ -200,11 +214,17 @@ function renderDossierCard(
   h: number,
   payload: DossierCardPayload
 ) {
-  const { profile, customHeadline, showGridTexture = true } = payload;
+  const {
+    profile,
+    headlineStats,
+    radarAxes,
+    customHeadline,
+    showGridTexture = true,
+  } = payload;
   const { player, evaluations, mode, minMinutes, peerCount, roleGroup } = profile;
   const isPortrait = h > w;
-  const padX = isPortrait ? 64 : 56;
-  const padY = isPortrait ? 52 : 36;
+  const padX = isPortrait ? 60 : 54;
+  const padY = isPortrait ? 48 : 34;
 
   // Base matte obsidian background
   ctx.fillStyle = COLORS.bg;
@@ -227,30 +247,69 @@ function renderDossierCard(
     customHeadline?.trim() || `PLAYER DOSSIER  ·  ${roleGroup} PERCENTILES`
   );
 
+  // Derive fallback headline stats & radar axes if omitted
+  const defaultRoleThird =
+    roleGroup === 'GK'
+      ? { label: 'Saves', value: String(player.metrics['Saves'] ?? 0) }
+      : roleGroup === 'DEF' || roleGroup === 'MID'
+        ? {
+            label: 'Tackles + interceptions',
+            value: String((player.metrics['TklW'] ?? 0) + (player.metrics['Int'] ?? 0)),
+          }
+        : { label: 'Shots', value: String(player.metrics['Sh'] ?? 0) };
+
+  const cards = headlineStats ?? [
+    { label: 'Goals', value: String(player.metrics['Gls'] ?? 0) },
+    { label: 'Assists', value: String(player.metrics['Ast'] ?? 0) },
+    defaultRoleThird,
+  ];
+
+  const rawAxes =
+    radarAxes && radarAxes.length >= 3
+      ? radarAxes
+      : (() => {
+          const slice = evaluations.slice(0, 7);
+          const topIds = new Set(
+            [...slice]
+              .filter((e) => e.percentile !== null)
+              .sort((a, b) => (b.percentile ?? 0) - (a.percentile ?? 0))
+              .slice(0, 3)
+              .map((e) => e.metric.id)
+          );
+          return slice.map((e) => ({
+            label: e.metric.label,
+            shortLabel: e.metric.shortLabel,
+            pct: e.percentile,
+            value: e.formattedValue,
+            isTop: topIds.has(e.metric.id),
+          }));
+        })();
+
   // Header Identity Block
-  const headerTop = padY + 64;
+  const headerTop = padY + 62;
+  const maxNameW = isPortrait ? w - padX * 2 : 520;
+
   if (player.firstName) {
-    ctx.font = '500 18px "Plus Jakarta Sans", sans-serif';
+    ctx.font = '500 17px "Plus Jakarta Sans", sans-serif';
     ctx.fillStyle = COLORS.muted;
     ctx.textAlign = 'left';
     ctx.fillText(player.firstName, padX, headerTop);
   }
 
   const surnameY = player.firstName ? headerTop + 48 : headerTop + 34;
-  const maxNameW = isPortrait ? w - padX * 2 - 180 : w - padX * 2 - 320;
   fitText(
     ctx,
     player.lastName,
     maxNameW,
     (sz) => `600 ${sz}px "Fraunces", Georgia, serif`,
-    isPortrait ? 62 : 52,
+    isPortrait ? 60 : 54,
     30
   );
   ctx.fillStyle = COLORS.ink;
   ctx.textAlign = 'left';
   ctx.fillText(player.lastName, padX, surnameY);
 
-  // Metadata row (unboxed editorial text)
+  // Metadata line + plain playing-time line
   const metaParts = [
     formatShortClubName(player.squad),
     player.league,
@@ -263,116 +322,232 @@ function renderDossierCard(
   ctx.fillStyle = COLORS.muted;
   ctx.fillText(metaParts.join('  ·  '), padX, surnameY + 28);
 
-  // Right-side summary metrics (Minutes / 90s / Avg Percentile)
-  const statRightX = w - padX;
-  const summaryStats = [
-    { label: 'MINUTES', value: player.minutes.toLocaleString('en-US') },
-    { label: '90s', value: player.nineties.toFixed(1) },
-    { label: 'MATCHES', value: `${player.matchesPlayed} (${player.starts} st)` },
-  ];
+  const playTimeLine = `${player.minutes.toLocaleString('en-US')} min  ·  ${player.nineties.toFixed(1)} full matches  ·  ${player.starts} starts`;
+  ctx.font = '500 13px "JetBrains Mono", monospace';
+  ctx.fillStyle = COLORS.dim;
+  ctx.fillText(playTimeLine, padX, surnameY + 52);
 
-  let cursorX = statRightX;
-  for (let i = summaryStats.length - 1; i >= 0; i--) {
-    const s = summaryStats[i];
-    ctx.textAlign = 'right';
+  // Helper to draw the 3 headline strip cards
+  const drawHeadlineCards = (xStart: number, yStart: number, totalW: number, cardH: number) => {
+    const gap = 14;
+    const cardW = (totalW - gap * 2) / 3;
+    cards.slice(0, 3).forEach((card, i) => {
+      const cx = xStart + i * (cardW + gap);
+      ctx.fillStyle = COLORS.surface;
+      ctx.fillRect(cx, yStart, cardW, cardH);
+      ctx.strokeStyle = COLORS.hairline;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(cx + 0.5, yStart + 0.5, cardW - 1, cardH - 1);
+
+      ctx.textAlign = 'left';
+      ctx.font = '500 12px "Plus Jakarta Sans", sans-serif';
+      ctx.fillStyle = COLORS.muted;
+      ctx.fillText(card.label, cx + 18, yStart + 28);
+
+      ctx.font = '600 34px "JetBrains Mono", monospace';
+      ctx.fillStyle = COLORS.ink;
+      ctx.fillText(card.value, cx + 18, yStart + cardH - 22);
+    });
+  };
+
+  // Helper to draw Shape Profile Radar with Top 3 Strengths highlighted
+  const drawRadarGraphic = (centerX: number, centerY: number, maxR: number) => {
+    const count = rawAxes.length;
+    if (count < 3) return;
+
+    const polar = (idx: number, pct: number) => {
+      const angle = (Math.PI * 2 * idx) / count - Math.PI / 2;
+      const r = (Math.max(4, Math.min(100, pct)) / 100) * maxR;
+      return { x: centerX + r * Math.cos(angle), y: centerY + r * Math.sin(angle), angle };
+    };
+
+    // Concentric rings (50th dashed)
+    [25, 50, 75, 100].forEach((ring) => {
+      ctx.save();
+      ctx.beginPath();
+      for (let i = 0; i < count; i++) {
+        const pt = polar(i, ring);
+        if (i === 0) ctx.moveTo(pt.x, pt.y);
+        else ctx.lineTo(pt.x, pt.y);
+      }
+      ctx.closePath();
+      if (ring === 50) {
+        ctx.strokeStyle = '#3E3E47';
+        ctx.lineWidth = 1.25;
+        ctx.setLineDash([4, 4]);
+      } else {
+        ctx.strokeStyle = COLORS.hairline;
+        ctx.lineWidth = 1;
+      }
+      ctx.stroke();
+      ctx.restore();
+    });
+
+    // Axis spokes
+    rawAxes.forEach((ax, i) => {
+      const outer = polar(i, 100);
+      ctx.beginPath();
+      ctx.moveTo(centerX, centerY);
+      ctx.lineTo(outer.x, outer.y);
+      ctx.strokeStyle = ax.isTop ? 'rgba(16, 185, 129, 0.28)' : COLORS.hairline;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    });
+
+    // Filled radar polygon
+    ctx.save();
+    ctx.beginPath();
+    rawAxes.forEach((ax, i) => {
+      const pt = polar(i, ax.pct ?? 0);
+      if (i === 0) ctx.moveTo(pt.x, pt.y);
+      else ctx.lineTo(pt.x, pt.y);
+    });
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(16, 185, 129, 0.18)';
+    ctx.fill();
+    ctx.strokeStyle = COLORS.emerald;
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+    ctx.restore();
+
+    // Vertices + labels
+    rawAxes.forEach((ax, i) => {
+      const pos = polar(i, ax.pct ?? 0);
+      const labelPos = polar(i, 118);
+
+      if (ax.isTop) {
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, 9, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(16, 185, 129, 0.4)';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      }
+
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, ax.isTop ? 5.5 : 3.2, 0, Math.PI * 2);
+      ctx.fillStyle = COLORS.emerald;
+      ctx.fill();
+      ctx.strokeStyle = COLORS.bg;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      const cos = Math.cos(labelPos.angle);
+      ctx.textAlign = cos > 0.28 ? 'left' : cos < -0.28 ? 'right' : 'center';
+      ctx.font = `${ax.isTop ? '600' : '500'} 13px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = ax.isTop ? COLORS.emerald : COLORS.dim;
+      ctx.fillText(ax.label, labelPos.x, labelPos.y + 4);
+    });
+
+    // 50th ring label
+    ctx.textAlign = 'left';
+    ctx.font = '500 10px "JetBrains Mono", monospace';
+    ctx.fillStyle = COLORS.dim;
+    ctx.fillText('50', centerX + 5, centerY - maxR * 0.5 + 4);
+  };
+
+  if (!isPortrait) {
+    // 16:9 Landscape: Left column = Header + 3 Headline Cards + Top 3 Strengths; Right column = Radar
+    const leftW = 556;
+    const stripTop = surnameY + 86;
+    drawHeadlineCards(padX, stripTop, leftW, 100);
+
+    // Subtle divider + Top 3 highlighted strengths readout below headline cards
+    const strengthsTop = stripTop + 128;
+    ctx.strokeStyle = COLORS.hairline;
+    ctx.beginPath();
+    ctx.moveTo(padX, strengthsTop);
+    ctx.lineTo(padX + leftW, strengthsTop);
+    ctx.stroke();
+
+    ctx.textAlign = 'left';
     ctx.font = '500 11px "JetBrains Mono", monospace';
     ctx.fillStyle = COLORS.dim;
-    ctx.fillText(s.label, cursorX, headerTop + 8);
+    ctx.fillText(
+      `TOP 3 STRENGTHS  ·  PER-90 PERCENTILES VS ${peerCount} ${roleGroup} PEERS`,
+      padX,
+      strengthsTop + 26
+    );
 
-    ctx.font = '600 20px "JetBrains Mono", monospace';
-    ctx.fillStyle = COLORS.ink;
-    ctx.fillText(s.value, cursorX, headerTop + 34);
-    cursorX -= isPortrait ? 124 : 138;
-  }
+    const topAxes = rawAxes
+      .filter((a) => a.isTop && a.pct !== null)
+      .sort((a, b) => (b.pct ?? 0) - (a.pct ?? 0));
 
-  // Divider below identity
-  const tableTop = surnameY + 54;
-  ctx.strokeStyle = COLORS.hairline;
-  ctx.beginPath();
-  ctx.moveTo(padX, tableTop);
-  ctx.lineTo(w - padX, tableTop);
-  ctx.stroke();
+    topAxes.slice(0, 3).forEach((ax, idx) => {
+      const rowY = strengthsTop + 56 + idx * 42;
+      ctx.textAlign = 'left';
+      ctx.font = '500 15px "Plus Jakarta Sans", sans-serif';
+      ctx.fillStyle = COLORS.ink;
+      ctx.fillText(ax.label, padX, rowY);
 
-  // Percentile Bars Section
-  const bars = evaluations.slice(0, isPortrait ? 10 : 8);
-  const availH = h - tableTop - 96;
-  const rowGap = isPortrait ? 14 : 10;
-  const rowH = Math.min(isPortrait ? 76 : 42, Math.floor((availH - 36) / Math.max(bars.length, 1)));
+      ctx.textAlign = 'right';
+      ctx.font = '500 14px "JetBrains Mono", monospace';
+      ctx.fillStyle = COLORS.muted;
+      ctx.fillText(ax.value, padX + leftW - 54, rowY);
 
-  // Column headers for bars
-  const colHeaderY = tableTop + 26;
-  const labelColW = isPortrait ? 250 : 230;
-  const valColW = 105;
-  const pctColW = 64;
-  const barStartX = padX + labelColW;
-  const barEndX = w - padX - valColW - pctColW - 24;
-  const barW = Math.max(180, barEndX - barStartX);
+      ctx.font = '600 16px "JetBrains Mono", monospace';
+      ctx.fillStyle = COLORS.emerald;
+      ctx.fillText(`${ax.pct}`, padX + leftW, rowY);
+    });
 
-  ctx.font = '500 11px "JetBrains Mono", monospace';
-  ctx.fillStyle = COLORS.dim;
-  ctx.textAlign = 'left';
-  ctx.fillText('METRIC', padX, colHeaderY);
-  ctx.fillText(`POSITIONAL PERCENTILE (vs ${peerCount} ${roleGroup}s)`, barStartX, colHeaderY);
-  ctx.textAlign = 'right';
-  ctx.fillText(mode === 'per90' ? 'PER 90' : 'TOTAL', w - padX - pctColW - 16, colHeaderY);
-  ctx.fillText('PCTL', w - padX, colHeaderY);
+    // Right Radar Stage
+    const radarCX = w - padX - 244;
+    const radarCY = h / 2 + 12;
+    drawRadarGraphic(radarCX, radarCY, 148);
 
-  // Subtle vertical 50th percentile reference tick line
-  const barsTopY = colHeaderY + 18;
-  const barsBottomY = barsTopY + bars.length * rowH - 6;
-  ctx.save();
-  ctx.strokeStyle = COLORS.hairlineStrong;
-  ctx.setLineDash([3, 4]);
-  ctx.beginPath();
-  ctx.moveTo(barStartX + barW * 0.5, barsTopY - 4);
-  ctx.lineTo(barStartX + barW * 0.5, barsBottomY);
-  ctx.stroke();
-  ctx.restore();
+    ctx.textAlign = 'center';
+    ctx.font = '500 11px "JetBrains Mono", monospace';
+    ctx.fillStyle = COLORS.dim;
+    ctx.fillText('SHAPE PROFILE  ·  DASHED RING = 50TH PCTL', radarCX, h - 84);
+  } else {
+    // 4:5 Portrait: Header -> 3 Headline Cards -> Prominent Radar -> Top 3 Strengths
+    const fullW = w - padX * 2;
+    const stripTop = surnameY + 84;
+    drawHeadlineCards(padX, stripTop, fullW, 112);
 
-  bars.forEach((ev: MetricEvaluation, idx: number) => {
-    const y = barsTopY + idx * rowH;
-    const centerY = y + (rowH - rowGap) / 2 + 5;
+    const dividerY = stripTop + 136;
+    ctx.strokeStyle = COLORS.hairline;
+    ctx.beginPath();
+    ctx.moveTo(padX, dividerY);
+    ctx.lineTo(w - padX, dividerY);
+    ctx.stroke();
 
-    // Metric label
     ctx.textAlign = 'left';
-    ctx.font = '500 14px "Plus Jakarta Sans", sans-serif';
-    ctx.fillStyle = COLORS.ink;
-    ctx.fillText(ev.metric.label, padX, centerY);
+    ctx.font = '500 12px "JetBrains Mono", monospace';
+    ctx.fillStyle = COLORS.dim;
+    ctx.fillText('SHAPE PROFILE  ·  TOP 3 STRENGTHS HIGHLIGHTED', padX, dividerY + 28);
 
-    // Track bar
-    const trackH = isPortrait ? 16 : 12;
-    const trackY = centerY - trackH / 2 - 4;
-    ctx.fillStyle = COLORS.track;
-    ctx.fillRect(barStartX, trackY, barW, trackH);
+    const radarCX = w / 2;
+    const radarCY = dividerY + 340;
+    drawRadarGraphic(radarCX, radarCY, 232);
 
-    // Fill bar
-    const pct = ev.percentile ?? 0;
-    const fillW = Math.max(ev.percentile !== null ? 4 : 0, (pct / 100) * barW);
-    const color = tierColor(ev.percentile);
-    ctx.fillStyle = color;
-    ctx.fillRect(barStartX, trackY, fillW, trackH);
+    const strengthsTop = dividerY + 670;
+    ctx.strokeStyle = COLORS.hairline;
+    ctx.beginPath();
+    ctx.moveTo(padX, strengthsTop);
+    ctx.lineTo(w - padX, strengthsTop);
+    ctx.stroke();
 
-    // Raw / Per 90 Value
-    ctx.textAlign = 'right';
-    ctx.font = '500 15px "JetBrains Mono", monospace';
-    ctx.fillStyle = COLORS.ink;
-    ctx.fillText(ev.formattedValue, w - padX - pctColW - 16, centerY);
+    const topAxes = rawAxes
+      .filter((a) => a.isTop && a.pct !== null)
+      .sort((a, b) => (b.pct ?? 0) - (a.pct ?? 0));
 
-    // Percentile numeral
-    ctx.font = '600 15px "JetBrains Mono", monospace';
-    ctx.fillStyle = color;
-    ctx.fillText(ev.percentile !== null ? `${ev.percentile}` : '—', w - padX, centerY);
+    topAxes.slice(0, 3).forEach((ax, idx) => {
+      const rowY = strengthsTop + 42 + idx * 48;
+      ctx.textAlign = 'left';
+      ctx.font = '500 16px "Plus Jakarta Sans", sans-serif';
+      ctx.fillStyle = COLORS.ink;
+      ctx.fillText(ax.label, padX, rowY);
 
-    // Subtle row hairline
-    if (idx < bars.length - 1) {
-      ctx.strokeStyle = 'rgba(31, 34, 41, 0.55)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(padX, y + rowH - 5);
-      ctx.lineTo(w - padX, y + rowH - 5);
-      ctx.stroke();
-    }
-  });
+      ctx.textAlign = 'right';
+      ctx.font = '500 15px "JetBrains Mono", monospace';
+      ctx.fillStyle = COLORS.muted;
+      ctx.fillText(ax.value, w - padX - 64, rowY);
+
+      ctx.font = '600 18px "JetBrains Mono", monospace';
+      ctx.fillStyle = COLORS.emerald;
+      ctx.fillText(`${ax.pct}`, w - padX, rowY);
+    });
+  }
 
   drawFooter(
     ctx,

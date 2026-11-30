@@ -25,7 +25,7 @@ export function ExportCardModal({ isOpen, onClose, payload }: ExportCardModalPro
     if (!isOpen || !payload) return;
     setCustomHeadline(
       payload.kind === 'dossier'
-        ? `PLAYER DOSSIER · ${payload.profile.roleGroup} PERCENTILES`
+        ? `PLAYER DOSSIER · ${payload.profile.roleGroup} PROFILE`
         : '1V1 VERDICT · HEAD-TO-HEAD COMPARISON'
     );
     setCopied(false);

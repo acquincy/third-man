@@ -1,14 +1,51 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Search, Scale, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Search, X } from 'lucide-react';
 import { formatShortClubName } from '../lib/csvAdapter';
 import type { Player } from '../types/player';
+
+const RECENT_SEARCHES_KEY = 'thirdman_recent_searches_v1';
+const MAX_RECENT_SEARCHES = 8;
+const TOP_PLAYERS_LIMIT = 6;
 
 interface CommandSearchModalProps {
   isOpen: boolean;
   onClose: () => void;
   players: Player[];
   onSelectDossier: (player: Player) => void;
-  onAssignCompare: (player: Player, slot: 'A' | 'B') => void;
+}
+
+function getGoalsPlusAssists(player: Player): number {
+  const ga = player.metrics['G+A'];
+  if (ga !== null && ga !== undefined && Number.isFinite(ga)) {
+    return Math.round(ga);
+  }
+  return Math.round((player.metrics['Gls'] ?? 0) + (player.metrics['Ast'] ?? 0));
+}
+
+function readRecentSearchIds(): string[] {
+  try {
+    const raw = window.localStorage.getItem(RECENT_SEARCHES_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((item): item is string => typeof item === 'string' && item.length > 0)
+      .slice(0, MAX_RECENT_SEARCHES);
+  } catch {
+    return [];
+  }
+}
+
+function writeRecentSearchIds(ids: string[]): void {
+  try {
+    if (ids.length === 0) {
+      window.localStorage.removeItem(RECENT_SEARCHES_KEY);
+    } else {
+      window.localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(ids.slice(0, MAX_RECENT_SEARCHES)));
+    }
+  } catch {
+    // Storage unavailable or blocked; keep working in memory
+  }
 }
 
 export function CommandSearchModal({
@@ -16,10 +53,10 @@ export function CommandSearchModal({
   onClose,
   players,
   onSelectDossier,
-  onAssignCompare,
 }: CommandSearchModalProps) {
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
+  const [recentIds, setRecentIds] = useState<string[]>(() => readRecentSearchIds());
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -30,32 +67,96 @@ export function CommandSearchModal({
     }
   }, [isOpen]);
 
-  const results = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) {
-      // Show top high-minute standout players when empty
-      return [...players]
-        .filter((p) => p.minutes >= 450)
-        .sort((a, b) => (b.metrics['G+A'] ?? 0) - (a.metrics['G+A'] ?? 0))
-        .slice(0, 12);
+  const playersById = useMemo(() => {
+    const map = new Map<string, Player>();
+    for (const player of players) {
+      map.set(player.id, player);
     }
+    return map;
+  }, [players]);
+
+  const recentPlayers = useMemo(() => {
+    return recentIds
+      .map((id) => playersById.get(id))
+      .filter((p): p is Player => Boolean(p))
+      .slice(0, MAX_RECENT_SEARCHES);
+  }, [recentIds, playersById]);
+
+  const topPlayers = useMemo(() => {
+    return [...players]
+      .sort((a, b) => {
+        const diff = getGoalsPlusAssists(b) - getGoalsPlusAssists(a);
+        if (diff !== 0) return diff;
+        return b.minutes - a.minutes;
+      })
+      .slice(0, TOP_PLAYERS_LIMIT);
+  }, [players]);
+
+  const trimmedQuery = query.trim().toLowerCase();
+  const isTyping = trimmedQuery.length > 0;
+
+  const filteredResults = useMemo(() => {
+    if (!isTyping) return [];
     return players
       .filter((p) => {
         const hay = `${p.name} ${p.squad} ${formatShortClubName(p.squad)} ${p.league} ${p.nation} ${p.roleGroup}`.toLowerCase();
-        return hay.includes(q);
+        return hay.includes(trimmedQuery);
       })
       .sort((a, b) => {
-        const aStarts = a.name.toLowerCase().startsWith(q) ? 1 : 0;
-        const bStarts = b.name.toLowerCase().startsWith(q) ? 1 : 0;
+        const aStarts = a.name.toLowerCase().startsWith(trimmedQuery) ? 1 : 0;
+        const bStarts = b.name.toLowerCase().startsWith(trimmedQuery) ? 1 : 0;
         if (aStarts !== bStarts) return bStarts - aStarts;
         return b.minutes - a.minutes;
       })
       .slice(0, 14);
-  }, [players, query]);
+  }, [players, isTyping, trimmedQuery]);
+
+  const showingRecent = !isTyping && recentPlayers.length > 0;
+  const visiblePlayers = isTyping
+    ? filteredResults
+    : showingRecent
+      ? recentPlayers
+      : topPlayers;
 
   useEffect(() => {
     setActiveIndex(0);
   }, [query]);
+
+  useEffect(() => {
+    setActiveIndex((prev) =>
+      visiblePlayers.length === 0 ? 0 : Math.min(prev, visiblePlayers.length - 1)
+    );
+  }, [visiblePlayers.length]);
+
+  const handleSelectPlayer = useCallback(
+    (player: Player) => {
+      setRecentIds((prev) => {
+        const next = [player.id, ...prev.filter((id) => id !== player.id)].slice(
+          0,
+          MAX_RECENT_SEARCHES
+        );
+        writeRecentSearchIds(next);
+        return next;
+      });
+      onSelectDossier(player);
+      onClose();
+    },
+    [onSelectDossier, onClose]
+  );
+
+  const handleRemoveRecent = useCallback((playerId: string) => {
+    setRecentIds((prev) => {
+      const next = prev.filter((id) => id !== playerId);
+      writeRecentSearchIds(next);
+      return next;
+    });
+  }, []);
+
+  const handleClearRecent = useCallback(() => {
+    setRecentIds([]);
+    writeRecentSearchIds([]);
+    setActiveIndex(0);
+  }, []);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -65,19 +166,20 @@ export function CommandSearchModal({
         onClose();
       } else if (e.key === 'ArrowDown') {
         e.preventDefault();
-        setActiveIndex((prev) => Math.min(results.length - 1, prev + 1));
+        setActiveIndex((prev) =>
+          visiblePlayers.length === 0 ? 0 : Math.min(visiblePlayers.length - 1, prev + 1)
+        );
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
         setActiveIndex((prev) => Math.max(0, prev - 1));
-      } else if (e.key === 'Enter' && results[activeIndex]) {
+      } else if (e.key === 'Enter' && visiblePlayers[activeIndex]) {
         e.preventDefault();
-        onSelectDossier(results[activeIndex]);
-        onClose();
+        handleSelectPlayer(visiblePlayers[activeIndex]);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, results, activeIndex, onClose, onSelectDossier]);
+  }, [isOpen, visiblePlayers, activeIndex, onClose, handleSelectPlayer]);
 
   if (!isOpen) return null;
 
@@ -113,29 +215,51 @@ export function CommandSearchModal({
           </button>
         </div>
 
+        {/* Section header when input is empty */}
+        {!isTyping && (
+          <div className="px-4 pt-3 pb-2 border-b border-white/[0.06] flex items-start justify-between gap-3">
+            <div>
+              <h2 className="text-xs font-semibold uppercase tracking-[0.06em] text-[#9898A0]">
+                {showingRecent ? 'Recent searches' : 'Top players'}
+              </h2>
+              {showingRecent && (
+                <p className="text-[11px] text-[#7E7E85] mt-0.5">Saved on this device only.</p>
+              )}
+            </div>
+            {showingRecent && (
+              <button
+                type="button"
+                onClick={handleClearRecent}
+                className="text-xs font-medium text-[#9898A0] hover:text-[#EDEDED] transition-colors duration-150 py-0.5 px-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60 shrink-0"
+              >
+                Clear searches
+              </button>
+            )}
+          </div>
+        )}
+
         <div className="max-h-[420px] overflow-y-auto divide-y divide-white/[0.06]">
-          {results.length === 0 ? (
+          {isTyping && visiblePlayers.length === 0 ? (
             <div className="px-5 py-10 text-center text-sm text-[#9898A0]">
               No players matching “{query}” in the 2026/27 dataset
             </div>
           ) : (
-            results.map((player, idx) => {
+            visiblePlayers.map((player, idx) => {
               const isSelected = idx === activeIndex;
+              const ga = getGoalsPlusAssists(player);
+
               return (
                 <div
                   key={player.id}
                   onMouseEnter={() => setActiveIndex(idx)}
-                  className={`flex items-center justify-between gap-4 px-4 py-3 transition-colors duration-150 ${
+                  className={`group flex items-center gap-2 px-4 transition-colors duration-150 ${
                     isSelected ? 'bg-[#232327]' : 'bg-transparent'
                   }`}
                 >
                   <button
                     type="button"
-                    onClick={() => {
-                      onSelectDossier(player);
-                      onClose();
-                    }}
-                    className="flex-1 min-w-0 text-left flex items-center justify-between gap-3 py-0.5"
+                    onClick={() => handleSelectPlayer(player)}
+                    className="flex-1 min-w-0 py-3 text-left flex items-center justify-between gap-3 focus-visible:outline-none"
                   >
                     <div className="min-w-0">
                       <div className="text-sm font-medium text-[#EDEDED] truncate">
@@ -145,46 +269,21 @@ export function CommandSearchModal({
                         {formatShortClubName(player.squad)} · {player.league} · {player.roleGroup}
                       </div>
                     </div>
-                    <div className="font-mono text-xs tabular-nums text-[#9898A0] shrink-0">
-                      {player.minutes.toLocaleString('en-US')}&apos;
-                    </div>
+                    <span className="font-mono text-xs tabular-nums text-[#9898A0] shrink-0">
+                      G+A {ga}
+                    </span>
                   </button>
 
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  {showingRecent && (
                     <button
                       type="button"
-                      onClick={() => {
-                        onAssignCompare(player, 'A');
-                        onClose();
-                      }}
-                      className="px-2.5 py-1 text-xs font-mono text-[#9898A0] hover:text-[#10B981] bg-[#111113] border border-white/[0.08] hover:border-[#10B981]/50 rounded-lg transition-colors duration-150 whitespace-nowrap"
-                      title="Compare as Player A"
+                      onClick={() => handleRemoveRecent(player.id)}
+                      aria-label={`Remove ${player.name} from recent searches`}
+                      className="p-1.5 -mr-1 text-[#7E7E85] hover:text-[#EDEDED] rounded-lg transition-opacity transition-colors duration-150 opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60 shrink-0"
                     >
-                      Set A
+                      <X className="w-3.5 h-3.5" strokeWidth={1.75} />
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onAssignCompare(player, 'B');
-                        onClose();
-                      }}
-                      className="px-2.5 py-1 text-xs font-mono text-[#9898A0] hover:text-[#EDEDED] bg-[#111113] border border-white/[0.08] hover:border-white/[0.16] rounded-lg transition-colors duration-150 whitespace-nowrap"
-                      title="Compare as Player B"
-                    >
-                      Set B
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onSelectDossier(player);
-                        onClose();
-                      }}
-                      className="p-1.5 text-[#9898A0] hover:text-[#EDEDED] rounded-lg transition-colors duration-150"
-                      title="Open Dossier"
-                    >
-                      <ArrowRight className="w-4 h-4" strokeWidth={1.5} />
-                    </button>
-                  </div>
+                  )}
                 </div>
               );
             })
@@ -192,10 +291,7 @@ export function CommandSearchModal({
         </div>
 
         <div className="flex items-center justify-between px-4 py-3 border-t border-white/[0.08] bg-[#141417] text-xs text-[#7E7E85]">
-          <span className="flex items-center gap-2">
-            <Scale className="w-3.5 h-3.5" strokeWidth={1.5} />
-            <span>Press Enter for Dossier, or assign directly to 1v1 Verdict</span>
-          </span>
+          <span>Enter to open Dossier</span>
           <kbd className="font-mono text-[11px] bg-[#19191C] border border-white/[0.08] px-1.5 py-0.5 rounded text-[#9898A0]">
             Esc
           </kbd>
