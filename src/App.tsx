@@ -139,23 +139,61 @@ export default function App() {
 
   const handleLaunchVerdictFromTray = useCallback(() => {
     if (compareTray.length < 2) return;
-    setPlayerA(compareTray[0]);
-    setPlayerB(compareTray[1]);
+    const first = compareTray[0];
+    const second = compareTray[1];
+    const firstIsGK = first.roleGroup === 'GK';
+    const secondIsGK = second.roleGroup === 'GK';
+
+    setPlayerA(first);
+    if (firstIsGK === secondIsGK) {
+      setPlayerB(second);
+    } else {
+      const compatible =
+        allPlayers.find(
+          (p) =>
+            p.id !== first.id &&
+            (firstIsGK ? p.roleGroup === 'GK' : p.roleGroup !== 'GK') &&
+            p.minutes >= 450
+        ) ||
+        allPlayers.find(
+          (p) => p.id !== first.id && (firstIsGK ? p.roleGroup === 'GK' : p.roleGroup !== 'GK')
+        );
+      setPlayerB(compatible ?? second);
+    }
     setActiveTab('verdict');
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, [compareTray]);
+  }, [compareTray, allPlayers]);
 
   const handleCompareFromDossier = useCallback(
     (player: Player, opponent?: Player) => {
       setPlayerA(player);
-      if (opponent) {
+      const isGK = player.roleGroup === 'GK';
+      if (opponent && (opponent.roleGroup === 'GK') === isGK) {
         setPlayerB(opponent);
-      } else if (playerB && playerB.id === player.id) {
-        const alt =
-          allPlayers.find(
-            (p) => p.id !== player.id && p.roleGroup === player.roleGroup && p.minutes >= 450
-          ) || allPlayers.find((p) => p.id !== player.id);
-        if (alt) setPlayerB(alt);
+      } else {
+        const currentIncompatible =
+          !playerB || playerB.id === player.id || (playerB.roleGroup === 'GK') !== isGK;
+        if (currentIncompatible) {
+          const alt =
+            allPlayers.find(
+              (p) =>
+                p.id !== player.id &&
+                (isGK ? p.roleGroup === 'GK' : p.roleGroup !== 'GK') &&
+                p.roleGroup === player.roleGroup &&
+                p.minutes >= 450
+            ) ||
+            allPlayers.find(
+              (p) =>
+                p.id !== player.id &&
+                (isGK ? p.roleGroup === 'GK' : p.roleGroup !== 'GK') &&
+                p.minutes >= 450
+            ) ||
+            allPlayers.find(
+              (p) =>
+                p.id !== player.id && (isGK ? p.roleGroup === 'GK' : p.roleGroup !== 'GK')
+            );
+          if (alt) setPlayerB(alt);
+        }
       }
       setActiveTab('verdict');
       window.scrollTo({ top: 0, behavior: 'smooth' });

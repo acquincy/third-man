@@ -246,7 +246,6 @@ export function CommandSearchModal({
           ) : (
             visiblePlayers.map((player, idx) => {
               const isSelected = idx === activeIndex;
-              const ga = getGoalsPlusAssists(player);
 
               return (
                 <div
@@ -259,19 +258,14 @@ export function CommandSearchModal({
                   <button
                     type="button"
                     onClick={() => handleSelectPlayer(player)}
-                    className="flex-1 min-w-0 py-3 text-left flex items-center justify-between gap-3 focus-visible:outline-none"
+                    className="flex-1 min-w-0 py-3 text-left focus-visible:outline-none"
                   >
-                    <div className="min-w-0">
-                      <div className="text-sm font-medium text-[#EDEDED] truncate">
-                        {player.name}
-                      </div>
-                      <div className="text-xs text-[#9898A0] truncate mt-0.5">
-                        {formatShortClubName(player.squad)} · {player.league} · {player.roleGroup}
-                      </div>
+                    <div className="text-sm font-medium text-[#EDEDED] truncate">
+                      {player.name}
                     </div>
-                    <span className="font-mono text-xs tabular-nums text-[#9898A0] shrink-0">
-                      G+A {ga}
-                    </span>
+                    <div className="text-xs text-[#9898A0] truncate mt-0.5">
+                      {formatShortClubName(player.squad)} · {player.league} · {player.roleGroup}
+                    </div>
                   </button>
 
                   {showingRecent && (

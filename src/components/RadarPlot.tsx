@@ -52,11 +52,11 @@ export function RadarPlot({
   if (count < 3) return null;
 
   // Give plain-language labels generous SVG padding so nothing clips or overlaps the polygon/markers
-  const viewW = usePlainLabels ? 480 : size;
-  const viewH = usePlainLabels ? 370 : size;
+  const viewW = usePlainLabels ? 520 : size;
+  const viewH = usePlainLabels ? 380 : size;
   const cx = viewW / 2;
   const cy = viewH / 2;
-  const maxR = usePlainLabels ? 94 : size * 0.34;
+  const maxR = usePlainLabels ? 92 : size * 0.34;
   const rings = [25, 50, 75, 100];
 
   const polarToXY = (index: number, pct: number) => {
@@ -72,7 +72,7 @@ export function RadarPlot({
   const getLabelPos = (index: number) => {
     const angle = (Math.PI * 2 * index) / count - Math.PI / 2;
     const r = usePlainLabels
-      ? maxR + 22 + 12 * Math.pow(Math.abs(Math.sin(angle)), 2)
+      ? maxR + 24 + 14 * Math.pow(Math.abs(Math.sin(angle)), 2)
       : maxR * 1.24;
     return {
       x: cx + r * Math.cos(angle),
@@ -100,7 +100,7 @@ export function RadarPlot({
     <div className="flex flex-col items-center">
       <div
         className={`relative w-full flex items-center justify-center ${
-          usePlainLabels ? 'max-w-[480px] px-1' : 'max-w-[340px] aspect-square'
+          usePlainLabels ? 'max-w-[520px] px-1' : 'max-w-[340px] aspect-square'
         }`}
       >
         <svg

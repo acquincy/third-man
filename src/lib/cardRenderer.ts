@@ -31,14 +31,25 @@ export interface DossierCardPayload {
   showGridTexture?: boolean;
 }
 
+export interface VerdictRadarAxis {
+  label: string;
+  pctA: number | null;
+  pctB: number | null;
+}
+
 export interface VerdictComparisonRow {
   metric: MetricDefinition;
+  plainLabel: string;
   valA: number | null;
   valB: number | null;
   formattedA: string;
   formattedB: string;
   pctA: number | null;
   pctB: number | null;
+  widthA: number;
+  widthB: number;
+  counted: boolean;
+  neutral: boolean;
   winner: 'A' | 'B' | 'tie' | 'none';
 }
 
@@ -47,6 +58,7 @@ export interface VerdictCardPayload {
   playerA: Player;
   playerB: Player;
   rows: VerdictComparisonRow[];
+  radarAxes?: VerdictRadarAxis[];
   winsA: number;
   winsB: number;
   ties: number;
@@ -570,17 +582,17 @@ function renderVerdictCard(
     playerA,
     playerB,
     rows,
+    radarAxes = [],
     winsA,
     winsB,
     ties,
     mode,
-    minMinutes,
     customHeadline,
     showGridTexture = true,
   } = payload;
   const isPortrait = h > w;
-  const padX = isPortrait ? 56 : 52;
-  const padY = isPortrait ? 48 : 34;
+  const padX = isPortrait ? 54 : 48;
+  const padY = isPortrait ? 44 : 30;
 
   // Base matte obsidian background
   ctx.fillStyle = COLORS.bg;
@@ -604,12 +616,12 @@ function renderVerdictCard(
   );
 
   // Player A (Left) vs Player B (Right) Header
-  const headerTop = padY + 62;
+  const headerTop = padY + 56;
   const centerX = w / 2;
-  const sideMaxW = centerX - padX - 88;
+  const sideMaxW = centerX - padX - 96;
 
   // First names
-  ctx.font = '500 15px "Plus Jakarta Sans", sans-serif';
+  ctx.font = '500 14px "Plus Jakarta Sans", sans-serif';
   ctx.fillStyle = COLORS.muted;
   ctx.textAlign = 'left';
   if (playerA.firstName) ctx.fillText(playerA.firstName, padX, headerTop);
@@ -617,13 +629,13 @@ function renderVerdictCard(
   if (playerB.firstName) ctx.fillText(playerB.firstName, w - padX, headerTop);
 
   // Surnames
-  const surnameY = headerTop + 42;
+  const surnameY = headerTop + 38;
   fitText(
     ctx,
     playerA.lastName,
     sideMaxW,
     (sz) => `600 ${sz}px "Fraunces", Georgia, serif`,
-    isPortrait ? 46 : 44,
+    isPortrait ? 44 : 40,
     24
   );
   ctx.fillStyle = COLORS.ink;
@@ -635,7 +647,7 @@ function renderVerdictCard(
     playerB.lastName,
     sideMaxW,
     (sz) => `600 ${sz}px "Fraunces", Georgia, serif`,
-    isPortrait ? 46 : 44,
+    isPortrait ? 44 : 40,
     24
   );
   ctx.fillStyle = COLORS.ink;
@@ -646,139 +658,319 @@ function renderVerdictCard(
   ctx.textAlign = 'center';
   ctx.font = '500 11px "JetBrains Mono", monospace';
   ctx.fillStyle = COLORS.dim;
-  ctx.fillText('VERDICT', centerX, headerTop + 4);
+  ctx.fillText('VERDICT', centerX, headerTop + 2);
 
   ctx.font = '600 28px "JetBrains Mono", monospace';
-  ctx.fillStyle = COLORS.ink;
-  const tallyText = `${winsA} — ${winsB}`;
-  ctx.fillText(tallyText, centerX, headerTop + 36);
+  const scoreXOffset = 22;
+  ctx.textAlign = 'right';
+  ctx.fillStyle = winsA > winsB ? COLORS.emerald : COLORS.ink;
+  ctx.fillText(String(winsA), centerX - scoreXOffset, headerTop + 36);
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = COLORS.dim;
+  ctx.fillText('–', centerX, headerTop + 36);
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = winsB > winsA ? COLORS.emerald : COLORS.ink;
+  ctx.fillText(String(winsB), centerX + scoreXOffset, headerTop + 36);
 
   if (ties > 0) {
+    ctx.textAlign = 'center';
     ctx.font = '500 11px "JetBrains Mono", monospace';
     ctx.fillStyle = COLORS.muted;
-    ctx.fillText(`${ties} EVEN`, centerX, headerTop + 56);
+    ctx.fillText(`· ${ties} ${ties === 1 ? 'tie' : 'ties'}`, centerX, headerTop + 56);
   }
 
-  // Metadata lines
+  // Metadata lines (Club · Role · Minutes)
   ctx.font = '500 13px "Plus Jakarta Sans", sans-serif';
   ctx.fillStyle = COLORS.muted;
   ctx.textAlign = 'left';
   ctx.fillText(
-    `${formatShortClubName(playerA.squad)}  ·  ${playerA.roleGroup}  ·  ${playerA.minutes}'`,
+    `${formatShortClubName(playerA.squad)}  ·  ${playerA.roleGroup}  ·  ${playerA.minutes.toLocaleString('en-US')} min`,
     padX,
-    surnameY + 24
+    surnameY + 23
   );
   ctx.textAlign = 'right';
   ctx.fillText(
-    `${formatShortClubName(playerB.squad)}  ·  ${playerB.roleGroup}  ·  ${playerB.minutes}'`,
+    `${formatShortClubName(playerB.squad)}  ·  ${playerB.roleGroup}  ·  ${playerB.minutes.toLocaleString('en-US')} min`,
     w - padX,
-    surnameY + 24
+    surnameY + 23
   );
 
   // Header divider
-  const chartTop = surnameY + 46;
+  const bodyTop = surnameY + 42;
   ctx.strokeStyle = COLORS.hairline;
+  ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.moveTo(padX, chartTop);
-  ctx.lineTo(w - padX, chartTop);
+  ctx.moveTo(padX, bodyTop);
+  ctx.lineTo(w - padX, bodyTop);
   ctx.stroke();
 
-  // Diverging Horizontal Bars
-  const displayRows = rows.slice(0, isPortrait ? 10 : 8);
-  const availH = h - chartTop - 92;
-  const rowH = Math.min(isPortrait ? 86 : 46, Math.floor((availH - 22) / Math.max(displayRows.length, 1)));
-  const centerLabelW = isPortrait ? 190 : 186;
-  const valColW = 76;
-  const leftTrackEnd = centerX - centerLabelW / 2 - 14;
-  const leftTrackStart = padX + valColW + 14;
-  const rightTrackStart = centerX + centerLabelW / 2 + 14;
-  const rightTrackEnd = w - padX - valColW - 14;
-  const maxBarW = Math.max(80, leftTrackEnd - leftTrackStart);
+  // Select top counted non-neutral stat rows (fallback to available rows)
+  const prioritized = rows.filter((r) => r.counted && !r.neutral);
+  const sourceRows = prioritized.length > 0 ? prioritized : rows;
 
-  // Column legend
-  const legendY = chartTop + 22;
-  ctx.font = '500 11px "JetBrains Mono", monospace';
-  ctx.fillStyle = COLORS.dim;
-  ctx.textAlign = 'left';
-  ctx.fillText(mode === 'per90' ? 'PER 90' : 'TOTAL', padX, legendY);
-  ctx.textAlign = 'center';
-  ctx.fillText('METRIC  (BARS SCALED BY POSITIONAL PERCENTILE)', centerX, legendY);
-  ctx.textAlign = 'right';
-  ctx.fillText(mode === 'per90' ? 'PER 90' : 'TOTAL', w - padX, legendY);
+  const drawDualRadar = (cx: number, cy: number, maxR: number, legendY: number) => {
+    const count = radarAxes.length;
+    if (count < 3) return;
 
-  const startY = legendY + 18;
-  const barH = isPortrait ? 16 : 12;
+    const polar = (idx: number, pct: number) => {
+      const angle = (Math.PI * 2 * idx) / count - Math.PI / 2;
+      const r = (Math.max(4, Math.min(100, pct)) / 100) * maxR;
+      return {
+        x: cx + r * Math.cos(angle),
+        y: cy + r * Math.sin(angle),
+        angle,
+      };
+    };
 
-  displayRows.forEach((row, idx) => {
-    const y = startY + idx * rowH;
-    const midY = y + rowH / 2;
-
-    const aWins = row.winner === 'A';
-    const bWins = row.winner === 'B';
-    const isTie = row.winner === 'tie';
-
-    // Left value (Player A)
-    ctx.textAlign = 'left';
-    ctx.font = `${aWins ? '600' : '500'} 15px "JetBrains Mono", monospace`;
-    ctx.fillStyle = aWins ? COLORS.emerald : isTie ? COLORS.amber : COLORS.ink;
-    ctx.fillText(row.formattedA, padX, midY + 5);
-
-    // Right value (Player B)
-    ctx.textAlign = 'right';
-    ctx.font = `${bWins ? '600' : '500'} 15px "JetBrains Mono", monospace`;
-    ctx.fillStyle = bWins ? COLORS.emerald : isTie ? COLORS.amber : COLORS.ink;
-    ctx.fillText(row.formattedB, w - padX, midY + 5);
-
-    // Center Metric Label
-    ctx.textAlign = 'center';
-    ctx.font = '500 13px "Plus Jakarta Sans", sans-serif';
-    ctx.fillStyle = COLORS.ink;
-    ctx.fillText(row.metric.label, centerX, midY + 4);
-
-    // Left track & diverging fill (grows leftward from leftTrackEnd)
-    const trackY = midY - barH / 2 - 1;
-    ctx.fillStyle = COLORS.track;
-    ctx.fillRect(leftTrackStart, trackY, maxBarW, barH);
-    ctx.fillRect(rightTrackStart, trackY, maxBarW, barH);
-
-    // Compute bar ratios (prefer percentile, fallback to relative raw magnitude)
-    let ratioA = row.pctA !== null ? row.pctA / 100 : 0;
-    let ratioB = row.pctB !== null ? row.pctB / 100 : 0;
-    if (row.pctA === null && row.pctB === null && row.valA !== null && row.valB !== null) {
-      const m = Math.max(Math.abs(row.valA), Math.abs(row.valB), 0.001);
-      ratioA = Math.abs(row.valA) / m;
-      ratioB = Math.abs(row.valB) / m;
-    }
-
-    const wA = Math.max(ratioA > 0 ? 4 : 0, ratioA * maxBarW);
-    const wB = Math.max(ratioB > 0 ? 4 : 0, ratioB * maxBarW);
-
-    ctx.fillStyle = aWins ? COLORS.emerald : isTie ? COLORS.amber : COLORS.barMuted;
-    ctx.fillRect(leftTrackEnd - wA, trackY, wA, barH);
-
-    ctx.fillStyle = bWins ? COLORS.emerald : isTie ? COLORS.amber : COLORS.barMuted;
-    ctx.fillRect(rightTrackStart, trackY, wB, barH);
-
-    // Subtle row separator
-    if (idx < displayRows.length - 1) {
-      ctx.strokeStyle = 'rgba(31, 34, 41, 0.55)';
-      ctx.lineWidth = 1;
+    // Concentric rings
+    [25, 50, 75, 100].forEach((ring) => {
       ctx.beginPath();
-      ctx.moveTo(padX, y + rowH - 2);
-      ctx.lineTo(w - padX, y + rowH - 2);
+      for (let i = 0; i < count; i++) {
+        const pt = polar(i, ring);
+        if (i === 0) ctx.moveTo(pt.x, pt.y);
+        else ctx.lineTo(pt.x, pt.y);
+      }
+      ctx.closePath();
+      ctx.save();
+      ctx.strokeStyle = ring === 50 ? '#3E424E' : '#1E2129';
+      ctx.lineWidth = ring === 50 ? 1.15 : 0.85;
+      if (ring === 50) ctx.setLineDash([4, 4]);
+      ctx.stroke();
+      ctx.restore();
+    });
+
+    // Axis spokes
+    for (let i = 0; i < count; i++) {
+      const outer = polar(i, 100);
+      ctx.strokeStyle = '#20232C';
+      ctx.lineWidth = 0.85;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(outer.x, outer.y);
       ctx.stroke();
     }
-  });
 
-  drawFooter(
-    ctx,
-    w,
-    h,
+    // Player B dashed polygon
+    ctx.beginPath();
+    radarAxes.forEach((ax, i) => {
+      const pt = polar(i, ax.pctB ?? 0);
+      if (i === 0) ctx.moveTo(pt.x, pt.y);
+      else ctx.lineTo(pt.x, pt.y);
+    });
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(244, 244, 245, 0.08)';
+    ctx.fill();
+    ctx.save();
+    ctx.strokeStyle = COLORS.ink;
+    ctx.lineWidth = 1.6;
+    ctx.setLineDash([5, 3]);
+    ctx.stroke();
+    ctx.restore();
+
+    // Player A solid emerald polygon
+    ctx.beginPath();
+    radarAxes.forEach((ax, i) => {
+      const pt = polar(i, ax.pctA ?? 0);
+      if (i === 0) ctx.moveTo(pt.x, pt.y);
+      else ctx.lineTo(pt.x, pt.y);
+    });
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(16, 185, 129, 0.18)';
+    ctx.fill();
+    ctx.strokeStyle = COLORS.emerald;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Vertices + Plain axis labels pushed clear of outer ring
+    radarAxes.forEach((ax, i) => {
+      const ptB = polar(i, ax.pctB ?? 0);
+      ctx.beginPath();
+      ctx.arc(ptB.x, ptB.y, 2.75, 0, Math.PI * 2);
+      ctx.fillStyle = COLORS.ink;
+      ctx.fill();
+
+      const ptA = polar(i, ax.pctA ?? 0);
+      ctx.beginPath();
+      ctx.arc(ptA.x, ptA.y, 3.25, 0, Math.PI * 2);
+      ctx.fillStyle = COLORS.emerald;
+      ctx.fill();
+
+      const angle = (Math.PI * 2 * i) / count - Math.PI / 2;
+      const labelR = maxR + 18 + 10 * Math.pow(Math.abs(Math.sin(angle)), 2);
+      const lx = cx + labelR * Math.cos(angle);
+      const ly = cy + labelR * Math.sin(angle);
+      const cos = Math.cos(angle);
+      ctx.textAlign = cos > 0.25 ? 'left' : cos < -0.25 ? 'right' : 'center';
+      ctx.font = '500 11px "Plus Jakarta Sans", sans-serif';
+      ctx.fillStyle = COLORS.muted;
+      ctx.fillText(ax.label, lx, ly + 4);
+    });
+
+    // Player legend + note below radar
+    ctx.textAlign = 'center';
+    ctx.font = '500 11px "JetBrains Mono", monospace';
+    ctx.fillStyle = COLORS.emerald;
+    const legendLeft = `— ${playerA.lastName}`;
+    const legendRight = `-- ${playerB.lastName}`;
+    ctx.textAlign = 'right';
+    ctx.fillText(legendLeft, cx - 12, legendY);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = COLORS.ink;
+    ctx.fillText(legendRight, cx + 12, legendY);
+
+    ctx.textAlign = 'center';
+    ctx.font = '500 10px "JetBrains Mono", monospace';
+    ctx.fillStyle = COLORS.dim;
+    ctx.fillText('RADAR USES PER-90 RANKINGS', cx, legendY + 18);
+  };
+
+  const drawStatRowsBlock = (
+    xLeft: number,
+    blockW: number,
+    topY: number,
+    availH: number,
+    displayRows: VerdictComparisonRow[],
+    centerLabelW: number,
+    valColW: number
+  ) => {
+    const rowH = Math.min(isPortrait ? 58 : 48, Math.floor((availH - 28) / Math.max(displayRows.length, 1)));
+    const blockMidX = xLeft + blockW / 2;
+    const leftTrackEnd = blockMidX - centerLabelW / 2 - 10;
+    const leftTrackStart = xLeft + valColW + 10;
+    const rightTrackStart = blockMidX + centerLabelW / 2 + 10;
+    const rightTrackEnd = xLeft + blockW - valColW - 10;
+    const maxBarW = Math.max(48, leftTrackEnd - leftTrackStart);
+
+    // Header row
+    const legendY = topY + 14;
+    ctx.font = '500 11px "JetBrains Mono", monospace';
+    ctx.fillStyle = COLORS.dim;
+    ctx.textAlign = 'left';
+    ctx.fillText(mode === 'per90' ? 'PER 90' : 'TOTAL', xLeft, legendY);
+    ctx.textAlign = 'center';
+    ctx.fillText('HEAD-TO-HEAD SCALE', blockMidX, legendY);
+    ctx.textAlign = 'right';
+    ctx.fillText(mode === 'per90' ? 'PER 90' : 'TOTAL', xLeft + blockW, legendY);
+
+    const startY = legendY + 14;
+    const barH = isPortrait ? 12 : 10;
+
+    displayRows.forEach((row, idx) => {
+      const y = startY + idx * rowH;
+      const midY = y + rowH / 2;
+
+      const aWins = row.winner === 'A';
+      const bWins = row.winner === 'B';
+      const isTie = row.winner === 'tie';
+
+      // Left value (Player A)
+      ctx.textAlign = 'left';
+      ctx.font = `${aWins ? '600' : '500'} 14px "JetBrains Mono", monospace`;
+      ctx.fillStyle = aWins ? COLORS.emerald : isTie ? COLORS.amber : COLORS.muted;
+      ctx.fillText(row.formattedA, xLeft, midY + 5);
+
+      // Right value (Player B)
+      ctx.textAlign = 'right';
+      ctx.font = `${bWins ? '600' : '500'} 14px "JetBrains Mono", monospace`;
+      ctx.fillStyle = bWins ? COLORS.emerald : isTie ? COLORS.amber : COLORS.muted;
+      ctx.fillText(row.formattedB, xLeft + blockW, midY + 5);
+
+      // Center plain metric label
+      ctx.textAlign = 'center';
+      ctx.font = '500 12px "Plus Jakarta Sans", sans-serif';
+      ctx.fillStyle = COLORS.ink;
+      ctx.fillText(row.plainLabel, blockMidX, midY + 4);
+
+      // Diverging tracks
+      const trackY = midY - barH / 2 - 1;
+      ctx.fillStyle = COLORS.track;
+      ctx.fillRect(leftTrackStart, trackY, maxBarW, barH);
+      ctx.fillRect(rightTrackStart, trackY, maxBarW, barH);
+
+      const wA = row.widthA > 0 ? Math.max(4, (row.widthA / 100) * maxBarW) : 0;
+      const wB = row.widthB > 0 ? Math.max(4, (row.widthB / 100) * maxBarW) : 0;
+
+      ctx.fillStyle = aWins ? COLORS.emerald : isTie ? COLORS.amber : COLORS.barMuted;
+      ctx.fillRect(leftTrackEnd - wA, trackY, wA, barH);
+
+      ctx.fillStyle = bWins ? COLORS.emerald : isTie ? COLORS.amber : COLORS.barMuted;
+      ctx.fillRect(rightTrackStart, trackY, wB, barH);
+
+      if (idx < displayRows.length - 1) {
+        ctx.strokeStyle = 'rgba(31, 34, 41, 0.55)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(xLeft, y + rowH - 1);
+        ctx.lineTo(xLeft + blockW, y + rowH - 1);
+        ctx.stroke();
+      }
+    });
+  };
+
+  if (!isPortrait) {
+    // 16:9 Landscape: Left top stat rows + Right Dual Profile Overlay Radar
+    const innerW = w - padX * 2;
+    const rowsW = Math.round(innerW * 0.58);
+    const gapW = 32;
+    const radarX = padX + rowsW + gapW;
+    const radarW = innerW - rowsW - gapW;
+    const availH = h - bodyTop - 82;
+
+    drawStatRowsBlock(padX, rowsW, bodyTop + 12, availH, sourceRows.slice(0, 7), 166, 62);
+
+    // Subtle vertical divider between bars and radar
+    ctx.strokeStyle = COLORS.hairline;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(padX + rowsW + gapW / 2, bodyTop + 16);
+    ctx.lineTo(padX + rowsW + gapW / 2, h - 78);
+    ctx.stroke();
+
+    const radarCX = radarX + radarW / 2;
+    const radarCY = bodyTop + availH * 0.45 + 10;
+    drawDualRadar(radarCX, radarCY, 108, h - 102);
+  } else {
+    // 4:5 Portrait: Dual Profile Overlay Radar on top -> Top Stat Rows below
+    const fullW = w - padX * 2;
+    const radarCX = w / 2;
+    const radarCY = bodyTop + 216;
+    drawDualRadar(radarCX, radarCY, 152, bodyTop + 420);
+
+    const midDividerY = bodyTop + 456;
+    ctx.strokeStyle = COLORS.hairline;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(padX, midDividerY);
+    ctx.lineTo(w - padX, midDividerY);
+    ctx.stroke();
+
+    const availH = h - midDividerY - 84;
+    drawStatRowsBlock(padX, fullW, midDividerY + 16, availH, sourceRows.slice(0, 8), 200, 76);
+  }
+
+  // Clean Footer
+  const footerY = h - 42;
+  ctx.strokeStyle = COLORS.hairline;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(padX, footerY - 20);
+  ctx.lineTo(w - padX, footerY - 20);
+  ctx.stroke();
+
+  ctx.font = '500 12px "JetBrains Mono", monospace';
+  ctx.fillStyle = COLORS.muted;
+  ctx.textAlign = 'left';
+  ctx.fillText(
+    `2026/27 TOP-5 EUROPEAN LEAGUES  ·  ${mode === 'per90' ? 'PER 90' : 'SEASON TOTALS'}`,
     padX,
-    mode,
-    minMinutes,
-    'THIRD MAN  ·  GREEN INDICATES CATEGORY LEADER'
+    footerY
   );
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = COLORS.dim;
+  ctx.fillText('THIRD MAN  ·  WITHIN 5% = TIE', w - padX, footerY);
 }
 
 export async function renderCardToCanvas(
@@ -812,62 +1004,84 @@ export async function renderCardToCanvas(
   ctx.restore();
 }
 
+export interface VerdictBuildOptions {
+  uncountedIds?: Set<string>;
+  neutralIds?: Set<string>;
+  plainLabels?: Record<string, string>;
+}
+
 export function buildVerdictRows(
   playerA: Player,
   playerB: Player,
   metrics: MetricDefinition[],
   pctMapA: Record<string, number | null>,
   pctMapB: Record<string, number | null>,
-  mode: StatMode
+  mode: StatMode,
+  options: VerdictBuildOptions = {}
 ): { rows: VerdictComparisonRow[]; winsA: number; winsB: number; ties: number } {
+  const { uncountedIds = new Set(), neutralIds = new Set(), plainLabels = {} } = options;
   let winsA = 0;
   let winsB = 0;
   let ties = 0;
 
-  const rows: VerdictComparisonRow[] = metrics.map((metric) => {
+  const rows: VerdictComparisonRow[] = [];
+
+  for (const metric of metrics) {
     const valA = getMetricValue(playerA, metric, mode);
     const valB = getMetricValue(playerB, metric, mode);
+    if (valA === null || valB === null) continue;
+
     const formattedA = formatMetricValue(valA, metric, mode);
     const formattedB = formatMetricValue(valB, metric, mode);
     const pctA = pctMapA[metric.id] ?? null;
     const pctB = pctMapB[metric.id] ?? null;
+    const neutral = neutralIds.has(metric.id);
+    const counted = !neutral && !uncountedIds.has(metric.id);
+
+    const maxMag = Math.max(Math.abs(valA), Math.abs(valB));
+    const widthA = maxMag === 0 ? 0 : (Math.abs(valA) / maxMag) * 100;
+    const widthB = maxMag === 0 ? 0 : (Math.abs(valB) / maxMag) * 100;
 
     let winner: 'A' | 'B' | 'tie' | 'none' = 'none';
-    if (valA !== null && valB !== null) {
-      const diff = Math.abs(valA - valB);
-      if (diff < 1e-6) {
+    if (!neutral) {
+      if (maxMag === 0 || Math.abs(valA - valB) / maxMag <= 0.05) {
         winner = 'tie';
-        ties++;
+        if (counted) ties++;
       } else if (metric.lowerIsBetter) {
         if (valA < valB) {
           winner = 'A';
-          winsA++;
+          if (counted) winsA++;
         } else {
           winner = 'B';
-          winsB++;
+          if (counted) winsB++;
         }
       } else {
         if (valA > valB) {
           winner = 'A';
-          winsA++;
+          if (counted) winsA++;
         } else {
           winner = 'B';
-          winsB++;
+          if (counted) winsB++;
         }
       }
     }
 
-    return {
+    rows.push({
       metric,
+      plainLabel: plainLabels[metric.id] ?? metric.label,
       valA,
       valB,
       formattedA,
       formattedB,
       pctA,
       pctB,
+      widthA,
+      widthB,
+      counted,
+      neutral,
       winner,
-    };
-  });
+    });
+  }
 
   return { rows, winsA, winsB, ties };
 }
