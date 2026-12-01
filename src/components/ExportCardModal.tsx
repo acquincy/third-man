@@ -24,9 +24,9 @@ export function ExportCardModal({ isOpen, onClose, payload }: ExportCardModalPro
   useEffect(() => {
     if (!isOpen || !payload) return;
     setCustomHeadline(
-      payload.kind === 'dossier'
-        ? `PLAYER DOSSIER · ${payload.profile.roleGroup} PROFILE`
-        : '1V1 VERDICT · HEAD-TO-HEAD COMPARISON'
+      payload.kind === 'profile'
+        ? `PLAYER PROFILE · ${payload.profile.roleGroup} PROFILE`
+        : 'VS · HEAD-TO-HEAD COMPARISON'
     );
     setCopied(false);
     setDownloaded(false);
@@ -64,8 +64,8 @@ export function ExportCardModal({ isOpen, onClose, payload }: ExportCardModalPro
   if (!isOpen || !payload) return null;
 
   const fileSlug =
-    payload.kind === 'dossier'
-      ? `third-man-${payload.profile.player.lastName.toLowerCase().replace(/\s+/g, '-')}-dossier`
+    payload.kind === 'profile'
+      ? `third-man-${payload.profile.player.lastName.toLowerCase().replace(/\s+/g, '-')}-profile`
       : `third-man-${payload.playerA.lastName.toLowerCase().replace(/\s+/g, '-')}-vs-${payload.playerB.lastName.toLowerCase().replace(/\s+/g, '-')}`;
 
   const handleDownload = () => {
@@ -107,13 +107,13 @@ export function ExportCardModal({ isOpen, onClose, payload }: ExportCardModalPro
       aria-label="Export PNG stat card"
     >
       <div
-        className="w-full max-w-5xl max-h-[92vh] bg-[#19191C] border border-white/[0.1] rounded-2xl shadow-[0_16px_48px_rgba(0,0,0,0.55)] flex flex-col overflow-hidden"
+        className="w-full max-w-5xl max-h-[92dvh] bg-[#19191C] border border-white/[0.1] rounded-2xl shadow-[0_16px_48px_rgba(0,0,0,0.55)] flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-white/[0.08]">
-          <div>
-            <h2 className="font-editorial text-xl font-medium text-[#EDEDED]">
+        <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-white/[0.08]">
+          <div className="min-w-0 pr-2">
+            <h2 className="font-editorial text-lg sm:text-xl font-medium text-[#EDEDED]">
               Export Graphic for X
             </h2>
             <p className="text-xs text-[#9898A0] mt-0.5">
@@ -123,7 +123,7 @@ export function ExportCardModal({ isOpen, onClose, payload }: ExportCardModalPro
           <button
             type="button"
             onClick={onClose}
-            className="p-2 text-[#9898A0] hover:text-[#EDEDED] rounded-lg transition-colors duration-150"
+            className="w-11 h-11 sm:w-auto sm:h-auto inline-flex items-center justify-center p-2 text-[#9898A0] hover:text-[#EDEDED] rounded-lg transition-colors duration-150 shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60"
             aria-label="Close export studio"
           >
             <X className="w-4 h-4" strokeWidth={1.5} />
@@ -133,7 +133,7 @@ export function ExportCardModal({ isOpen, onClose, payload }: ExportCardModalPro
         {/* Body */}
         <div className="flex-1 overflow-y-auto grid grid-cols-1 lg:grid-cols-12">
           {/* Canvas Preview Stage */}
-          <div className="lg:col-span-8 p-6 bg-[#111113] flex items-center justify-center border-b lg:border-b-0 lg:border-r border-white/[0.08] min-h-[360px]">
+          <div className="lg:col-span-8 p-4 sm:p-6 bg-[#111113] flex items-center justify-center border-b lg:border-b-0 lg:border-r border-white/[0.08] min-h-[240px] sm:min-h-[360px]">
             <div className="relative w-full flex items-center justify-center">
               <canvas
                 ref={canvasRef}
@@ -142,14 +142,14 @@ export function ExportCardModal({ isOpen, onClose, payload }: ExportCardModalPro
                 } ${
                   aspect === '16:9'
                     ? 'w-full max-w-[660px] h-auto'
-                    : 'h-[480px] w-auto max-w-full'
+                    : 'max-h-[420px] sm:h-[480px] w-auto max-w-full'
                 }`}
               />
             </div>
           </div>
 
           {/* Controls Panel */}
-          <div className="lg:col-span-4 p-6 flex flex-col justify-between gap-6 bg-[#19191C]">
+          <div className="lg:col-span-4 p-4 sm:p-6 flex flex-col justify-between gap-6 bg-[#19191C]">
             <div className="space-y-6">
               <div>
                 <label className="block text-xs font-medium text-[#9898A0] mb-2">
@@ -159,7 +159,7 @@ export function ExportCardModal({ isOpen, onClose, payload }: ExportCardModalPro
                   <button
                     type="button"
                     onClick={() => setAspect('16:9')}
-                    className={`px-3 py-2 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap ${
+                    className={`min-h-[44px] sm:min-h-0 px-3 py-2 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap ${
                       aspect === '16:9'
                         ? 'bg-[#232327] text-[#EDEDED] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
                         : 'text-[#9898A0] hover:text-[#EDEDED]'
@@ -170,7 +170,7 @@ export function ExportCardModal({ isOpen, onClose, payload }: ExportCardModalPro
                   <button
                     type="button"
                     onClick={() => setAspect('4:5')}
-                    className={`px-3 py-2 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap ${
+                    className={`min-h-[44px] sm:min-h-0 px-3 py-2 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap ${
                       aspect === '4:5'
                         ? 'bg-[#232327] text-[#EDEDED] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
                         : 'text-[#9898A0] hover:text-[#EDEDED]'
@@ -198,7 +198,7 @@ export function ExportCardModal({ isOpen, onClose, payload }: ExportCardModalPro
                   onChange={(e) => setCustomHeadline(e.target.value)}
                   maxLength={54}
                   placeholder="Custom editorial kicker"
-                  className="w-full h-9 px-3 bg-[#111113] border border-white/[0.08] focus:border-[#10B981] rounded-lg text-xs font-mono text-[#EDEDED] placeholder-[#7E7E85] focus:outline-none transition-colors duration-150"
+                  className="w-full h-11 sm:h-9 px-3 bg-[#111113] border border-white/[0.08] focus:border-[#10B981] rounded-lg text-base sm:text-xs font-mono text-[#EDEDED] placeholder-[#7E7E85] focus:outline-none transition-colors duration-150"
                 />
               </div>
 
@@ -210,7 +210,7 @@ export function ExportCardModal({ isOpen, onClose, payload }: ExportCardModalPro
                 <button
                   type="button"
                   onClick={() => setShowGridTexture((v) => !v)}
-                  className={`px-3 py-1 text-xs font-mono rounded-lg border transition-colors duration-150 ${
+                  className={`min-h-[44px] sm:min-h-0 px-4 sm:px-3 py-1 text-xs font-mono rounded-lg border transition-colors duration-150 ${
                     showGridTexture
                       ? 'border-[#10B981]/60 text-[#10B981] bg-[#10B981]/12'
                       : 'border-white/[0.08] text-[#9898A0] bg-[#111113]'
@@ -225,7 +225,7 @@ export function ExportCardModal({ isOpen, onClose, payload }: ExportCardModalPro
               <button
                 type="button"
                 onClick={handleDownload}
-                className="w-full flex items-center justify-center gap-2 h-10 px-4 bg-[#EDEDED] hover:bg-white text-[#111113] text-xs font-medium rounded-lg transition-colors duration-150 whitespace-nowrap"
+                className="w-full flex items-center justify-center gap-2 h-11 sm:h-10 px-4 bg-[#EDEDED] hover:bg-white text-[#111113] text-xs font-medium rounded-lg transition-colors duration-150 whitespace-nowrap"
               >
                 {downloaded ? (
                   <>
@@ -242,7 +242,7 @@ export function ExportCardModal({ isOpen, onClose, payload }: ExportCardModalPro
               <button
                 type="button"
                 onClick={handleCopyImage}
-                className="w-full flex items-center justify-center gap-2 h-10 px-4 bg-[#232327] hover:bg-[#2C2C32] text-[#EDEDED] border border-white/[0.08] text-xs font-medium rounded-lg transition-colors duration-150 whitespace-nowrap"
+                className="w-full flex items-center justify-center gap-2 h-11 sm:h-10 px-4 bg-[#232327] hover:bg-[#2C2C32] text-[#EDEDED] border border-white/[0.08] text-xs font-medium rounded-lg transition-colors duration-150 whitespace-nowrap"
               >
                 {copied ? (
                   <>

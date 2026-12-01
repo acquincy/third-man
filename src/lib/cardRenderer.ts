@@ -9,12 +9,12 @@ import { formatMetricValue, getMetricValue } from './statsEngine';
 
 export type CardAspectRatio = '16:9' | '4:5';
 
-export interface DossierHeadlineStat {
+export interface ProfileHeadlineStat {
   label: string;
   value: string;
 }
 
-export interface DossierRadarAxis {
+export interface ProfileRadarAxis {
   label: string;
   shortLabel: string;
   pct: number | null;
@@ -22,53 +22,47 @@ export interface DossierRadarAxis {
   isTop: boolean;
 }
 
-export interface DossierCardPayload {
-  kind: 'dossier';
+export interface ProfileCardPayload {
+  kind: 'profile';
   profile: PercentileProfile;
-  headlineStats?: DossierHeadlineStat[];
-  radarAxes?: DossierRadarAxis[];
+  headlineStats?: ProfileHeadlineStat[];
+  radarAxes?: ProfileRadarAxis[];
   customHeadline?: string;
   showGridTexture?: boolean;
 }
 
-export interface VerdictRadarAxis {
+export interface VsRadarAxis {
   label: string;
   pctA: number | null;
   pctB: number | null;
 }
 
-export interface VerdictComparisonRow {
+export interface VsComparisonRow {
   metric: MetricDefinition;
   plainLabel: string;
   valA: number | null;
   valB: number | null;
   formattedA: string;
   formattedB: string;
-  pctA: number | null;
-  pctB: number | null;
   widthA: number;
   widthB: number;
-  counted: boolean;
-  neutral: boolean;
-  winner: 'A' | 'B' | 'tie' | 'none';
+  relativeGap: number;
+  winner: 'A' | 'B' | 'none';
 }
 
-export interface VerdictCardPayload {
-  kind: 'verdict';
+export interface VsCardPayload {
+  kind: 'vs';
   playerA: Player;
   playerB: Player;
-  rows: VerdictComparisonRow[];
-  radarAxes?: VerdictRadarAxis[];
-  winsA: number;
-  winsB: number;
-  ties: number;
+  rows: VsComparisonRow[];
+  radarAxes?: VsRadarAxis[];
   mode: StatMode;
   minMinutes: number;
   customHeadline?: string;
   showGridTexture?: boolean;
 }
 
-export type ExportCardPayload = DossierCardPayload | VerdictCardPayload;
+export type ExportCardPayload = ProfileCardPayload | VsCardPayload;
 
 const COLORS = {
   bg: '#09090B',
@@ -220,11 +214,11 @@ function drawMasthead(
   ctx.stroke();
 }
 
-function renderDossierCard(
+function renderProfileCard(
   ctx: CanvasRenderingContext2D,
   w: number,
   h: number,
-  payload: DossierCardPayload
+  payload: ProfileCardPayload
 ) {
   const {
     profile,
@@ -256,7 +250,7 @@ function renderDossierCard(
     w,
     padX,
     padY,
-    customHeadline?.trim() || `PLAYER DOSSIER  ·  ${roleGroup} PERCENTILES`
+    customHeadline?.trim() || `PLAYER PROFILE  ·  ${roleGroup} PERCENTILES`
   );
 
   // Derive fallback headline stats & radar axes if omitted
@@ -572,20 +566,17 @@ function renderDossierCard(
   );
 }
 
-function renderVerdictCard(
+function renderVsCard(
   ctx: CanvasRenderingContext2D,
   w: number,
   h: number,
-  payload: VerdictCardPayload
+  payload: VsCardPayload
 ) {
   const {
     playerA,
     playerB,
     rows,
     radarAxes = [],
-    winsA,
-    winsB,
-    ties,
     mode,
     customHeadline,
     showGridTexture = true,
@@ -612,13 +603,13 @@ function renderVerdictCard(
     w,
     padX,
     padY,
-    customHeadline?.trim() || '1V1 VERDICT  ·  HEAD-TO-HEAD COMPARISON'
+    customHeadline?.trim() || 'VS  ·  HEAD-TO-HEAD COMPARISON'
   );
 
   // Player A (Left) vs Player B (Right) Header
   const headerTop = padY + 56;
   const centerX = w / 2;
-  const sideMaxW = centerX - padX - 96;
+  const sideMaxW = centerX - padX - 64;
 
   // First names
   ctx.font = '500 14px "Plus Jakarta Sans", sans-serif';
@@ -654,32 +645,11 @@ function renderVerdictCard(
   ctx.textAlign = 'right';
   ctx.fillText(playerB.lastName, w - padX, surnameY);
 
-  // Center tally readout
+  // Static centered VS mark
   ctx.textAlign = 'center';
-  ctx.font = '500 11px "JetBrains Mono", monospace';
-  ctx.fillStyle = COLORS.dim;
-  ctx.fillText('VERDICT', centerX, headerTop + 2);
-
-  ctx.font = '600 28px "JetBrains Mono", monospace';
-  const scoreXOffset = 22;
-  ctx.textAlign = 'right';
-  ctx.fillStyle = winsA > winsB ? COLORS.emerald : COLORS.ink;
-  ctx.fillText(String(winsA), centerX - scoreXOffset, headerTop + 36);
-
-  ctx.textAlign = 'center';
-  ctx.fillStyle = COLORS.dim;
-  ctx.fillText('–', centerX, headerTop + 36);
-
-  ctx.textAlign = 'left';
-  ctx.fillStyle = winsB > winsA ? COLORS.emerald : COLORS.ink;
-  ctx.fillText(String(winsB), centerX + scoreXOffset, headerTop + 36);
-
-  if (ties > 0) {
-    ctx.textAlign = 'center';
-    ctx.font = '500 11px "JetBrains Mono", monospace';
-    ctx.fillStyle = COLORS.muted;
-    ctx.fillText(`· ${ties} ${ties === 1 ? 'tie' : 'ties'}`, centerX, headerTop + 56);
-  }
+  ctx.font = '600 32px "Fraunces", Georgia, serif';
+  ctx.fillStyle = '#C8C8CE';
+  ctx.fillText('VS', centerX, surnameY);
 
   // Metadata lines (Club · Role · Minutes)
   ctx.font = '500 13px "Plus Jakarta Sans", sans-serif';
@@ -706,9 +676,15 @@ function renderVerdictCard(
   ctx.lineTo(w - padX, bodyTop);
   ctx.stroke();
 
-  // Select top counted non-neutral stat rows (fallback to available rows)
-  const prioritized = rows.filter((r) => r.counted && !r.neutral);
-  const sourceRows = prioritized.length > 0 ? prioritized : rows;
+  // Select the 6 stats with the largest relative gap between the two players
+  const topGapRows = [...rows]
+    .sort((a, b) => {
+      if (b.relativeGap !== a.relativeGap) return b.relativeGap - a.relativeGap;
+      const maxB = Math.max(Math.abs(b.valB ?? 0), Math.abs(b.valA ?? 0));
+      const maxA = Math.max(Math.abs(a.valB ?? 0), Math.abs(a.valA ?? 0));
+      return maxB - maxA;
+    })
+    .slice(0, 6);
 
   const drawDualRadar = (cx: number, cy: number, maxR: number, legendY: number) => {
     const count = radarAxes.length;
@@ -808,8 +784,7 @@ function renderVerdictCard(
       ctx.fillText(ax.label, lx, ly + 4);
     });
 
-    // Player legend + note below radar
-    ctx.textAlign = 'center';
+    // Player legend below radar
     ctx.font = '500 11px "JetBrains Mono", monospace';
     ctx.fillStyle = COLORS.emerald;
     const legendLeft = `— ${playerA.lastName}`;
@@ -819,11 +794,6 @@ function renderVerdictCard(
     ctx.textAlign = 'left';
     ctx.fillStyle = COLORS.ink;
     ctx.fillText(legendRight, cx + 12, legendY);
-
-    ctx.textAlign = 'center';
-    ctx.font = '500 10px "JetBrains Mono", monospace';
-    ctx.fillStyle = COLORS.dim;
-    ctx.fillText('RADAR USES PER-90 RANKINGS', cx, legendY + 18);
   };
 
   const drawStatRowsBlock = (
@@ -831,11 +801,11 @@ function renderVerdictCard(
     blockW: number,
     topY: number,
     availH: number,
-    displayRows: VerdictComparisonRow[],
+    displayRows: VsComparisonRow[],
     centerLabelW: number,
     valColW: number
   ) => {
-    const rowH = Math.min(isPortrait ? 58 : 48, Math.floor((availH - 28) / Math.max(displayRows.length, 1)));
+    const rowH = Math.min(isPortrait ? 66 : 54, Math.floor((availH - 28) / Math.max(displayRows.length, 1)));
     const blockMidX = xLeft + blockW / 2;
     const leftTrackEnd = blockMidX - centerLabelW / 2 - 10;
     const leftTrackStart = xLeft + valColW + 10;
@@ -850,11 +820,11 @@ function renderVerdictCard(
     ctx.textAlign = 'left';
     ctx.fillText(mode === 'per90' ? 'PER 90' : 'TOTAL', xLeft, legendY);
     ctx.textAlign = 'center';
-    ctx.fillText('HEAD-TO-HEAD SCALE', blockMidX, legendY);
+    ctx.fillText('LARGEST GAPS', blockMidX, legendY);
     ctx.textAlign = 'right';
     ctx.fillText(mode === 'per90' ? 'PER 90' : 'TOTAL', xLeft + blockW, legendY);
 
-    const startY = legendY + 14;
+    const startY = legendY + 16;
     const barH = isPortrait ? 12 : 10;
 
     displayRows.forEach((row, idx) => {
@@ -863,18 +833,17 @@ function renderVerdictCard(
 
       const aWins = row.winner === 'A';
       const bWins = row.winner === 'B';
-      const isTie = row.winner === 'tie';
 
       // Left value (Player A)
       ctx.textAlign = 'left';
       ctx.font = `${aWins ? '600' : '500'} 14px "JetBrains Mono", monospace`;
-      ctx.fillStyle = aWins ? COLORS.emerald : isTie ? COLORS.amber : COLORS.muted;
+      ctx.fillStyle = aWins ? COLORS.emerald : COLORS.muted;
       ctx.fillText(row.formattedA, xLeft, midY + 5);
 
       // Right value (Player B)
       ctx.textAlign = 'right';
       ctx.font = `${bWins ? '600' : '500'} 14px "JetBrains Mono", monospace`;
-      ctx.fillStyle = bWins ? COLORS.emerald : isTie ? COLORS.amber : COLORS.muted;
+      ctx.fillStyle = bWins ? COLORS.emerald : COLORS.muted;
       ctx.fillText(row.formattedB, xLeft + blockW, midY + 5);
 
       // Center plain metric label
@@ -892,10 +861,10 @@ function renderVerdictCard(
       const wA = row.widthA > 0 ? Math.max(4, (row.widthA / 100) * maxBarW) : 0;
       const wB = row.widthB > 0 ? Math.max(4, (row.widthB / 100) * maxBarW) : 0;
 
-      ctx.fillStyle = aWins ? COLORS.emerald : isTie ? COLORS.amber : COLORS.barMuted;
+      ctx.fillStyle = aWins ? COLORS.emerald : COLORS.barMuted;
       ctx.fillRect(leftTrackEnd - wA, trackY, wA, barH);
 
-      ctx.fillStyle = bWins ? COLORS.emerald : isTie ? COLORS.amber : COLORS.barMuted;
+      ctx.fillStyle = bWins ? COLORS.emerald : COLORS.barMuted;
       ctx.fillRect(rightTrackStart, trackY, wB, barH);
 
       if (idx < displayRows.length - 1) {
@@ -910,7 +879,7 @@ function renderVerdictCard(
   };
 
   if (!isPortrait) {
-    // 16:9 Landscape: Left top stat rows + Right Dual Profile Overlay Radar
+    // 16:9 Landscape: Left top 6 largest-gap stat rows + Right Dual Profile Overlay Radar
     const innerW = w - padX * 2;
     const rowsW = Math.round(innerW * 0.58);
     const gapW = 32;
@@ -918,7 +887,7 @@ function renderVerdictCard(
     const radarW = innerW - rowsW - gapW;
     const availH = h - bodyTop - 82;
 
-    drawStatRowsBlock(padX, rowsW, bodyTop + 12, availH, sourceRows.slice(0, 7), 166, 62);
+    drawStatRowsBlock(padX, rowsW, bodyTop + 12, availH, topGapRows, 166, 62);
 
     // Subtle vertical divider between bars and radar
     ctx.strokeStyle = COLORS.hairline;
@@ -930,13 +899,13 @@ function renderVerdictCard(
 
     const radarCX = radarX + radarW / 2;
     const radarCY = bodyTop + availH * 0.45 + 10;
-    drawDualRadar(radarCX, radarCY, 108, h - 102);
+    drawDualRadar(radarCX, radarCY, 108, h - 92);
   } else {
-    // 4:5 Portrait: Dual Profile Overlay Radar on top -> Top Stat Rows below
+    // 4:5 Portrait: Dual Profile Overlay Radar on top -> Top 6 largest-gap Stat Rows below
     const fullW = w - padX * 2;
     const radarCX = w / 2;
     const radarCY = bodyTop + 216;
-    drawDualRadar(radarCX, radarCY, 152, bodyTop + 420);
+    drawDualRadar(radarCX, radarCY, 152, bodyTop + 422);
 
     const midDividerY = bodyTop + 456;
     ctx.strokeStyle = COLORS.hairline;
@@ -947,7 +916,7 @@ function renderVerdictCard(
     ctx.stroke();
 
     const availH = h - midDividerY - 84;
-    drawStatRowsBlock(padX, fullW, midDividerY + 16, availH, sourceRows.slice(0, 8), 200, 76);
+    drawStatRowsBlock(padX, fullW, midDividerY + 16, availH, topGapRows, 200, 76);
   }
 
   // Clean Footer
@@ -970,7 +939,7 @@ function renderVerdictCard(
 
   ctx.textAlign = 'right';
   ctx.fillStyle = COLORS.dim;
-  ctx.fillText('THIRD MAN  ·  WITHIN 5% = TIE', w - padX, footerY);
+  ctx.fillText('THIRD MAN', w - padX, footerY);
 }
 
 export async function renderCardToCanvas(
@@ -995,36 +964,28 @@ export async function renderCardToCanvas(
   ctx.save();
   ctx.scale(dpr, dpr);
 
-  if (payload.kind === 'dossier') {
-    renderDossierCard(ctx, logicalW, logicalH, payload);
+  if (payload.kind === 'profile') {
+    renderProfileCard(ctx, logicalW, logicalH, payload);
   } else {
-    renderVerdictCard(ctx, logicalW, logicalH, payload);
+    renderVsCard(ctx, logicalW, logicalH, payload);
   }
 
   ctx.restore();
 }
 
-export interface VerdictBuildOptions {
-  uncountedIds?: Set<string>;
-  neutralIds?: Set<string>;
+export interface VsBuildOptions {
   plainLabels?: Record<string, string>;
 }
 
-export function buildVerdictRows(
+export function buildVsRows(
   playerA: Player,
   playerB: Player,
   metrics: MetricDefinition[],
-  pctMapA: Record<string, number | null>,
-  pctMapB: Record<string, number | null>,
   mode: StatMode,
-  options: VerdictBuildOptions = {}
-): { rows: VerdictComparisonRow[]; winsA: number; winsB: number; ties: number } {
-  const { uncountedIds = new Set(), neutralIds = new Set(), plainLabels = {} } = options;
-  let winsA = 0;
-  let winsB = 0;
-  let ties = 0;
-
-  const rows: VerdictComparisonRow[] = [];
+  options: VsBuildOptions = {}
+): VsComparisonRow[] {
+  const { plainLabels = {} } = options;
+  const rows: VsComparisonRow[] = [];
 
   for (const metric of metrics) {
     const valA = getMetricValue(playerA, metric, mode);
@@ -1033,36 +994,18 @@ export function buildVerdictRows(
 
     const formattedA = formatMetricValue(valA, metric, mode);
     const formattedB = formatMetricValue(valB, metric, mode);
-    const pctA = pctMapA[metric.id] ?? null;
-    const pctB = pctMapB[metric.id] ?? null;
-    const neutral = neutralIds.has(metric.id);
-    const counted = !neutral && !uncountedIds.has(metric.id);
 
     const maxMag = Math.max(Math.abs(valA), Math.abs(valB));
     const widthA = maxMag === 0 ? 0 : (Math.abs(valA) / maxMag) * 100;
     const widthB = maxMag === 0 ? 0 : (Math.abs(valB) / maxMag) * 100;
+    const relativeGap = maxMag === 0 ? 0 : Math.abs(valA - valB) / maxMag;
 
-    let winner: 'A' | 'B' | 'tie' | 'none' = 'none';
-    if (!neutral) {
-      if (maxMag === 0 || Math.abs(valA - valB) / maxMag <= 0.05) {
-        winner = 'tie';
-        if (counted) ties++;
-      } else if (metric.lowerIsBetter) {
-        if (valA < valB) {
-          winner = 'A';
-          if (counted) winsA++;
-        } else {
-          winner = 'B';
-          if (counted) winsB++;
-        }
+    let winner: 'A' | 'B' | 'none' = 'none';
+    if (formattedA !== formattedB && Math.abs(valA - valB) >= 1e-9) {
+      if (metric.lowerIsBetter) {
+        winner = valA < valB ? 'A' : 'B';
       } else {
-        if (valA > valB) {
-          winner = 'A';
-          if (counted) winsA++;
-        } else {
-          winner = 'B';
-          if (counted) winsB++;
-        }
+        winner = valA > valB ? 'A' : 'B';
       }
     }
 
@@ -1073,15 +1016,12 @@ export function buildVerdictRows(
       valB,
       formattedA,
       formattedB,
-      pctA,
-      pctB,
       widthA,
       widthB,
-      counted,
-      neutral,
+      relativeGap,
       winner,
     });
   }
 
-  return { rows, winsA, winsB, ties };
+  return rows;
 }

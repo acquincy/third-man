@@ -654,8 +654,8 @@ export function ScatterPlot({
     <div className="bg-[#19191C] border border-white/[0.08] rounded-2xl overflow-hidden">
       {/* Chart Header: Preset Dropdown, Top-N Label & Role Legend */}
       <div className="px-4 sm:px-5 py-3.5 border-b border-white/[0.08] bg-[#141417] flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="relative inline-flex items-center">
+        <div className="flex flex-wrap items-center gap-3 w-full md:w-auto min-w-0">
+          <div className="relative inline-flex items-center w-full sm:w-auto max-w-full min-w-0">
             <label htmlFor="scatter-preset-select" className="sr-only">
               Scatter plot preset
             </label>
@@ -663,7 +663,7 @@ export function ScatterPlot({
               id="scatter-preset-select"
               value={preset}
               onChange={(e) => onPresetChange(e.target.value as ScatterPresetId)}
-              className="appearance-none h-9 pl-3 pr-8 bg-[#19191C] border border-white/[0.1] hover:border-white/[0.2] focus:border-[#10B981] rounded-lg text-xs font-medium text-[#EDEDED] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60 transition-colors"
+              className="appearance-none w-full sm:w-auto max-w-full min-w-0 h-11 sm:h-9 pl-3 pr-8 bg-[#19191C] border border-white/[0.1] hover:border-white/[0.2] focus:border-[#10B981] rounded-lg text-xs font-medium text-[#EDEDED] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60 transition-colors truncate"
             >
               <option value="scorers_creators">Scorers vs Creators (Goals vs Assists)</option>
               <option value="shooting">Shooting (Shots vs Goals)</option>
@@ -720,7 +720,7 @@ export function ScatterPlot({
             width={size.width}
             height={size.height}
             viewBox={`0 0 ${size.width} ${size.height}`}
-            className="block w-full overflow-visible"
+            className="block w-full overflow-hidden sm:overflow-visible"
             role="img"
             aria-label={`${config.label} scatter plot: ${config.xLabel} versus ${config.yLabel}`}
             onMouseLeave={() => setHoveredId(null)}

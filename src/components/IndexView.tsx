@@ -20,11 +20,11 @@ interface IndexViewProps {
   metricsById: Record<string, MetricDefinition>;
   metadata: FilterMetadata;
   compareTray: Player[];
-  onOpenDossier: (player: Player) => void;
+  onOpenProfile: (player: Player) => void;
   onToggleCompare: (player: Player) => void;
   onRemoveFromTray: (playerId: string) => void;
   onClearTray: () => void;
-  onLaunchVerdict: () => void;
+  onLaunchVs: () => void;
 }
 
 interface LeaderboardCardDef {
@@ -40,17 +40,18 @@ export function IndexView({
   metricsById,
   metadata,
   compareTray,
-  onOpenDossier,
+  onOpenProfile,
   onToggleCompare,
   onRemoveFromTray,
   onClearTray,
-  onLaunchVerdict,
+  onLaunchVs,
 }: IndexViewProps) {
   const [search, setSearch] = useState('');
   const [league, setLeague] = useState<string>('ALL');
   const [squad, setSquad] = useState<string>('ALL');
 
   const [scatterPreset, setScatterPreset] = useState<ScatterPresetId>('scorers_creators');
+  const [mobileBoardId, setMobileBoardId] = useState<LeaderboardCardDef['id']>('scorers');
   const [isPointerOverTray, setIsPointerOverTray] = useState(false);
 
   const [poolPlayers, setPoolPlayers] = useState<Player[]>([]);
@@ -252,9 +253,9 @@ export function IndexView({
         </p>
       </div>
 
-      {/* Filter Toolbar (Search, League, Club) */}
-      <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
-        <div className="relative flex-1 sm:max-w-xs">
+      {/* Filter Toolbar (Search full width on mobile; League & Club equal width row below) */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div className="relative w-full sm:flex-1 sm:max-w-xs min-w-0">
           <Search
             className="w-4 h-4 text-[#7E7E85] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
             strokeWidth={1.5}
@@ -265,16 +266,16 @@ export function IndexView({
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Highlight player or club"
             aria-label="Highlight player or club on chart"
-            className="w-full h-9 pl-9 pr-3 bg-[#19191C] border border-white/[0.08] focus:border-[#10B981] rounded-lg text-xs text-[#EDEDED] placeholder-[#7E7E85] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/40 transition-colors duration-150"
+            className="w-full h-11 sm:h-9 pl-9 pr-3 bg-[#19191C] border border-white/[0.08] focus:border-[#10B981] rounded-lg text-base sm:text-xs text-[#EDEDED] placeholder-[#7E7E85] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/40 transition-colors duration-150"
           />
         </div>
 
-        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+        <div className="grid grid-cols-2 sm:flex sm:flex-nowrap items-center gap-2 min-w-0">
           <select
             value={league}
             onChange={(e) => setLeague(e.target.value)}
             aria-label="Filter by league"
-            className="h-9 px-3 bg-[#19191C] border border-white/[0.08] focus:border-[#10B981] rounded-lg text-xs text-[#EDEDED] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60 cursor-pointer transition-colors duration-150"
+            className="w-full sm:w-auto min-w-0 h-11 sm:h-9 px-3 bg-[#19191C] border border-white/[0.08] focus:border-[#10B981] rounded-lg text-sm sm:text-xs text-[#EDEDED] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60 cursor-pointer transition-colors duration-150"
           >
             <option value="ALL">All Leagues</option>
             {metadata.leagues.map((lg) => (
@@ -288,7 +289,7 @@ export function IndexView({
             value={squad}
             onChange={(e) => setSquad(e.target.value)}
             aria-label="Filter by club"
-            className="h-9 px-3 bg-[#19191C] border border-white/[0.08] focus:border-[#10B981] rounded-lg text-xs text-[#EDEDED] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60 max-w-[168px] cursor-pointer transition-colors duration-150"
+            className="w-full sm:w-auto sm:max-w-[168px] min-w-0 h-11 sm:h-9 px-3 bg-[#19191C] border border-white/[0.08] focus:border-[#10B981] rounded-lg text-sm sm:text-xs text-[#EDEDED] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60 cursor-pointer transition-colors duration-150"
           >
             <option value="ALL">All Clubs</option>
             {availableSquads.map((sq) => (
@@ -302,7 +303,7 @@ export function IndexView({
             <button
               type="button"
               onClick={resetFilters}
-              className="inline-flex items-center gap-1.5 h-9 px-3 text-xs text-[#9898A0] hover:text-[#EDEDED] bg-[#19191C] border border-white/[0.08] hover:border-white/[0.14] rounded-lg transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60"
+              className="col-span-2 sm:col-span-1 inline-flex items-center justify-center gap-1.5 h-11 sm:h-9 px-3 text-xs text-[#9898A0] hover:text-[#EDEDED] bg-[#19191C] border border-white/[0.08] hover:border-white/[0.14] rounded-lg transition-colors duration-150 whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60"
               title="Reset filters"
             >
               <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.5} />
@@ -313,11 +314,109 @@ export function IndexView({
       </div>
 
       {/* Responsive Stack: Chart above Leaderboards on mobile, Leaderboards above Chart on desktop */}
-      <div className="flex flex-col gap-6">
-        {/* Leaderboard Strip: 4 cards */}
+      <div className="flex flex-col gap-6 min-w-0">
+        {/* Mobile (< 640px): Segmented control showing one leaderboard card at a time with 48px rows */}
+        <div aria-label="Season leaderboards" className="sm:hidden order-2 space-y-3 min-w-0">
+          <div
+            role="tablist"
+            aria-label="Leaderboard category"
+            className="grid grid-cols-4 gap-1 p-1 bg-[#111113] border border-white/[0.08] rounded-xl"
+          >
+            {(
+              [
+                { id: 'scorers', label: 'Scorers' },
+                { id: 'creators', label: 'Creators' },
+                { id: 'defenders', label: 'Defenders' },
+                { id: 'goalkeepers', label: 'Keepers' },
+              ] as const
+            ).map((seg) => {
+              const active = mobileBoardId === seg.id;
+              return (
+                <button
+                  key={seg.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setMobileBoardId(seg.id)}
+                  className={`min-h-[44px] px-1.5 text-xs font-medium rounded-lg transition-colors duration-150 whitespace-nowrap truncate focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60 ${
+                    active
+                      ? 'bg-[#232327] text-[#EDEDED] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                      : 'text-[#9898A0] hover:text-[#EDEDED]'
+                  }`}
+                >
+                  {seg.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {(() => {
+            const card = leaderboards.find((c) => c.id === mobileBoardId) ?? leaderboards[0];
+            if (!card) return null;
+            return (
+              <article className="bg-[#19191C] border border-white/[0.08] rounded-2xl p-4 flex flex-col justify-between">
+                <div>
+                  <div className="pb-2.5 border-b border-white/[0.08]">
+                    <h2 className="font-editorial text-base font-medium text-[#EDEDED] leading-snug">
+                      {card.title}
+                    </h2>
+                    <p
+                      className="text-[11px] text-[#9898A0] mt-0.5"
+                      title={card.metricTooltip}
+                    >
+                      {card.metricLabel}
+                    </p>
+                  </div>
+
+                  <div className="mt-1 divide-y divide-white/[0.05]">
+                    {card.items.length === 0 ? (
+                      <div className="py-6 text-center text-xs text-[#7E7E85]">
+                        No qualifying players
+                      </div>
+                    ) : (
+                      card.items.map((item) => (
+                        <button
+                          key={item.player.id}
+                          type="button"
+                          onClick={() => onOpenProfile(item.player)}
+                          className="w-full min-h-[48px] py-1.5 flex items-center justify-between gap-3 text-left rounded-md hover:bg-[#232327]/80 px-2 -mx-2 transition-colors duration-150 group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="text-[13px] font-medium text-[#EDEDED] group-hover:text-white leading-tight truncate">
+                              {item.player.name}
+                            </div>
+                            <div className="text-[11px] text-[#7E7E85] mt-0.5 truncate">
+                              {formatShortClubName(item.player.squad)}
+                            </div>
+                          </div>
+                          <span className="font-mono text-[13px] font-medium text-[#10B981] tabular-nums shrink-0">
+                            {Math.round(item.value).toLocaleString('en-US')}
+                          </span>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                </div>
+
+                <div className="pt-2 mt-1.5 border-t border-white/[0.06]">
+                  <button
+                    type="button"
+                    onClick={() => handleExploreInChart(card)}
+                    className="inline-flex items-center gap-1 min-h-[44px] px-1 -mx-1 text-xs font-medium text-[#9898A0] hover:text-[#10B981] transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60 rounded-sm"
+                  >
+                    <span>Explore in chart</span>
+                    <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.5} />
+                  </button>
+                </div>
+              </article>
+            );
+          })()}
+        </div>
+
+        {/* Desktop / Tablet (>= 640px): 4 Leaderboard Cards unchanged */}
         <div
           aria-label="Season leaderboards"
-          className="order-2 md:order-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4"
+          className="hidden sm:grid order-2 md:order-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4"
         >
           {leaderboards.map((card) => (
             <article
@@ -347,7 +446,7 @@ export function IndexView({
                       <button
                         key={item.player.id}
                         type="button"
-                        onClick={() => onOpenDossier(item.player)}
+                        onClick={() => onOpenProfile(item.player)}
                         className="w-full py-2.5 flex items-center justify-between gap-3 text-left rounded-md hover:bg-[#232327]/80 px-1.5 -mx-1.5 transition-colors duration-150 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60"
                       >
                         <div className="min-w-0 flex-1">
@@ -403,7 +502,7 @@ export function IndexView({
           aria-label="Selected players for comparison"
           onMouseEnter={() => setIsPointerOverTray(true)}
           onMouseLeave={() => setIsPointerOverTray(false)}
-          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[calc(100vw-2rem)] max-w-2xl px-4 py-3 bg-[#19191C]/95 backdrop-blur-md border border-white/[0.14] rounded-2xl shadow-[0_12px_36px_rgba(0,0,0,0.6)] flex flex-wrap sm:flex-nowrap items-center justify-between gap-3"
+          className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-40 w-[calc(100vw-2rem)] max-w-2xl px-4 py-3 bg-[#19191C]/95 backdrop-blur-md border border-white/[0.14] rounded-2xl shadow-[0_12px_36px_rgba(0,0,0,0.6)] flex flex-wrap sm:flex-nowrap items-center justify-between gap-3"
         >
           <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
             <Scale className="w-4 h-4 text-[#10B981] shrink-0 hidden sm:block" strokeWidth={1.5} />
@@ -423,7 +522,7 @@ export function IndexView({
                   type="button"
                   onClick={() => onRemoveFromTray(p.id)}
                   aria-label={`Remove ${p.name} from comparison`}
-                  className="p-0.5 text-[#9898A0] hover:text-[#EDEDED] rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60"
+                  className="min-w-[36px] min-h-[36px] sm:min-w-0 sm:min-h-0 -my-1 -mr-1 inline-flex items-center justify-center p-1 sm:p-0.5 text-[#9898A0] hover:text-[#EDEDED] rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60"
                 >
                   <X className="w-3.5 h-3.5" strokeWidth={1.5} />
                 </button>
@@ -444,17 +543,17 @@ export function IndexView({
             <button
               type="button"
               onClick={onClearTray}
-              className="px-2.5 py-1.5 text-xs text-[#9898A0] hover:text-[#EDEDED] rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60"
+              className="min-h-[44px] sm:min-h-0 px-3 sm:px-2.5 py-1.5 text-xs text-[#9898A0] hover:text-[#EDEDED] rounded-lg transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60"
             >
               Clear
             </button>
             <button
               type="button"
               disabled={compareTray.length < 2}
-              onClick={onLaunchVerdict}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-[#10B981] hover:bg-[#14C98E] text-[#081C15] rounded-lg transition-colors duration-150 disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              onClick={onLaunchVs}
+              className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 px-4 py-2 text-xs font-semibold bg-[#10B981] hover:bg-[#14C98E] text-[#081C15] rounded-lg transition-colors duration-150 disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
             >
-              <span>Compare in Verdict</span>
+              <span>Compare</span>
               <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.75} />
             </button>
           </div>

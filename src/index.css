@@ -22,6 +22,8 @@
     color: #ededed;
     font-family: var(--font-sans);
     color-scheme: dark;
+    overflow-x: clip;
+    -webkit-tap-highlight-color: transparent;
   }
 
   body {
@@ -29,6 +31,7 @@
     min-height: 100vh;
     background-color: #111113;
     color: #ededed;
+    overflow-x: clip;
   }
 
   /* Custom subtle dark scrollbar */

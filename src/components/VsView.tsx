@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeftRight, ChevronDown, Download, Search, X } from 'lucide-react';
+import { ChevronDown, Download, Search, X } from 'lucide-react';
 import {
-  buildVerdictRows,
+  buildVsRows,
   type ExportCardPayload,
-  type VerdictComparisonRow,
-  type VerdictRadarAxis,
+  type VsComparisonRow,
+  type VsRadarAxis,
 } from '../lib/cardRenderer';
 import { formatShortClubName } from '../lib/csvAdapter';
 import { computePercentileRank, getMetricValue } from '../lib/statsEngine';
@@ -20,7 +20,7 @@ import type {
 } from '../types/player';
 import { RadarPlot, type RadarAxisPoint } from './RadarPlot';
 
-interface VerdictViewProps {
+interface VsViewProps {
   allPlayers: Player[];
   playerA: Player;
   playerB: Player;
@@ -29,8 +29,7 @@ interface VerdictViewProps {
   metricsById: Record<string, MetricDefinition>;
   onSelectPlayerA: (player: Player) => void;
   onSelectPlayerB: (player: Player) => void;
-  onSwapPlayers: () => void;
-  onOpenDossier: (player: Player) => void;
+  onOpenProfile: (player: Player) => void;
   onExportCard: (payload: ExportCardPayload) => void;
 }
 
@@ -38,7 +37,6 @@ interface SectionSpec {
   id: string;
   title: string;
   note?: string;
-  neutral?: boolean;
   metricIds: string[];
 }
 
@@ -51,6 +49,7 @@ const PLAIN_METRIC_LABELS: Record<string, string> = {
   shots: 'Shots',
   shotsOnTarget: 'Shots on target',
   sotPct: 'Shot accuracy',
+  goalsPerShot: 'Goals per shot',
   shotConversion: 'Shot conversion',
   assists: 'Assists',
   crosses: 'Crosses',
@@ -74,17 +73,6 @@ const PLAIN_METRIC_LABELS: Record<string, string> = {
   csPct: 'Clean sheet %',
 };
 
-const OVERLAPPING_COMPOSITE_IDS = new Set([
-  'npGoals',
-  'goalContrib',
-  'npGoalContrib',
-  'tklPlusInt',
-]);
-
-const TEAM_CONTEXT_IDS = new Set(['plusMinus90', 'ppm', 'onOff']);
-const DISCIPLINE_IDS = new Set(['foulsCommitted', 'yellowCards', 'redCards']);
-const NEUTRAL_ROW_IDS = new Set([...TEAM_CONTEXT_IDS, ...DISCIPLINE_IDS]);
-
 const OUTFIELD_SECTIONS: SectionSpec[] = [
   {
     id: 'scoring',
@@ -94,7 +82,7 @@ const OUTFIELD_SECTIONS: SectionSpec[] = [
   {
     id: 'shooting',
     title: 'Shooting',
-    metricIds: ['shots', 'shotsOnTarget', 'sotPct', 'shotConversion'],
+    metricIds: ['shots', 'shotsOnTarget', 'sotPct', 'goalsPerShot'],
   },
   {
     id: 'creating',
@@ -115,7 +103,6 @@ const OUTFIELD_SECTIONS: SectionSpec[] = [
     id: 'teamContext',
     title: 'Team context',
     note: 'Influenced by team strength.',
-    neutral: true,
     metricIds: ['plusMinus90', 'ppm', 'onOff'],
   },
 ];
@@ -140,7 +127,6 @@ const GK_SECTIONS: SectionSpec[] = [
     id: 'teamContext',
     title: 'Team context',
     note: 'Influenced by team strength.',
-    neutral: true,
     metricIds: ['plusMinus90', 'ppm', 'onOff'],
   },
 ];
@@ -199,7 +185,7 @@ function getMinutesBreakdown(player: Player): { totalPossible: number; fillPct: 
   return { totalPossible: fallbackTotal, fillPct };
 }
 
-export function VerdictView({
+export function VsView({
   allPlayers,
   playerA,
   playerB,
@@ -208,10 +194,9 @@ export function VerdictView({
   metricsById,
   onSelectPlayerA,
   onSelectPlayerB,
-  onSwapPlayers,
-  onOpenDossier,
+  onOpenProfile,
   onExportCard,
-}: VerdictViewProps) {
+}: VsViewProps) {
   const [mode, setMode] = useState<StatMode>('total');
   const [benchmarkA, setBenchmarkA] = useState<RoleBenchmark | null>(null);
   const [benchmarkB, setBenchmarkB] = useState<RoleBenchmark | null>(null);
@@ -250,7 +235,7 @@ export function VerdictView({
 
   const benchmarkMinMinutes = Math.max(minMinutes, 450);
 
-  // Always compute peer rankings using per-90 rates for radar & export card
+  // Always compute peer rankings using per-90 rates for dual profile overlay radar
   useEffect(() => {
     let cancelled = false;
     Promise.all([
@@ -360,12 +345,9 @@ export function VerdictView({
   const { pctMapA, pctMapB } = useMemo(() => {
     const mapA: Record<string, number | null> = {};
     const mapB: Record<string, number | null> = {};
-    const neededIds = new Set<string>([
-      ...orderedMetrics.map((m) => m.id),
-      ...(isGKMatchup ? GK_RADAR_AXIS_IDS : OUTFIELD_RADAR_AXIS_IDS),
-    ]);
+    const radarIds = isGKMatchup ? GK_RADAR_AXIS_IDS : OUTFIELD_RADAR_AXIS_IDS;
 
-    for (const id of neededIds) {
+    for (const id of radarIds) {
       const metric = metricsById[id];
       if (!metric) continue;
       const per90A = getMetricValue(playerA, metric, 'per90');
@@ -379,20 +361,18 @@ export function VerdictView({
     }
 
     return { pctMapA: mapA, pctMapB: mapB };
-  }, [orderedMetrics, isGKMatchup, metricsById, playerA, playerB, benchmarkA, benchmarkB]);
+  }, [isGKMatchup, metricsById, playerA, playerB, benchmarkA, benchmarkB]);
 
-  const { rows, winsA, winsB, ties } = useMemo(
+  const rows = useMemo(
     () =>
-      buildVerdictRows(playerA, playerB, orderedMetrics, pctMapA, pctMapB, mode, {
-        uncountedIds: OVERLAPPING_COMPOSITE_IDS,
-        neutralIds: NEUTRAL_ROW_IDS,
+      buildVsRows(playerA, playerB, orderedMetrics, mode, {
         plainLabels: PLAIN_METRIC_LABELS,
       }),
-    [playerA, playerB, orderedMetrics, pctMapA, pctMapB, mode]
+    [playerA, playerB, orderedMetrics, mode]
   );
 
   const rowsByMetricId = useMemo(() => {
-    const map: Record<string, VerdictComparisonRow> = {};
+    const map: Record<string, VsComparisonRow> = {};
     for (const r of rows) {
       map[r.metric.id] = r;
     }
@@ -405,7 +385,7 @@ export function VerdictView({
         ...sec,
         rows: sec.metricIds
           .map((id) => rowsByMetricId[id])
-          .filter((r): r is VerdictComparisonRow => Boolean(r)),
+          .filter((r): r is VsComparisonRow => Boolean(r)),
       }))
       .filter((sec) => sec.rows.length > 0);
   }, [sections, rowsByMetricId]);
@@ -427,7 +407,7 @@ export function VerdictView({
       }));
   }, [isGKMatchup, metricsById, pctMapA, pctMapB]);
 
-  const exportRadarAxes: VerdictRadarAxis[] = useMemo(
+  const exportRadarAxes: VsRadarAxis[] = useMemo(
     () =>
       radarPoints.map((pt) => ({
         label: pt.label,
@@ -454,12 +434,12 @@ export function VerdictView({
   };
 
   return (
-    <section aria-label="1v1 Head-to-Head Verdict" className="space-y-6">
-      {/* Top Bar: Header + Export Action */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-white/[0.08]">
-        <div>
+    <section aria-label="VS Head-to-Head Comparison" className="space-y-6 min-w-0">
+      {/* Top Bar: Header + Export Action (icon-only beside title below 640px) */}
+      <div className="flex items-start sm:items-center justify-between gap-4 pb-5 border-b border-white/[0.08]">
+        <div className="min-w-0">
           <h1 className="font-editorial text-3xl sm:text-[34px] font-medium tracking-[-0.02em] text-[#EDEDED] leading-[1.15]">
-            1v1 Verdict
+            VS
           </h1>
           <p className="text-[13px] text-[#9898A0] mt-1.5">
             Head-to-head comparison · {mode === 'per90' ? 'Per 90' : 'Season totals'}
@@ -468,32 +448,30 @@ export function VerdictView({
 
         <button
           type="button"
+          aria-label="Export Card"
           onClick={() =>
             onExportCard({
-              kind: 'verdict',
+              kind: 'vs',
               playerA,
               playerB,
               rows,
               radarAxes: exportRadarAxes,
-              winsA,
-              winsB,
-              ties,
               mode,
               minMinutes,
             })
           }
-          className="inline-flex items-center justify-center gap-1.5 h-9 px-4 text-xs font-medium text-[#111113] bg-[#EDEDED] hover:bg-white rounded-lg transition-colors duration-150 whitespace-nowrap shrink-0 self-start sm:self-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60"
+          className="inline-flex items-center justify-center gap-1.5 w-11 h-11 sm:w-auto sm:h-9 px-0 sm:px-4 text-xs font-medium text-[#111113] bg-[#EDEDED] hover:bg-white rounded-lg transition-colors duration-150 whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60"
         >
           <Download className="w-4 h-4" strokeWidth={1.5} />
-          Export Card
+          <span className="hidden sm:inline">Export Card</span>
         </button>
       </div>
 
-      {/* Dual Player Selector & Matchup Masthead */}
-      <div className="bg-[#19191C] border border-white/[0.08] rounded-2xl p-5 sm:p-6">
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
+      {/* Dual Player Selector & Matchup Masthead: 2 columns with VS between them on mobile and desktop */}
+      <div className="bg-[#19191C] border border-white/[0.08] rounded-2xl p-4 sm:p-6 min-w-0">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:grid-cols-12 gap-2.5 sm:gap-4 md:gap-5 items-start md:items-center">
           {/* Player A Selector & Identity */}
-          <div className="md:col-span-4 space-y-3">
+          <div className="min-w-0 md:col-span-5 space-y-2.5 sm:space-y-3">
             <PlayerCombobox
               ariaLabel="Select first player"
               selected={playerA}
@@ -503,20 +481,22 @@ export function VerdictView({
               onSelect={onSelectPlayerA}
               align="left"
             />
-            <div className="pt-1">
+            <div className="pt-0.5 sm:pt-1 min-w-0">
               <button
                 type="button"
-                onClick={() => onOpenDossier(playerA)}
-                className="text-left group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60 rounded-md"
+                onClick={() => onOpenProfile(playerA)}
+                className="text-left group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60 rounded-md max-w-full"
               >
                 {playerA.firstName && (
-                  <div className="text-xs text-[#9898A0]">{playerA.firstName}</div>
+                  <div className="text-[11px] sm:text-xs text-[#9898A0] truncate">
+                    {playerA.firstName}
+                  </div>
                 )}
-                <div className="font-editorial text-3xl sm:text-4xl font-medium tracking-[-0.02em] text-[#EDEDED] group-hover:text-[#10B981] transition-colors duration-150 leading-tight">
+                <div className="font-editorial text-2xl sm:text-3xl md:text-4xl font-medium tracking-[-0.02em] text-[#EDEDED] group-hover:text-[#10B981] transition-colors duration-150 leading-tight break-words">
                   {playerA.lastName}
                 </div>
               </button>
-              <div className="text-xs text-[#9898A0] mt-2 flex flex-wrap items-center gap-1.5">
+              <div className="text-[11px] sm:text-xs text-[#9898A0] mt-1.5 sm:mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
                 <span className="text-[#EDEDED] font-medium">
                   {formatShortClubName(playerA.squad)}
                 </span>
@@ -526,9 +506,9 @@ export function VerdictView({
                 <span className="font-mono">{playerA.roleGroup}</span>
               </div>
 
-              {/* Minutes Played Bar (Left-aligned) */}
-              <div className="mt-3 max-w-[240px]">
-                <div className="font-mono text-[11px] text-[#7E7E85] tabular-nums">
+              {/* Minutes Played Bar (Full column width on mobile, left-aligned) */}
+              <div className="mt-2.5 sm:mt-3 w-full md:max-w-[240px]">
+                <div className="font-mono text-[11px] text-[#7E7E85] tabular-nums truncate">
                   {playerA.minutes.toLocaleString('en-US')} /{' '}
                   {minutesA.totalPossible.toLocaleString('en-US')} min
                 </div>
@@ -542,38 +522,18 @@ export function VerdictView({
             </div>
           </div>
 
-          {/* Center Score & Swap */}
-          <div className="md:col-span-4 flex flex-col items-center justify-center gap-2.5 py-4 md:py-0 border-y md:border-y-0 border-white/[0.08]">
-            <button
-              type="button"
-              onClick={onSwapPlayers}
-              className="p-2 text-[#9898A0] hover:text-[#EDEDED] bg-[#232327] border border-white/[0.08] hover:border-white/[0.16] rounded-lg transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60"
-              title="Swap players"
-              aria-label="Swap players"
+          {/* Static VS Mark */}
+          <div className="md:col-span-2 flex items-center justify-center self-center pt-6 md:pt-0 px-0.5">
+            <div
+              aria-hidden="true"
+              className="font-editorial text-base sm:text-2xl md:text-3xl font-medium tracking-[-0.02em] text-[#C8C8CE] uppercase select-none text-center"
             >
-              <ArrowLeftRight className="w-4 h-4" strokeWidth={1.5} />
-            </button>
-
-            <div className="text-center">
-              <div className="font-mono text-3xl sm:text-[32px] font-medium tabular-nums whitespace-nowrap leading-none">
-                <span className={winsA > winsB ? 'text-[#10B981]' : 'text-[#EDEDED]'}>
-                  {winsA}
-                </span>
-                <span className="text-[#6E6E77] mx-2">–</span>
-                <span className={winsB > winsA ? 'text-[#10B981]' : 'text-[#EDEDED]'}>
-                  {winsB}
-                </span>
-              </div>
-              {ties > 0 && (
-                <div className="font-mono text-xs text-[#7E7E85] tabular-nums mt-1.5">
-                  {ties} {ties === 1 ? 'draw' : 'draws'}
-                </div>
-              )}
+              VS
             </div>
           </div>
 
           {/* Player B Selector & Identity */}
-          <div className="md:col-span-4 space-y-3 md:text-right">
+          <div className="min-w-0 md:col-span-5 space-y-2.5 sm:space-y-3 text-right">
             <PlayerCombobox
               ariaLabel="Select second player"
               selected={playerB}
@@ -583,20 +543,22 @@ export function VerdictView({
               onSelect={onSelectPlayerB}
               align="right"
             />
-            <div className="pt-1">
+            <div className="pt-0.5 sm:pt-1 min-w-0">
               <button
                 type="button"
-                onClick={() => onOpenDossier(playerB)}
-                className="text-left md:text-right group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60 rounded-md"
+                onClick={() => onOpenProfile(playerB)}
+                className="text-right w-full group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60 rounded-md max-w-full"
               >
                 {playerB.firstName && (
-                  <div className="text-xs text-[#9898A0]">{playerB.firstName}</div>
+                  <div className="text-[11px] sm:text-xs text-[#9898A0] truncate">
+                    {playerB.firstName}
+                  </div>
                 )}
-                <div className="font-editorial text-3xl sm:text-4xl font-medium tracking-[-0.02em] text-[#EDEDED] group-hover:text-[#10B981] transition-colors duration-150 leading-tight">
+                <div className="font-editorial text-2xl sm:text-3xl md:text-4xl font-medium tracking-[-0.02em] text-[#EDEDED] group-hover:text-[#10B981] transition-colors duration-150 leading-tight break-words">
                   {playerB.lastName}
                 </div>
               </button>
-              <div className="text-xs text-[#9898A0] mt-2 flex flex-wrap items-center md:justify-end gap-1.5">
+              <div className="text-[11px] sm:text-xs text-[#9898A0] mt-1.5 sm:mt-2 flex flex-wrap items-center justify-end gap-x-1.5 gap-y-0.5">
                 <span className="text-[#EDEDED] font-medium">
                   {formatShortClubName(playerB.squad)}
                 </span>
@@ -606,13 +568,13 @@ export function VerdictView({
                 <span className="font-mono">{playerB.roleGroup}</span>
               </div>
 
-              {/* Minutes Played Bar (Right-aligned on md+) */}
-              <div className="mt-3 max-w-[240px] md:ml-auto text-left md:text-right">
-                <div className="font-mono text-[11px] text-[#7E7E85] tabular-nums">
+              {/* Minutes Played Bar (Full column width on mobile, right-aligned) */}
+              <div className="mt-2.5 sm:mt-3 w-full md:max-w-[240px] md:ml-auto text-right">
+                <div className="font-mono text-[11px] text-[#7E7E85] tabular-nums truncate">
                   {playerB.minutes.toLocaleString('en-US')} /{' '}
                   {minutesB.totalPossible.toLocaleString('en-US')} min
                 </div>
-                <div className="mt-1.5 w-full h-1.5 bg-[#232327] rounded-full overflow-hidden flex justify-start md:justify-end">
+                <div className="mt-1.5 w-full h-1.5 bg-[#232327] rounded-full overflow-hidden flex justify-end">
                   <div
                     className="h-full bg-[#10B981] rounded-full"
                     style={{ width: `${minutesB.fillPct}%` }}
@@ -631,12 +593,12 @@ export function VerdictView({
       </div>
 
       {/* Main Comparison Card + Dual Radar Overlay (Mobile order: Comparison card -> Radar) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start min-w-0">
         {/* Head-to-Head Comparison Card */}
-        <div className="lg:col-span-7 bg-[#19191C] border border-white/[0.08] rounded-2xl py-5 sm:py-6 px-3 sm:px-4">
+        <div className="lg:col-span-7 bg-[#19191C] border border-white/[0.08] rounded-2xl py-5 sm:py-6 px-2 sm:px-4 min-w-0">
           {/* Card Header with "?" Popover + Totals / Per 90 Toggle */}
           <div className="px-2 pb-4 border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1 sm:gap-2">
               <h2 className="text-base font-medium text-[#EDEDED]">Head-to-head stats</h2>
               <button
                 ref={statsInfoButtonRef}
@@ -646,7 +608,7 @@ export function VerdictView({
                 }
                 aria-expanded={activePopover === 'stats'}
                 aria-label="How head-to-head comparison works"
-                className="group p-1 rounded-md inline-flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60"
+                className="group min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 p-1 rounded-md inline-flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60"
               >
                 <span
                   aria-hidden="true"
@@ -659,14 +621,14 @@ export function VerdictView({
 
             {/* Totals / Per 90 Toggle */}
             <div
-              className="inline-flex items-center gap-1 p-1 bg-[#111113] border border-white/[0.08] rounded-lg h-9 shrink-0"
+              className="inline-flex items-center gap-1 p-1 bg-[#111113] border border-white/[0.08] rounded-lg h-11 sm:h-9 shrink-0"
               role="group"
               aria-label="Comparison stat display mode"
             >
               <button
                 type="button"
                 onClick={() => setMode('total')}
-                className={`px-3 h-7 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60 ${
+                className={`px-3 h-9 sm:h-7 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60 ${
                   mode === 'total'
                     ? 'bg-[#232327] text-[#EDEDED] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
                     : 'text-[#9898A0] hover:text-[#EDEDED]'
@@ -677,7 +639,7 @@ export function VerdictView({
               <button
                 type="button"
                 onClick={() => setMode('per90')}
-                className={`px-3 h-7 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60 ${
+                className={`px-3 h-9 sm:h-7 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60 ${
                   mode === 'per90'
                     ? 'bg-[#232327] text-[#EDEDED] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
                     : 'text-[#9898A0] hover:text-[#EDEDED]'
@@ -688,7 +650,7 @@ export function VerdictView({
             </div>
           </div>
 
-          {/* Grouped Stat Sections (non-interactive rows) */}
+          {/* Grouped Stat Sections (identical non-interactive rows) */}
           <div className="divide-y divide-white/[0.08]">
             {groupedSections.map((sec) => (
               <div key={sec.id} className="py-4 first:pt-3 last:pb-1">
@@ -696,99 +658,72 @@ export function VerdictView({
                   <h3 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#7E7E85]">
                     {sec.title}
                   </h3>
-                  {sec.note && <span className="text-xs text-[#7E7E85]">{sec.note}</span>}
+                  {sec.note && (
+                    <span className="text-xs text-[#7E7E85] text-right ml-auto">{sec.note}</span>
+                  )}
                 </div>
 
                 <div>
                   {sec.rows.map((row) => {
-                    const aWins = !row.neutral && row.winner === 'A';
-                    const bWins = !row.neutral && row.winner === 'B';
-                    const isTie = !row.neutral && row.winner === 'tie';
+                    const aWins = row.winner === 'A';
+                    const bWins = row.winner === 'B';
 
-                    const barColorA = row.neutral
-                      ? 'bg-[#52525B]'
-                      : aWins
-                        ? 'bg-[#10B981]'
-                        : isTie
-                          ? 'bg-[#F59E0B]'
-                          : 'bg-[#36363D]';
-                    const barColorB = row.neutral
-                      ? 'bg-[#52525B]'
-                      : bWins
-                        ? 'bg-[#10B981]'
-                        : isTie
-                          ? 'bg-[#F59E0B]'
-                          : 'bg-[#36363D]';
-
-                    const valColorA = row.neutral
-                      ? 'text-[#C8C8CE]'
-                      : aWins
-                        ? 'text-[#10B981] font-medium'
-                        : isTie
-                          ? 'text-[#F59E0B]'
-                          : 'text-[#C8C8CE]';
-                    const valColorB = row.neutral
-                      ? 'text-[#C8C8CE]'
-                      : bWins
-                        ? 'text-[#10B981] font-medium'
-                        : isTie
-                          ? 'text-[#F59E0B]'
-                          : 'text-[#C8C8CE]';
+                    const barColorA = aWins ? 'bg-[#10B981]' : 'bg-[#36363D]';
+                    const barColorB = bWins ? 'bg-[#10B981]' : 'bg-[#36363D]';
+                    const valColorA = aWins ? 'text-[#10B981] font-medium' : 'text-[#C8C8CE]';
+                    const valColorB = bWins ? 'text-[#10B981] font-medium' : 'text-[#C8C8CE]';
 
                     return (
                       <div
                         key={row.metric.id}
-                        className="w-full px-2 py-2.5 grid grid-cols-[54px_1fr_116px_1fr_54px] sm:grid-cols-[66px_1fr_168px_1fr_66px] items-center gap-2 sm:gap-3"
+                        className="w-full min-h-[56px] px-1 py-2.5 flex flex-col justify-center gap-1.5 md:min-h-0 md:px-2 md:grid md:grid-cols-[66px_1fr_168px_1fr_66px] md:items-center md:gap-3"
                       >
-                        {/* Player A Value */}
-                        <div className={`font-mono text-[13px] sm:text-sm tabular-nums ${valColorA}`}>
-                          {row.formattedA}
-                        </div>
-
-                        {/* Player A Bar (grows right-to-left) */}
-                        <div className="flex justify-end">
-                          <div className="w-full h-2 bg-[#232327] rounded-l-full flex justify-end overflow-hidden">
-                            {row.widthA > 0 && (
-                              <div
-                                className={`h-full rounded-l-full ${barColorA} transition-[width] duration-200`}
-                                style={{ width: `${Math.max(4, row.widthA)}%` }}
-                              />
-                            )}
-                          </div>
-                        </div>
-
-                        {/* Center Plain Metric Label */}
-                        <div className="text-center px-1 min-w-0">
-                          <div className="text-xs font-medium text-[#EDEDED] leading-snug">
+                        {/* Centered Plain Metric Label (line 1 on mobile, center col on md+) */}
+                        <div className="text-center px-1 min-w-0 md:order-3">
+                          <div className="text-xs font-medium leading-snug text-[#EDEDED]">
                             {row.plainLabel}
                           </div>
-                          {row.metric.lowerIsBetter &&
-                            (row.counted || DISCIPLINE_IDS.has(row.metric.id)) && (
-                              <div className="text-[11px] text-[#7E7E85] mt-0.5">Fewer wins</div>
-                            )}
-                          {!row.counted &&
-                            (!row.neutral || DISCIPLINE_IDS.has(row.metric.id)) && (
-                              <div className="text-[11px] text-[#7E7E85] mt-0.5">not counted</div>
-                            )}
                         </div>
 
-                        {/* Player B Bar (grows left-to-right) */}
-                        <div className="flex justify-start">
-                          <div className="w-full h-2 bg-[#232327] rounded-r-full flex justify-start overflow-hidden">
-                            {row.widthB > 0 && (
-                              <div
-                                className={`h-full rounded-r-full ${barColorB} transition-[width] duration-200`}
-                                style={{ width: `${Math.max(4, row.widthB)}%` }}
-                              />
-                            )}
+                        {/* Line 2 on mobile: left value, left bar, right bar, right value (md:contents flattens into 5-col grid) */}
+                        <div className="flex items-center gap-1.5 w-full md:contents">
+                          {/* Player A Value */}
+                          <div
+                            className={`w-10 md:w-auto shrink-0 font-mono text-xs md:text-sm tabular-nums md:order-1 ${valColorA}`}
+                          >
+                            {row.formattedA}
                           </div>
-                        </div>
 
-                        {/* Player B Value */}
-                        <div
-                          className={`text-right font-mono text-[13px] sm:text-sm tabular-nums ${valColorB}`}
-                        >
-                          {row.formattedB}
+                          {/* Player A Bar (grows right-to-left) */}
+                          <div className="flex-1 min-w-[100px] md:min-w-0 flex justify-end md:order-2">
+                            <div className="w-full h-2 bg-[#232327] rounded-l-full flex justify-end overflow-hidden">
+                              {row.widthA > 0 && (
+                                <div
+                                  className={`h-full rounded-l-full ${barColorA} transition-[width] duration-200`}
+                                  style={{ width: `${Math.max(4, row.widthA)}%` }}
+                                />
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Player B Bar (grows left-to-right) */}
+                          <div className="flex-1 min-w-[100px] md:min-w-0 flex justify-start md:order-4">
+                            <div className="w-full h-2 bg-[#232327] rounded-r-full flex justify-start overflow-hidden">
+                              {row.widthB > 0 && (
+                                <div
+                                  className={`h-full rounded-r-full ${barColorB} transition-[width] duration-200`}
+                                  style={{ width: `${Math.max(4, row.widthB)}%` }}
+                                />
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Player B Value */}
+                          <div
+                            className={`w-10 md:w-auto shrink-0 text-right font-mono text-xs md:text-sm tabular-nums md:order-5 ${valColorB}`}
+                          >
+                            {row.formattedB}
+                          </div>
                         </div>
                       </div>
                     );
@@ -808,7 +743,7 @@ export function VerdictView({
         </div>
 
         {/* Dual Profile Overlay Radar */}
-        <div className="lg:col-span-5 lg:sticky lg:top-20 bg-[#19191C] border border-white/[0.08] rounded-2xl p-6 flex flex-col justify-between">
+        <div className="lg:col-span-5 lg:sticky lg:top-20 bg-[#19191C] border border-white/[0.08] rounded-2xl p-4 sm:p-6 flex flex-col justify-between min-w-0">
           <div className="pb-3 border-b border-white/[0.08] mb-3 flex items-center justify-between gap-3">
             <h2 className="text-sm font-medium text-[#EDEDED]">Dual profile overlay</h2>
             <button
@@ -819,7 +754,7 @@ export function VerdictView({
               }
               aria-expanded={activePopover === 'radar'}
               aria-label="Explain dual profile overlay"
-              className="group p-1 -mr-1 rounded-md inline-flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60"
+              className="group min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 -my-2 -mr-2 sm:my-0 sm:-mr-1 p-1 rounded-md inline-flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60"
             >
               <span
                 aria-hidden="true"
@@ -857,7 +792,7 @@ export function VerdictView({
                   key={m.id}
                   type="button"
                   onClick={() => handleApplyPreset(m)}
-                  className={`px-3.5 py-1.5 text-xs font-medium rounded-full border transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60 ${
+                  className={`min-h-[44px] sm:min-h-0 px-3.5 py-1.5 text-xs font-medium rounded-full border transition-colors duration-150 whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60 ${
                     isActive
                       ? 'bg-[#10B981]/14 border-[#10B981]/50 text-[#EDEDED]'
                       : 'bg-[#19191C] border-white/[0.08] text-[#9898A0] hover:text-[#EDEDED] hover:border-white/[0.16]'
@@ -890,7 +825,7 @@ export function VerdictView({
               <div
                 ref={popoverRef}
                 onClick={(e) => e.stopPropagation()}
-                className="w-full max-w-sm rounded-2xl bg-[#202024] border border-white/[0.12] p-5 shadow-[0_18px_42px_rgba(0,0,0,0.68)] text-left"
+                className="w-full max-w-[90vw] sm:max-w-sm rounded-2xl bg-[#202024] border border-white/[0.12] p-5 shadow-[0_18px_42px_rgba(0,0,0,0.68)] text-left"
               >
                 <div className="flex items-start justify-between gap-3 mb-2.5">
                   <h3 className="text-sm font-semibold text-[#EDEDED]">
@@ -900,9 +835,9 @@ export function VerdictView({
                     type="button"
                     onClick={() => setActivePopover(null)}
                     aria-label="Close explanation"
-                    className="w-7 h-7 -mt-1 -mr-1 rounded-lg border border-white/[0.12] bg-[#19191C] hover:bg-[#2A2A30] text-[#9898A0] hover:text-[#EDEDED] inline-flex items-center justify-center transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60"
+                    className="w-11 h-11 sm:w-7 sm:h-7 -mt-2 -mr-2 sm:-mt-1 sm:-mr-1 rounded-lg border border-white/[0.12] bg-[#19191C] hover:bg-[#2A2A30] text-[#9898A0] hover:text-[#EDEDED] inline-flex items-center justify-center transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60"
                   >
-                    <X className="w-3.5 h-3.5" strokeWidth={1.75} />
+                    <X className="w-4 h-4 sm:w-3.5 sm:h-3.5" strokeWidth={1.75} />
                   </button>
                 </div>
                 {activePopover === 'radar' ? (
@@ -925,10 +860,8 @@ export function VerdictView({
                 ) : (
                   <p className="text-xs leading-relaxed text-[#D4D4D8]">
                     Bars compare the two players&apos; displayed values head to head, and the
-                    winner of each row gets the point. Stats that overlap with others are shown
-                    but don&apos;t count toward the score. Discipline and team stats are shown but
-                    don&apos;t count toward the score. The radar uses per-90 rankings against
-                    same-role peers, so playing time doesn&apos;t distort it.
+                    better performer of each stat gets the green bar. For fouls and cards, a lower
+                    number is better. Team stats are influenced by team strength.
                   </p>
                 )}
               </div>
@@ -981,11 +914,9 @@ export function VerdictView({
                 </>
               ) : (
                 <p className="text-xs leading-relaxed text-[#D4D4D8]">
-                  Bars compare the two players&apos; displayed values head to head, and the winner
-                  of each row gets the point. Stats that overlap with others are shown but
-                  don&apos;t count toward the score. Discipline and team stats are shown but
-                  don&apos;t count toward the score. The radar uses per-90 rankings against
-                  same-role peers, so playing time doesn&apos;t distort it.
+                  Bars compare the two players&apos; displayed values head to head, and the better
+                  performer of each stat gets the green bar. For fouls and cards, a lower number is
+                  better. Team stats are influenced by team strength.
                 </p>
               )}
             </div>
@@ -1068,15 +999,15 @@ function PlayerCombobox({
   }, [allPlayers, trimmedQuery, isGKMatchup]);
 
   return (
-    <div ref={containerRef} className="relative">
+    <div ref={containerRef} className="relative min-w-0">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="w-full h-9 flex items-center justify-between gap-2 px-3 bg-[#232327] border border-white/[0.08] hover:border-white/[0.16] rounded-lg text-xs transition-colors duration-150"
+        className="w-full h-11 sm:h-9 flex items-center justify-between gap-2 px-2.5 sm:px-3 bg-[#232327] border border-white/[0.08] hover:border-white/[0.16] rounded-lg text-xs transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60"
         aria-expanded={open}
         aria-label={ariaLabel}
       >
-        <span className="text-[#EDEDED] font-medium truncate flex-1 text-left">
+        <span className="text-[#EDEDED] font-medium truncate flex-1 min-w-0 text-left">
           {selected.name}
         </span>
         <ChevronDown className="w-4 h-4 text-[#9898A0] shrink-0" strokeWidth={1.5} />
@@ -1084,7 +1015,7 @@ function PlayerCombobox({
 
       {open && (
         <div
-          className={`absolute z-40 mt-1.5 w-full min-w-[280px] bg-[#19191C]/95 backdrop-blur-md border border-white/[0.1] rounded-xl shadow-[0_8px_24px_rgba(0,0,0,0.45)] overflow-hidden text-left ${
+          className={`absolute z-40 mt-1.5 w-[min(280px,calc(100vw-4rem))] sm:w-full sm:min-w-[280px] bg-[#19191C]/95 backdrop-blur-md border border-white/[0.1] rounded-xl shadow-[0_8px_24px_rgba(0,0,0,0.45)] overflow-hidden text-left ${
             align === 'right' ? 'right-0' : 'left-0'
           }`}
         >
@@ -1096,7 +1027,7 @@ function PlayerCombobox({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={isGKMatchup ? 'Filter goalkeepers' : 'Filter outfield players'}
-              className="w-full bg-transparent text-xs text-[#EDEDED] placeholder-[#7E7E85] focus:outline-none"
+              className="w-full bg-transparent text-base sm:text-xs text-[#EDEDED] placeholder-[#7E7E85] focus:outline-none"
             />
           </div>
           <div className="max-h-64 overflow-y-auto divide-y divide-white/[0.06]">
@@ -1116,7 +1047,7 @@ function PlayerCombobox({
                       onSelect(p);
                       setOpen(false);
                     }}
-                    className={`w-full px-3 py-2.5 text-left hover:bg-[#232327] transition-colors duration-150 ${
+                    className={`w-full min-h-[48px] sm:min-h-0 px-3 py-2.5 text-left hover:bg-[#232327] transition-colors duration-150 ${
                       p.id === selected.id ? 'bg-[#232327]' : ''
                     }`}
                   >

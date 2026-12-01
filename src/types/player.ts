@@ -2,7 +2,7 @@ export type RoleGroup = 'FWD' | 'WNG/AM' | 'MID' | 'DEF' | 'GK';
 
 export type StatMode = 'per90' | 'total';
 
-export type MetricCategory = 'attacking' | 'shooting' | 'creation' | 'defending' | 'discipline' | 'impact' | 'goalkeeping';
+export type MetricCategory = 'attacking' | 'shooting' | 'creation' | 'defending' | 'discipline' | 'impact' | 'goalkeeping' | 'other';
 
 export type MetricFormat = 'decimal2' | 'decimal1' | 'integer' | 'percent' | 'signed2' | 'signedInt';
 

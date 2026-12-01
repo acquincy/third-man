@@ -42,6 +42,32 @@ const METRIC_CATALOG: MetricDefinition[] = [
     extractTotal: (p) => p.metrics['G-PK'] ?? null,
   },
   {
+    id: 'pkGoals',
+    label: 'Penalty Goals',
+    shortLabel: 'PK',
+    description: 'Goals scored from penalty kicks',
+    category: 'attacking',
+    requiredColumns: ['PK'],
+    supportsPer90: true,
+    isRate: false,
+    per90Format: 'decimal2',
+    totalFormat: 'integer',
+    extractTotal: (p) => p.metrics['PK'] ?? null,
+  },
+  {
+    id: 'pkAtt',
+    label: 'Penalties Attempted',
+    shortLabel: 'PKatt',
+    description: 'Penalty kicks attempted',
+    category: 'attacking',
+    requiredColumns: ['PKatt'],
+    supportsPer90: true,
+    isRate: false,
+    per90Format: 'decimal2',
+    totalFormat: 'integer',
+    extractTotal: (p) => p.metrics['PKatt'] ?? null,
+  },
+  {
     id: 'assists',
     label: 'Assists',
     shortLabel: 'Ast',
@@ -84,6 +110,14 @@ const METRIC_CATALOG: MetricDefinition[] = [
       if (gpk === null || gpk === undefined || ast === null || ast === undefined) return null;
       return gpk + ast;
     },
+    extractPer90: (p) => {
+      const pre = p.metrics['G+A-PK'];
+      if (pre !== null && pre !== undefined && Number.isFinite(pre)) return pre;
+      const gpk = p.metrics['G-PK'];
+      const ast = p.metrics['Ast'];
+      if (gpk === null || gpk === undefined || ast === null || ast === undefined) return null;
+      return computePer90(gpk + ast, p.minutes);
+    },
   },
   // Optional Expected Goals / Assists (auto-enabled if CSV or future Supabase table includes them)
   {
@@ -125,6 +159,11 @@ const METRIC_CATALOG: MetricDefinition[] = [
     per90Format: 'decimal2',
     totalFormat: 'integer',
     extractTotal: (p) => p.metrics['Sh'] ?? null,
+    extractPer90: (p) => {
+      const pre = p.metrics['Sh/90'];
+      if (pre !== null && pre !== undefined && Number.isFinite(pre)) return pre;
+      return computePer90(p.metrics['Sh'] ?? null, p.minutes);
+    },
   },
   {
     id: 'shotsOnTarget',
@@ -138,6 +177,11 @@ const METRIC_CATALOG: MetricDefinition[] = [
     per90Format: 'decimal2',
     totalFormat: 'integer',
     extractTotal: (p) => p.metrics['SoT'] ?? null,
+    extractPer90: (p) => {
+      const pre = p.metrics['SoT/90'];
+      if (pre !== null && pre !== undefined && Number.isFinite(pre)) return pre;
+      return computePer90(p.metrics['SoT'] ?? null, p.minutes);
+    },
   },
   {
     id: 'sotPct',
@@ -294,7 +338,7 @@ const METRIC_CATALOG: MetricDefinition[] = [
     id: 'yellowCards',
     label: 'Yellow cards',
     shortLabel: 'CrdY',
-    description: 'Yellow cards received (fewer wins)',
+    description: 'Yellow cards received (lower rate ranks higher)',
     category: 'discipline',
     requiredColumns: ['CrdY'],
     supportsPer90: true,
@@ -305,10 +349,24 @@ const METRIC_CATALOG: MetricDefinition[] = [
     extractTotal: (p) => p.metrics['CrdY'] ?? null,
   },
   {
+    id: 'secondYellowCards',
+    label: 'Second yellow cards',
+    shortLabel: '2CrdY',
+    description: 'Second yellow cards received (lower rate ranks higher)',
+    category: 'discipline',
+    requiredColumns: ['2CrdY'],
+    supportsPer90: true,
+    isRate: false,
+    lowerIsBetter: true,
+    per90Format: 'decimal2',
+    totalFormat: 'integer',
+    extractTotal: (p) => p.metrics['2CrdY'] ?? null,
+  },
+  {
     id: 'redCards',
     label: 'Red cards',
     shortLabel: 'CrdR',
-    description: 'Red cards received (fewer wins)',
+    description: 'Red cards received (lower rate ranks higher)',
     category: 'discipline',
     requiredColumns: ['CrdR'],
     supportsPer90: true,
@@ -318,7 +376,7 @@ const METRIC_CATALOG: MetricDefinition[] = [
     totalFormat: 'integer',
     extractTotal: (p) => p.metrics['CrdR'] ?? null,
   },
-  // Team Impact & Playing Time
+  // Team Impact & Context
   {
     id: 'plusMinus90',
     label: 'Team GD / 90',
@@ -359,17 +417,44 @@ const METRIC_CATALOG: MetricDefinition[] = [
     extractTotal: (p) => p.metrics['PPM'] ?? null,
   },
   {
-    id: 'minPct',
-    label: 'Squad Min Share',
-    shortLabel: 'Min%',
-    description: 'Share of total team league minutes played',
+    id: 'onGoals',
+    label: 'Team goals on pitch',
+    shortLabel: 'onG',
+    description: 'Goals scored by team while player was on the pitch',
     category: 'impact',
-    requiredColumns: ['Min%'],
-    supportsPer90: false,
-    isRate: true,
-    per90Format: 'percent',
-    totalFormat: 'percent',
-    extractTotal: (p) => p.metrics['Min%'] ?? null,
+    requiredColumns: ['onG'],
+    supportsPer90: true,
+    isRate: false,
+    per90Format: 'decimal2',
+    totalFormat: 'integer',
+    extractTotal: (p) => p.metrics['onG'] ?? null,
+  },
+  {
+    id: 'onGoalsAgainst',
+    label: 'Team goals conceded on pitch',
+    shortLabel: 'onGA',
+    description: 'Goals conceded by team while player was on the pitch (lower rate ranks higher)',
+    category: 'impact',
+    requiredColumns: ['onGA'],
+    supportsPer90: true,
+    isRate: false,
+    lowerIsBetter: true,
+    per90Format: 'decimal2',
+    totalFormat: 'integer',
+    extractTotal: (p) => p.metrics['onGA'] ?? null,
+  },
+  {
+    id: 'plusMinus',
+    label: 'Team goal diff on pitch',
+    shortLabel: '+/-',
+    description: 'Net team goal difference while player was on the pitch',
+    category: 'impact',
+    requiredColumns: ['+/-'],
+    supportsPer90: true,
+    isRate: false,
+    per90Format: 'signed2',
+    totalFormat: 'signedInt',
+    extractTotal: (p) => p.metrics['+/-'] ?? null,
   },
   // Goalkeeping
   {
@@ -425,6 +510,11 @@ const METRIC_CATALOG: MetricDefinition[] = [
     per90Format: 'decimal2',
     totalFormat: 'integer',
     extractTotal: (p) => p.metrics['GA'] ?? null,
+    extractPer90: (p) => {
+      const pre = p.metrics['GA90'];
+      if (pre !== null && pre !== undefined && Number.isFinite(pre)) return pre;
+      return computePer90(p.metrics['GA'] ?? null, p.minutes);
+    },
   },
   {
     id: 'cleanSheets',
@@ -466,6 +556,33 @@ const METRIC_CATALOG: MetricDefinition[] = [
     extractTotal: (p) => p.metrics['SoTA'] ?? null,
   },
   {
+    id: 'pkFaced',
+    label: 'Penalties Faced',
+    shortLabel: 'PKatt',
+    description: 'Penalty kicks faced by the goalkeeper',
+    category: 'goalkeeping',
+    requiredColumns: ['PKatt_stats_keeper'],
+    supportsPer90: false,
+    isRate: false,
+    per90Format: 'integer',
+    totalFormat: 'integer',
+    extractTotal: (p) => p.metrics['PKatt_stats_keeper'] ?? null,
+  },
+  {
+    id: 'pkAllowed',
+    label: 'Penalty Goals Conceded',
+    shortLabel: 'PKA',
+    description: 'Penalty kicks scored against the goalkeeper (lower ranks higher)',
+    category: 'goalkeeping',
+    requiredColumns: ['PKA'],
+    supportsPer90: false,
+    isRate: false,
+    lowerIsBetter: true,
+    per90Format: 'integer',
+    totalFormat: 'integer',
+    extractTotal: (p) => p.metrics['PKA'] ?? null,
+  },
+  {
     id: 'pkSaves',
     label: 'Penalty Saves',
     shortLabel: 'PKsv',
@@ -477,6 +594,230 @@ const METRIC_CATALOG: MetricDefinition[] = [
     per90Format: 'integer',
     totalFormat: 'integer',
     extractTotal: (p) => p.metrics['PKsv'] ?? null,
+  },
+  {
+    id: 'pkMissedAgainst',
+    label: 'Penalties Missed Against',
+    shortLabel: 'PKm',
+    description: 'Penalty kicks missed off-target against the goalkeeper',
+    category: 'goalkeeping',
+    requiredColumns: ['PKm'],
+    supportsPer90: false,
+    isRate: false,
+    per90Format: 'integer',
+    totalFormat: 'integer',
+    extractTotal: (p) => p.metrics['PKm'] ?? null,
+  },
+  {
+    id: 'gkWins',
+    label: 'Wins',
+    shortLabel: 'W',
+    description: 'Team wins in matches started/played in goal',
+    category: 'goalkeeping',
+    requiredColumns: ['W'],
+    supportsPer90: false,
+    isRate: false,
+    per90Format: 'integer',
+    totalFormat: 'integer',
+    extractTotal: (p) => p.metrics['W'] ?? null,
+  },
+  {
+    id: 'gkDraws',
+    label: 'Draws',
+    shortLabel: 'D',
+    description: 'Team draws in matches played in goal',
+    category: 'goalkeeping',
+    requiredColumns: ['D'],
+    supportsPer90: false,
+    isRate: false,
+    per90Format: 'integer',
+    totalFormat: 'integer',
+    extractTotal: (p) => p.metrics['D'] ?? null,
+  },
+  {
+    id: 'gkLosses',
+    label: 'Losses',
+    shortLabel: 'L',
+    description: 'Team losses in matches played in goal (lower ranks higher)',
+    category: 'goalkeeping',
+    requiredColumns: ['L'],
+    supportsPer90: false,
+    isRate: false,
+    lowerIsBetter: true,
+    per90Format: 'integer',
+    totalFormat: 'integer',
+    extractTotal: (p) => p.metrics['L'] ?? null,
+  },
+  // Other / Misc & Playing Time
+  {
+    id: 'offsides',
+    label: 'Offsides',
+    shortLabel: 'Off',
+    description: 'Offside flags against player',
+    category: 'other',
+    requiredColumns: ['Off'],
+    supportsPer90: true,
+    isRate: false,
+    per90Format: 'decimal2',
+    totalFormat: 'integer',
+    extractTotal: (p) => p.metrics['Off'] ?? null,
+  },
+  {
+    id: 'ownGoals',
+    label: 'Own goals',
+    shortLabel: 'OG',
+    description: 'Own goals conceded (lower rate ranks higher)',
+    category: 'other',
+    requiredColumns: ['OG'],
+    supportsPer90: true,
+    isRate: false,
+    lowerIsBetter: true,
+    per90Format: 'decimal2',
+    totalFormat: 'integer',
+    extractTotal: (p) => p.metrics['OG'] ?? null,
+  },
+  {
+    id: 'matchesPlayed',
+    label: 'Matches played',
+    shortLabel: 'MP',
+    description: 'League appearances made',
+    category: 'other',
+    requiredColumns: ['MP'],
+    supportsPer90: false,
+    isRate: false,
+    per90Format: 'integer',
+    totalFormat: 'integer',
+    extractTotal: (p) => p.metrics['MP'] ?? null,
+  },
+  {
+    id: 'starts',
+    label: 'Starts',
+    shortLabel: 'Starts',
+    description: 'Matches started in the lineup',
+    category: 'other',
+    requiredColumns: ['Starts'],
+    supportsPer90: false,
+    isRate: false,
+    per90Format: 'integer',
+    totalFormat: 'integer',
+    extractTotal: (p) => p.metrics['Starts'] ?? null,
+  },
+  {
+    id: 'minutesPlayed',
+    label: 'Minutes played',
+    shortLabel: 'Min',
+    description: 'Total league minutes played',
+    category: 'other',
+    requiredColumns: ['Min'],
+    supportsPer90: false,
+    isRate: false,
+    per90Format: 'integer',
+    totalFormat: 'integer',
+    extractTotal: (p) => p.metrics['Min'] ?? null,
+  },
+  {
+    id: 'ninetiesPlayed',
+    label: 'Full matches (90s)',
+    shortLabel: '90s',
+    description: 'Total minutes divided by 90',
+    category: 'other',
+    requiredColumns: ['90s'],
+    supportsPer90: false,
+    isRate: true,
+    per90Format: 'decimal1',
+    totalFormat: 'decimal1',
+    extractTotal: (p) => p.metrics['90s'] ?? null,
+  },
+  {
+    id: 'minPct',
+    label: 'Squad minutes share',
+    shortLabel: 'Min%',
+    description: 'Share of total team league minutes played',
+    category: 'other',
+    requiredColumns: ['Min%'],
+    supportsPer90: false,
+    isRate: true,
+    per90Format: 'percent',
+    totalFormat: 'percent',
+    extractTotal: (p) => p.metrics['Min%'] ?? null,
+  },
+  {
+    id: 'minPerMatch',
+    label: 'Minutes per match',
+    shortLabel: 'Mn/MP',
+    description: 'Average minutes played per appearance',
+    category: 'other',
+    requiredColumns: ['Mn/MP'],
+    supportsPer90: false,
+    isRate: true,
+    per90Format: 'integer',
+    totalFormat: 'integer',
+    extractTotal: (p) => p.metrics['Mn/MP'] ?? null,
+  },
+  {
+    id: 'minPerStart',
+    label: 'Minutes per start',
+    shortLabel: 'Mn/Start',
+    description: 'Average minutes played per match started',
+    category: 'other',
+    requiredColumns: ['Mn/Start'],
+    supportsPer90: false,
+    isRate: true,
+    per90Format: 'integer',
+    totalFormat: 'integer',
+    extractTotal: (p) => p.metrics['Mn/Start'] ?? null,
+  },
+  {
+    id: 'completeMatches',
+    label: 'Complete matches',
+    shortLabel: 'Compl',
+    description: 'Full 90-minute matches completed',
+    category: 'other',
+    requiredColumns: ['Compl'],
+    supportsPer90: false,
+    isRate: false,
+    per90Format: 'integer',
+    totalFormat: 'integer',
+    extractTotal: (p) => p.metrics['Compl'] ?? null,
+  },
+  {
+    id: 'subAppearances',
+    label: 'Substitute appearances',
+    shortLabel: 'Subs',
+    description: 'Matches entered as a substitute',
+    category: 'other',
+    requiredColumns: ['Subs'],
+    supportsPer90: false,
+    isRate: false,
+    per90Format: 'integer',
+    totalFormat: 'integer',
+    extractTotal: (p) => p.metrics['Subs'] ?? null,
+  },
+  {
+    id: 'minPerSub',
+    label: 'Minutes per sub',
+    shortLabel: 'Mn/Sub',
+    description: 'Average minutes played per substitute appearance',
+    category: 'other',
+    requiredColumns: ['Mn/Sub'],
+    supportsPer90: false,
+    isRate: true,
+    per90Format: 'integer',
+    totalFormat: 'integer',
+    extractTotal: (p) => p.metrics['Mn/Sub'] ?? null,
+  },
+  {
+    id: 'unusedSub',
+    label: 'Unused substitute',
+    shortLabel: 'unSub',
+    description: 'Matches spent on the bench without playing',
+    category: 'other',
+    requiredColumns: ['unSub'],
+    supportsPer90: false,
+    isRate: false,
+    per90Format: 'integer',
+    totalFormat: 'integer',
+    extractTotal: (p) => p.metrics['unSub'] ?? null,
   },
 ];
 
@@ -607,8 +948,22 @@ export function computePercentileRank(
   sortedPeers: number[],
   lowerIsBetter = false
 ): number | null {
-  if (value === null || !Number.isFinite(value) || sortedPeers.length === 0) return null;
-  if (sortedPeers.length === 1) return 50;
+  if (value === null || !Number.isFinite(value) || sortedPeers.length <= 1) return null;
+
+  // If >90% of the peer group share the same value, percentile ranking is meaningless
+  let maxFreq = 1;
+  let currentFreq = 1;
+  for (let i = 1; i < sortedPeers.length; i++) {
+    if (Math.abs(sortedPeers[i] - sortedPeers[i - 1]) < 1e-9) {
+      currentFreq++;
+      if (currentFreq > maxFreq) maxFreq = currentFreq;
+    } else {
+      currentFreq = 1;
+    }
+  }
+  if (maxFreq / sortedPeers.length > 0.9) {
+    return null;
+  }
 
   let below = 0;
   let equal = 0;
@@ -625,7 +980,7 @@ export function computePercentileRank(
 }
 
 /**
- * Role-specific ordered metric IDs prioritized for Dossier and Verdict views.
+ * Role-specific ordered metric IDs prioritized for Profile and VS views.
  */
 const ROLE_CORE_METRIC_IDS: Record<RoleGroup, string[]> = {
   FWD: [
@@ -689,7 +1044,7 @@ const ROLE_CORE_METRIC_IDS: Record<RoleGroup, string[]> = {
   ],
 };
 
-const ROLE_VERDICT_METRIC_IDS: Record<RoleGroup, string[]> = {
+const ROLE_VS_METRIC_IDS: Record<RoleGroup, string[]> = {
   FWD: ['npGoals', 'goals', 'assists', 'npGoalContrib', 'shots', 'shotsOnTarget', 'goalsPerShot', 'plusMinus90'],
   'WNG/AM': ['npGoalContrib', 'goals', 'assists', 'shots', 'crosses', 'foulsDrawn', 'tklPlusInt', 'plusMinus90'],
   MID: ['npGoalContrib', 'assists', 'shots', 'crosses', 'tklPlusInt', 'tacklesWon', 'interceptions', 'ppm'],
@@ -709,9 +1064,9 @@ const INDEX_TABLE_METRIC_IDS: Record<RoleGroup | 'ALL', string[]> = {
 export function getMetricsForRole(
   roleGroup: RoleGroup,
   metricsById: Record<string, MetricDefinition>,
-  variant: 'dossier' | 'verdict' = 'dossier'
+  variant: 'profile' | 'vs' = 'profile'
 ): MetricDefinition[] {
-  const orderedIds = variant === 'verdict' ? ROLE_VERDICT_METRIC_IDS[roleGroup] : ROLE_CORE_METRIC_IDS[roleGroup];
+  const orderedIds = variant === 'vs' ? ROLE_VS_METRIC_IDS[roleGroup] : ROLE_CORE_METRIC_IDS[roleGroup];
   const list: MetricDefinition[] = [];
   for (const id of orderedIds) {
     if (metricsById[id]) list.push(metricsById[id]);
@@ -743,10 +1098,10 @@ export function getComparisonMetrics(
   expanded = false
 ): MetricDefinition[] {
   if (playerA.roleGroup === 'GK' && playerB.roleGroup === 'GK') {
-    return getMetricsForRole('GK', metricsById, expanded ? 'dossier' : 'verdict');
+    return getMetricsForRole('GK', metricsById, expanded ? 'profile' : 'vs');
   }
   if (playerA.roleGroup === playerB.roleGroup) {
-    return getMetricsForRole(playerA.roleGroup, metricsById, expanded ? 'dossier' : 'verdict');
+    return getMetricsForRole(playerA.roleGroup, metricsById, expanded ? 'profile' : 'vs');
   }
   // Cross-role outfield comparison: balanced 8-metric or 12-metric tactical slate
   const hybridIds = expanded

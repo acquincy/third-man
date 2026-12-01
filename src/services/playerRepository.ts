@@ -320,7 +320,7 @@ export async function getCuratedMatchups(): Promise<CuratedMatchup[]> {
 }
 
 /**
- * Finds top positional peers with similar statistical profiles for Dossier context.
+ * Finds top positional peers with similar statistical profiles for Profile context.
  */
 export async function getTopRolePeers(
   player: Player,

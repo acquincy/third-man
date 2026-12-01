@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 export interface RadarAxisPoint {
   id: string;
@@ -21,6 +21,25 @@ interface RadarPlotProps {
   showLegend?: boolean;
 }
 
+function splitLabelLines(text: string): string[] {
+  if (text.length <= 10 || !text.includes(' ')) return [text];
+  const words = text.split(' ');
+  if (words.length === 2) return words;
+  // Find split closest to middle by character length
+  let bestIdx = 1;
+  let bestDiff = Infinity;
+  for (let i = 1; i < words.length; i++) {
+    const leftLen = words.slice(0, i).join(' ').length;
+    const rightLen = words.slice(i).join(' ').length;
+    const diff = Math.abs(leftLen - rightLen);
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      bestIdx = i;
+    }
+  }
+  return [words.slice(0, bestIdx).join(' '), words.slice(bestIdx).join(' ')];
+}
+
 export function RadarPlot({
   points,
   nameA,
@@ -32,6 +51,17 @@ export function RadarPlot({
   showLegend = true,
 }: RadarPlotProps) {
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 640 : false
+  );
+
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 639px)');
+    const update = () => setIsMobile(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
 
   const count = points.length;
 
@@ -51,12 +81,13 @@ export function RadarPlot({
 
   if (count < 3) return null;
 
-  // Give plain-language labels generous SVG padding so nothing clips or overlaps the polygon/markers
-  const viewW = usePlainLabels ? 520 : size;
-  const viewH = usePlainLabels ? 380 : size;
+  // Mobile (< 640px): full width up to 340px with 340x292 viewBox & 12.5px SVG text so rendered labels stay >= 11px without clipping
+  const mobileCompact = isMobile && usePlainLabels;
+  const viewW = mobileCompact ? 340 : usePlainLabels ? 520 : size;
+  const viewH = mobileCompact ? 292 : usePlainLabels ? 380 : size;
   const cx = viewW / 2;
   const cy = viewH / 2;
-  const maxR = usePlainLabels ? 92 : size * 0.34;
+  const maxR = mobileCompact ? 66 : usePlainLabels ? 92 : size * 0.34;
   const rings = [25, 50, 75, 100];
 
   const polarToXY = (index: number, pct: number) => {
@@ -71,9 +102,11 @@ export function RadarPlot({
 
   const getLabelPos = (index: number) => {
     const angle = (Math.PI * 2 * index) / count - Math.PI / 2;
-    const r = usePlainLabels
-      ? maxR + 24 + 14 * Math.pow(Math.abs(Math.sin(angle)), 2)
-      : maxR * 1.24;
+    const r = mobileCompact
+      ? maxR + 14 + 12 * Math.pow(Math.abs(Math.sin(angle)), 2)
+      : usePlainLabels
+        ? maxR + 24 + 14 * Math.pow(Math.abs(Math.sin(angle)), 2)
+        : maxR * 1.24;
     return {
       x: cx + r * Math.cos(angle),
       y: cy + r * Math.sin(angle),
@@ -97,10 +130,14 @@ export function RadarPlot({
   const hasTopHighlights = topAxisIndices.size > 0;
 
   return (
-    <div className="flex flex-col items-center">
+    <div className="flex flex-col items-center w-full">
       <div
-        className={`relative w-full flex items-center justify-center ${
-          usePlainLabels ? 'max-w-[520px] px-1' : 'max-w-[340px] aspect-square'
+        className={`relative w-full flex items-center justify-center mx-auto ${
+          mobileCompact
+            ? 'max-w-[340px]'
+            : usePlainLabels
+              ? 'max-w-[520px] px-1'
+              : 'max-w-[340px] aspect-square'
         }`}
       >
         <svg
@@ -195,6 +232,7 @@ export function RadarPlot({
                   : '#9898A0';
 
             const displayText = usePlainLabels ? pt.label : pt.shortLabel;
+            const lines = mobileCompact ? splitLabelLines(displayText) : [displayText];
 
             return (
               <g
@@ -250,11 +288,26 @@ export function RadarPlot({
                   textAnchor={textAnchor}
                   dominantBaseline="middle"
                   className={`${
-                    usePlainLabels ? 'text-[10.5px]' : 'font-mono text-[10px]'
+                    mobileCompact
+                      ? 'text-[12.5px]'
+                      : usePlainLabels
+                        ? 'text-[11px]'
+                        : 'font-mono text-[11px]'
                   } ${isTop ? 'font-semibold' : 'font-medium'} transition-colors duration-150`}
                   fill={labelFill}
                 >
-                  {displayText}
+                  {lines.length === 1 ? (
+                    lines[0]
+                  ) : (
+                    <>
+                      <tspan x={labelPos.x} dy="-0.55em">
+                        {lines[0]}
+                      </tspan>
+                      <tspan x={labelPos.x} dy="1.15em">
+                        {lines[1]}
+                      </tspan>
+                    </>
+                  )}
                 </text>
               </g>
             );
@@ -275,7 +328,7 @@ export function RadarPlot({
       {/* Legend / optional inspection readout */}
       {(interactive || showLegend) && (
         <div
-          className={`w-full mt-2 pt-3 border-t border-white/[0.08] flex items-center justify-between gap-4 text-xs ${
+          className={`w-full mt-2 pt-3 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-3 text-xs ${
             interactive ? 'min-h-[48px]' : ''
           }`}
         >

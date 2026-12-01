@@ -7,7 +7,7 @@ export function BrandMark({ onClick }: BrandMarkProps) {
     <button
       type="button"
       onClick={onClick}
-      className="group flex items-center gap-2.5 text-left whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60 rounded-lg px-1 py-1 transition-colors duration-150"
+      className="group flex items-center gap-2.5 text-left whitespace-nowrap shrink-0 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 justify-center sm:justify-start focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60 rounded-lg px-1 py-1 transition-colors duration-150"
       aria-label="Third Man — return to Index"
     >
       <svg
@@ -37,7 +37,7 @@ export function BrandMark({ onClick }: BrandMarkProps) {
         />
         <circle cx="17" cy="11" r="1.75" fill="#10B981" />
       </svg>
-      <span className="font-editorial text-[18px] font-medium tracking-[-0.01em] text-[#EDEDED] group-hover:text-white transition-colors duration-150 leading-none">
+      <span className="hidden sm:inline font-editorial text-[18px] font-medium tracking-[-0.01em] text-[#EDEDED] group-hover:text-white transition-colors duration-150 leading-none">
         Third Man
       </span>
     </button>
