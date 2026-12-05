@@ -5,21 +5,43 @@
   --font-sans: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --color-obsidian: #050507;
+  /* Surfaces: one neutral ramp, no hue */
+  --color-canvas: #050507;
+  --color-scrim: #0b0b0d;
+  --color-sunken: #111113;
   --color-surface: #19191c;
-  --color-surface-elevated: #232327;
-  --color-hairline: rgba(237, 237, 237, 0.08);
+  --color-overlay: #202024;
+  --color-raised: #232327;
+  --color-hover: #2a2a30;
+  --color-dock: #141519;
+
+  /* Hairlines */
+  --color-line-soft: rgba(237, 237, 237, 0.05);
+  --color-line: rgba(237, 237, 237, 0.08);
+  --color-line-strong: rgba(237, 237, 237, 0.14);
+  --color-line-hover: rgba(237, 237, 237, 0.22);
+
+  /* Text roles */
   --color-ink: #ededed;
-  --color-slate-muted: #9898a0;
+  --color-ink-2: #c8c8ce;
+  --color-ink-3: #9898a0;
+  --color-ink-4: #86868e;
+
+  /* Signal + tiers */
+  --color-signal: #f5d500;
+  --color-signal-hover: #ffe033;
+  --color-signal-ink: #111113;
   --color-elite: #f5d500;
   --color-mid: #f59e0b;
   --color-low: #e5484d;
+  --color-bar: #36363d;
+  --color-neutral-bar: #52525b;
 }
 
 @layer base {
   html {
-    background-color: #050507;
-    color: #ededed;
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
     font-family: var(--font-mono);
     color-scheme: dark;
     overflow-x: clip;
@@ -29,8 +51,8 @@
   body {
     margin: 0;
     min-height: 100vh;
-    background-color: #050507;
-    color: #ededed;
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
     font-family: var(--font-mono);
     overflow-x: clip;
   }
@@ -48,14 +70,14 @@
     height: 8px;
   }
   ::-webkit-scrollbar-track {
-    background: #050507;
+    background: var(--color-canvas);
   }
   ::-webkit-scrollbar-thumb {
-    background: #2b2b30;
+    background: var(--color-raised);
     border-radius: 4px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #3a3a42;
+    background: var(--color-hover);
   }
 }
 
