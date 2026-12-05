@@ -436,7 +436,7 @@ export function VsView({
   return (
     <section aria-label="VS Head-to-Head Comparison" className="space-y-6 min-w-0">
       {/* Dual Player Selector & Matchup Masthead: 2 columns with VS between them on mobile and desktop */}
-      <div className="bg-[#19191C] border border-white/[0.08] rounded-2xl p-4 sm:p-6 min-w-0">
+      <div className="bg-surface border border-line rounded-2xl p-4 sm:p-6 min-w-0">
         <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:grid-cols-12 gap-2.5 sm:gap-4 md:gap-5 items-start md:items-center">
           {/* Player A Selector & Identity */}
           <div className="min-w-0 md:col-span-5 space-y-2.5 sm:space-y-3">
@@ -453,36 +453,36 @@ export function VsView({
               <button
                 type="button"
                 onClick={() => onOpenProfile(playerA)}
-                className="text-left group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5D500]/60 rounded-md max-w-full"
+                className="text-left group focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60 rounded-md max-w-full"
               >
                 {playerA.firstName && (
-                  <div className="text-[11px] sm:text-xs text-[#9898A0] truncate">
+                  <div className="text-[11px] sm:text-xs text-ink-3 truncate">
                     {playerA.firstName}
                   </div>
                 )}
-                <div className="font-editorial text-2xl sm:text-3xl md:text-4xl font-medium tracking-[-0.02em] text-[#EDEDED] group-hover:text-[#F5D500] transition-colors duration-150 leading-tight break-words">
+                <div className="font-editorial text-2xl sm:text-3xl md:text-4xl font-medium tracking-[-0.02em] text-ink group-hover:text-signal transition-colors duration-150 leading-tight break-words">
                   {playerA.lastName}
                 </div>
               </button>
-              <div className="text-[11px] sm:text-xs text-[#9898A0] mt-1.5 sm:mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-                <span className="text-[#EDEDED] font-medium">
+              <div className="text-[11px] sm:text-xs text-ink-3 mt-1.5 sm:mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                <span className="text-ink font-medium">
                   {formatShortClubName(playerA.squad)}
                 </span>
-                <span>·</span>
-                <span>{playerA.league}</span>
+                <span className="hidden sm:inline">·</span>
+                <span className="hidden sm:inline">{playerA.league}</span>
                 <span>·</span>
                 <span className="font-mono">{playerA.roleGroup}</span>
               </div>
 
               {/* Minutes Played Bar (Full column width on mobile, left-aligned) */}
               <div className="mt-2.5 sm:mt-3 w-full md:max-w-[240px]">
-                <div className="font-mono text-[11px] text-[#7E7E85] tabular-nums truncate">
+                <div className="font-mono text-[11px] text-ink-4 tabular-nums truncate">
                   {playerA.minutes.toLocaleString('en-US')} /{' '}
                   {minutesA.totalPossible.toLocaleString('en-US')} min
                 </div>
-                <div className="mt-1.5 w-full h-1.5 bg-[#232327] rounded-full overflow-hidden">
+                <div className="mt-1.5 w-full h-1.5 bg-raised rounded-full overflow-hidden">
                   <div
-                    className="h-full bg-[#F5D500] rounded-full"
+                    className="h-full bg-signal rounded-full"
                     style={{ width: `${minutesA.fillPct}%` }}
                   />
                 </div>
@@ -494,7 +494,7 @@ export function VsView({
           <div className="md:col-span-2 flex items-center justify-center self-center pt-6 md:pt-0 px-0.5">
             <div
               aria-hidden="true"
-              className="font-editorial text-base sm:text-2xl md:text-3xl font-medium tracking-[-0.02em] text-[#C8C8CE] uppercase select-none text-center"
+              className="font-editorial text-base sm:text-2xl md:text-3xl font-medium tracking-[-0.02em] text-ink-2 select-none text-center"
             >
               VS
             </div>
@@ -515,36 +515,36 @@ export function VsView({
               <button
                 type="button"
                 onClick={() => onOpenProfile(playerB)}
-                className="text-right w-full group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5D500]/60 rounded-md max-w-full"
+                className="text-right w-full group focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60 rounded-md max-w-full"
               >
                 {playerB.firstName && (
-                  <div className="text-[11px] sm:text-xs text-[#9898A0] truncate">
+                  <div className="text-[11px] sm:text-xs text-ink-3 truncate">
                     {playerB.firstName}
                   </div>
                 )}
-                <div className="font-editorial text-2xl sm:text-3xl md:text-4xl font-medium tracking-[-0.02em] text-[#EDEDED] group-hover:text-[#F5D500] transition-colors duration-150 leading-tight break-words">
+                <div className="font-editorial text-2xl sm:text-3xl md:text-4xl font-medium tracking-[-0.02em] text-ink group-hover:text-signal transition-colors duration-150 leading-tight break-words">
                   {playerB.lastName}
                 </div>
               </button>
-              <div className="text-[11px] sm:text-xs text-[#9898A0] mt-1.5 sm:mt-2 flex flex-wrap items-center justify-end gap-x-1.5 gap-y-0.5">
-                <span className="text-[#EDEDED] font-medium">
+              <div className="text-[11px] sm:text-xs text-ink-3 mt-1.5 sm:mt-2 flex flex-wrap items-center justify-end gap-x-1.5 gap-y-0.5">
+                <span className="text-ink font-medium">
                   {formatShortClubName(playerB.squad)}
                 </span>
-                <span>·</span>
-                <span>{playerB.league}</span>
+                <span className="hidden sm:inline">·</span>
+                <span className="hidden sm:inline">{playerB.league}</span>
                 <span>·</span>
                 <span className="font-mono">{playerB.roleGroup}</span>
               </div>
 
               {/* Minutes Played Bar (Full column width on mobile, right-aligned) */}
               <div className="mt-2.5 sm:mt-3 w-full md:max-w-[240px] md:ml-auto text-right">
-                <div className="font-mono text-[11px] text-[#7E7E85] tabular-nums truncate">
+                <div className="font-mono text-[11px] text-ink-4 tabular-nums truncate">
                   {playerB.minutes.toLocaleString('en-US')} /{' '}
                   {minutesB.totalPossible.toLocaleString('en-US')} min
                 </div>
-                <div className="mt-1.5 w-full h-1.5 bg-[#232327] rounded-full overflow-hidden flex justify-end">
+                <div className="mt-1.5 w-full h-1.5 bg-raised rounded-full overflow-hidden flex justify-end">
                   <div
-                    className="h-full bg-[#F5D500] rounded-full"
+                    className="h-full bg-signal rounded-full"
                     style={{ width: `${minutesB.fillPct}%` }}
                   />
                 </div>
@@ -554,7 +554,7 @@ export function VsView({
         </div>
 
         {isGKMatchup && (
-          <p className="mt-4 pt-3 border-t border-white/[0.06] text-xs text-[#7E7E85] text-center">
+          <p className="mt-4 pt-3 border-t border-line-soft text-xs text-ink-4 text-center">
             Goalkeepers can only be compared with goalkeepers
           </p>
         )}
@@ -563,11 +563,11 @@ export function VsView({
       {/* Main Comparison Card + Dual Radar Overlay (Mobile order: Comparison card -> Radar) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start min-w-0">
         {/* Head-to-Head Comparison Card */}
-        <div className="lg:col-span-7 bg-[#19191C] border border-white/[0.08] rounded-2xl py-5 sm:py-6 px-2 sm:px-4 min-w-0">
+        <div className="lg:col-span-7 bg-surface border border-line rounded-2xl py-5 sm:py-6 px-2 sm:px-4 min-w-0">
           {/* Card Header with "?" Popover + Totals / Per 90 Toggle */}
-          <div className="px-2 pb-4 border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
+          <div className="px-2 pb-4 border-b border-line flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-1 sm:gap-2">
-              <h2 className="text-base font-medium text-[#EDEDED]">Head-to-head stats</h2>
+              <h2 className="text-base font-medium text-ink">Head-to-head stats</h2>
               <button
                 ref={statsInfoButtonRef}
                 type="button"
@@ -576,11 +576,11 @@ export function VsView({
                 }
                 aria-expanded={activePopover === 'stats'}
                 aria-label="How head-to-head comparison works"
-                className="group min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 p-1 rounded-md inline-flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5D500]/60"
+                className="group min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 p-1 rounded-md inline-flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
               >
                 <span
                   aria-hidden="true"
-                  className="w-4 h-4 rounded-full bg-[#7E7E85] group-hover:bg-[#EDEDED] text-[#111113] text-[10px] font-bold inline-flex items-center justify-center leading-none transition-colors duration-150"
+                  className="w-4 h-4 rounded-full bg-ink-4 group-hover:bg-ink text-sunken text-[11px] font-semibold inline-flex items-center justify-center leading-none transition-colors duration-150"
                 >
                   ?
                 </span>
@@ -589,17 +589,17 @@ export function VsView({
 
             {/* Totals / Per 90 Toggle */}
             <div
-              className="inline-flex items-center gap-1 p-1 bg-[#111113] border border-white/[0.08] rounded-lg h-11 sm:h-9 shrink-0"
+              className="inline-flex items-center gap-1 p-1 bg-sunken border border-line rounded-lg h-11 sm:h-9 shrink-0"
               role="group"
               aria-label="Comparison stat display mode"
             >
               <button
                 type="button"
                 onClick={() => setMode('total')}
-                className={`px-3 h-9 sm:h-7 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5D500]/60 ${
+                className={`px-3 h-9 sm:h-7 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60 ${
                   mode === 'total'
-                    ? 'bg-[#232327] text-[#EDEDED] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                    : 'text-[#9898A0] hover:text-[#EDEDED]'
+                    ? 'bg-raised text-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                    : 'text-ink-3 hover:text-ink'
                 }`}
               >
                 Totals
@@ -607,10 +607,10 @@ export function VsView({
               <button
                 type="button"
                 onClick={() => setMode('per90')}
-                className={`px-3 h-9 sm:h-7 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5D500]/60 ${
+                className={`px-3 h-9 sm:h-7 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60 ${
                   mode === 'per90'
-                    ? 'bg-[#232327] text-[#EDEDED] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                    : 'text-[#9898A0] hover:text-[#EDEDED]'
+                    ? 'bg-raised text-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                    : 'text-ink-3 hover:text-ink'
                 }`}
               >
                 Per 90
@@ -619,15 +619,15 @@ export function VsView({
           </div>
 
           {/* Grouped Stat Sections (identical non-interactive rows) */}
-          <div className="divide-y divide-white/[0.08]">
+          <div className="divide-y divide-line">
             {groupedSections.map((sec) => (
               <div key={sec.id} className="py-4 first:pt-3 last:pb-1">
                 <div className="px-2 pb-2 flex flex-wrap items-baseline justify-between gap-2">
-                  <h3 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#7E7E85]">
+                  <h3 className="text-[11px] font-medium text-ink-4">
                     {sec.title}
                   </h3>
                   {sec.note && (
-                    <span className="text-xs text-[#7E7E85] text-right ml-auto">{sec.note}</span>
+                    <span className="text-xs text-ink-4 text-right ml-auto">{sec.note}</span>
                   )}
                 </div>
 
@@ -636,10 +636,10 @@ export function VsView({
                     const aWins = row.winner === 'A';
                     const bWins = row.winner === 'B';
 
-                    const barColorA = aWins ? 'bg-[#F5D500]' : 'bg-[#36363D]';
-                    const barColorB = bWins ? 'bg-[#F5D500]' : 'bg-[#36363D]';
-                    const valColorA = aWins ? 'text-[#F5D500] font-medium' : 'text-[#C8C8CE]';
-                    const valColorB = bWins ? 'text-[#F5D500] font-medium' : 'text-[#C8C8CE]';
+                    const barColorA = aWins ? 'bg-signal' : 'bg-bar';
+                    const barColorB = bWins ? 'bg-signal' : 'bg-bar';
+                    const valColorA = aWins ? 'text-ink font-medium' : 'text-ink-3';
+                    const valColorB = bWins ? 'text-ink font-medium' : 'text-ink-3';
 
                     return (
                       <div
@@ -648,7 +648,7 @@ export function VsView({
                       >
                         {/* Centered Plain Metric Label (line 1 on mobile, center col on md+) */}
                         <div className="text-center px-1 min-w-0 md:order-3">
-                          <div className="text-xs font-medium leading-snug text-[#EDEDED]">
+                          <div className="text-xs font-medium leading-snug text-ink">
                             {row.plainLabel}
                           </div>
                         </div>
@@ -664,10 +664,10 @@ export function VsView({
 
                           {/* Player A Bar (grows right-to-left) */}
                           <div className="flex-1 min-w-[100px] md:min-w-0 flex justify-end md:order-2">
-                            <div className="w-full h-2 bg-[#232327] rounded-l-full flex justify-end overflow-hidden">
+                            <div className="w-full h-2 bg-raised rounded-l-full flex justify-end overflow-hidden">
                               {row.widthA > 0 && (
                                 <div
-                                  className={`h-full rounded-l-full ${barColorA} transition-[width] duration-200`}
+                                  className={`h-full rounded-l-full ${barColorA}`}
                                   style={{ width: `${Math.max(4, row.widthA)}%` }}
                                 />
                               )}
@@ -676,10 +676,10 @@ export function VsView({
 
                           {/* Player B Bar (grows left-to-right) */}
                           <div className="flex-1 min-w-[100px] md:min-w-0 flex justify-start md:order-4">
-                            <div className="w-full h-2 bg-[#232327] rounded-r-full flex justify-start overflow-hidden">
+                            <div className="w-full h-2 bg-raised rounded-r-full flex justify-start overflow-hidden">
                               {row.widthB > 0 && (
                                 <div
-                                  className={`h-full rounded-r-full ${barColorB} transition-[width] duration-200`}
+                                  className={`h-full rounded-r-full ${barColorB}`}
                                   style={{ width: `${Math.max(4, row.widthB)}%` }}
                                 />
                               )}
@@ -703,7 +703,7 @@ export function VsView({
 
           {/* Conditional Cross-Position Footer Note */}
           {playerA.roleGroup !== playerB.roleGroup && (
-            <div className="mx-2 mt-3 pt-3 border-t border-white/[0.08] text-xs text-[#9898A0]">
+            <div className="mx-2 mt-3 pt-3 border-t border-line text-xs text-ink-3">
               Different positions: {playerA.lastName} ({ROLE_SINGULAR[playerA.roleGroup]}) vs{' '}
               {playerB.lastName} ({ROLE_SINGULAR[playerB.roleGroup]}).
             </div>
@@ -711,9 +711,9 @@ export function VsView({
         </div>
 
         {/* Dual Profile Overlay Radar */}
-        <div className="lg:col-span-5 lg:sticky lg:top-20 bg-[#19191C] border border-white/[0.08] rounded-2xl p-4 sm:p-6 flex flex-col justify-between min-w-0">
-          <div className="pb-3 border-b border-white/[0.08] mb-3 flex items-center justify-between gap-3">
-            <h2 className="text-sm font-medium text-[#EDEDED]">Dual profile overlay</h2>
+        <div className="lg:col-span-5 lg:sticky lg:top-20 bg-surface border border-line rounded-2xl p-4 sm:p-6 flex flex-col justify-between min-w-0">
+          <div className="pb-3 border-b border-line mb-3 flex items-center justify-between gap-3">
+            <h2 className="text-sm font-medium text-ink">Dual profile overlay</h2>
             <button
               ref={radarInfoButtonRef}
               type="button"
@@ -722,11 +722,11 @@ export function VsView({
               }
               aria-expanded={activePopover === 'radar'}
               aria-label="Explain dual profile overlay"
-              className="group min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 -my-2 -mr-2 sm:my-0 sm:-mr-1 p-1 rounded-md inline-flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5D500]/60"
+              className="group min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 -my-2 -mr-2 sm:my-0 sm:-mr-1 p-1 rounded-md inline-flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
             >
               <span
                 aria-hidden="true"
-                className="w-4 h-4 rounded-full bg-[#7E7E85] group-hover:bg-[#EDEDED] text-[#111113] text-[10px] font-bold inline-flex items-center justify-center leading-none transition-colors duration-150"
+                className="w-4 h-4 rounded-full bg-ink-4 group-hover:bg-ink text-sunken text-[11px] font-semibold inline-flex items-center justify-center leading-none transition-colors duration-150"
               >
                 ?
               </span>
@@ -759,17 +759,17 @@ export function VsView({
               minMinutes,
             })
           }
-          className="inline-flex items-center justify-center gap-2.5 h-11 px-5 rounded-full bg-[#141519]/78 backdrop-blur-xl border border-white/[0.14] hover:border-[#F5D500]/75 hover:bg-[#F5D500]/[0.08] shadow-[0_10px_30px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(255,255,255,0.1)] hover:shadow-[0_0_18px_rgba(245,213,0,0.2)] text-sm font-bold uppercase tracking-[0.05em] text-[#EDEDED] hover:text-[#F5D500] transition-all duration-150 whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5D500]/75"
+          className="inline-flex items-center justify-center gap-2.5 h-11 px-5 rounded-full bg-signal hover:bg-signal-hover text-sm font-medium text-signal-ink transition-colors duration-150 whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/70"
         >
-          <Share className="w-[18px] h-[18px] text-[#F5D500] shrink-0" strokeWidth={2.25} />
-          <span>SHARE COMPARISON</span>
+          <Share className="w-[18px] h-[18px] text-signal-ink shrink-0" strokeWidth={1.5} />
+          <span>Share comparison</span>
         </button>
       </div>
 
       {/* Recommended Matchups at Bottom of Page */}
       {matchups.length > 0 && (
         <div className="pt-1">
-          <h2 className="text-xs font-semibold uppercase tracking-[0.06em] text-[#7E7E85] mb-3">
+          <h2 className="text-[11px] font-medium text-ink-4 mb-3">
             Recommended matchups
           </h2>
           <div className="flex flex-wrap items-center gap-2">
@@ -782,10 +782,10 @@ export function VsView({
                   key={m.id}
                   type="button"
                   onClick={() => handleApplyPreset(m)}
-                  className={`min-h-[44px] sm:min-h-0 px-3.5 py-1.5 text-xs font-medium rounded-full border transition-colors duration-150 whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5D500]/60 ${
+                  className={`min-h-[44px] sm:min-h-0 px-3.5 py-1.5 text-xs font-medium rounded-full border transition-colors duration-150 whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60 ${
                     isActive
-                      ? 'bg-[#F5D500]/14 border-[#F5D500]/50 text-[#EDEDED]'
-                      : 'bg-[#19191C] border-white/[0.08] text-[#9898A0] hover:text-[#EDEDED] hover:border-white/[0.16]'
+                      ? 'bg-signal/14 border-signal/50 text-ink'
+                      : 'bg-surface border-line text-ink-3 hover:text-ink hover:border-line-strong'
                   }`}
                 >
                   {m.label}
@@ -802,7 +802,7 @@ export function VsView({
         createPortal(
           isMobileViewport ? (
             <div
-              className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0B0B0D]/75 backdrop-blur-sm"
+              className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-scrim/85"
               onClick={() => setActivePopover(null)}
               role="dialog"
               aria-modal="true"
@@ -815,40 +815,40 @@ export function VsView({
               <div
                 ref={popoverRef}
                 onClick={(e) => e.stopPropagation()}
-                className="w-full max-w-[90vw] sm:max-w-sm rounded-2xl bg-[#202024] border border-white/[0.12] p-5 shadow-[0_18px_42px_rgba(0,0,0,0.68)] text-left"
+                className="w-full max-w-[90vw] sm:max-w-sm rounded-2xl bg-overlay border border-line-strong p-5 shadow-[0_18px_42px_rgba(0,0,0,0.68)] text-left"
               >
                 <div className="flex items-start justify-between gap-3 mb-2.5">
-                  <h3 className="text-sm font-semibold text-[#EDEDED]">
+                  <h3 className="text-sm font-semibold text-ink">
                     {activePopover === 'radar' ? 'Dual profile overlay' : 'How to read this'}
                   </h3>
                   <button
                     type="button"
                     onClick={() => setActivePopover(null)}
                     aria-label="Close explanation"
-                    className="w-11 h-11 sm:w-7 sm:h-7 -mt-2 -mr-2 sm:-mt-1 sm:-mr-1 rounded-lg border border-white/[0.12] bg-[#19191C] hover:bg-[#2A2A30] text-[#9898A0] hover:text-[#EDEDED] inline-flex items-center justify-center transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5D500]/60"
+                    className="w-11 h-11 sm:w-7 sm:h-7 -mt-2 -mr-2 sm:-mt-1 sm:-mr-1 rounded-lg border border-line-strong bg-surface hover:bg-hover text-ink-3 hover:text-ink inline-flex items-center justify-center transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
                   >
                     <X className="w-4 h-4 sm:w-3.5 sm:h-3.5" strokeWidth={1.75} />
                   </button>
                 </div>
                 {activePopover === 'radar' ? (
                   <>
-                    <p className="text-xs leading-relaxed text-[#D4D4D8]">
+                    <p className="text-xs leading-relaxed text-ink-2">
                       The overlay puts both players&apos; profiles on one chart so you can see
                       where each is stronger.
                     </p>
-                    <p className="text-xs leading-relaxed text-[#D4D4D8] mt-2">
+                    <p className="text-xs leading-relaxed text-ink-2 mt-2">
                       Each axis shows a per-90 percentile: how a player&apos;s rate compares with
                       other players in his own position across Europe&apos;s top 5 leagues. Per-90
                       rates keep playing time from distorting the shape, so this chart doesn&apos;t
                       change with the Totals / Per 90 toggle.
                     </p>
-                    <p className="text-xs leading-relaxed text-[#D4D4D8] mt-2">
+                    <p className="text-xs leading-relaxed text-ink-2 mt-2">
                       The wider a player&apos;s outline, the stronger he is across more areas.
                       Where the two outlines separate shows where one clearly leads.
                     </p>
                   </>
                 ) : (
-                  <p className="text-xs leading-relaxed text-[#D4D4D8]">
+                  <p className="text-xs leading-relaxed text-ink-2">
                     Bars compare the two players&apos; displayed values head to head, and the
                     better performer of each stat gets the yellow bar. For fouls and cards, a lower
                     number is better. Team stats are influenced by team strength.
@@ -870,40 +870,40 @@ export function VsView({
                 left: `${popoverCoords.left}px`,
                 width: `${popoverCoords.width}px`,
               }}
-              className="fixed z-50 rounded-2xl bg-[#202024] border border-white/[0.12] p-5 shadow-[0_18px_42px_rgba(0,0,0,0.68)] text-left"
+              className="fixed z-50 rounded-2xl bg-overlay border border-line-strong p-5 shadow-[0_18px_42px_rgba(0,0,0,0.68)] text-left"
             >
               <div className="flex items-start justify-between gap-3 mb-2.5">
-                <h3 className="text-sm font-semibold text-[#EDEDED]">
+                <h3 className="text-sm font-semibold text-ink">
                   {activePopover === 'radar' ? 'Dual profile overlay' : 'How to read this'}
                 </h3>
                 <button
                   type="button"
                   onClick={() => setActivePopover(null)}
                   aria-label="Close explanation"
-                  className="w-7 h-7 -mt-1 -mr-1 rounded-lg border border-white/[0.12] bg-[#19191C] hover:bg-[#2A2A30] text-[#9898A0] hover:text-[#EDEDED] inline-flex items-center justify-center transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5D500]/60"
+                  className="w-7 h-7 -mt-1 -mr-1 rounded-lg border border-line-strong bg-surface hover:bg-hover text-ink-3 hover:text-ink inline-flex items-center justify-center transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
                 >
                   <X className="w-3.5 h-3.5" strokeWidth={1.75} />
                 </button>
               </div>
               {activePopover === 'radar' ? (
                 <>
-                  <p className="text-xs leading-relaxed text-[#D4D4D8]">
+                  <p className="text-xs leading-relaxed text-ink-2">
                     The overlay puts both players&apos; profiles on one chart so you can see where
                     each is stronger.
                   </p>
-                  <p className="text-xs leading-relaxed text-[#D4D4D8] mt-2">
+                  <p className="text-xs leading-relaxed text-ink-2 mt-2">
                     Each axis shows a per-90 percentile: how a player&apos;s rate compares with
                     other players in his own position across Europe&apos;s top 5 leagues. Per-90
                     rates keep playing time from distorting the shape, so this chart doesn&apos;t
                     change with the Totals / Per 90 toggle.
                   </p>
-                  <p className="text-xs leading-relaxed text-[#D4D4D8] mt-2">
+                  <p className="text-xs leading-relaxed text-ink-2 mt-2">
                     The wider a player&apos;s outline, the stronger he is across more areas. Where
                     the two outlines separate shows where one clearly leads.
                   </p>
                 </>
               ) : (
-                <p className="text-xs leading-relaxed text-[#D4D4D8]">
+                <p className="text-xs leading-relaxed text-ink-2">
                   Bars compare the two players&apos; displayed values head to head, and the better
                   performer of each stat gets the yellow bar. For fouls and cards, a lower number is
                   better. Team stats are influenced by team strength.
@@ -993,36 +993,36 @@ function PlayerCombobox({
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="w-full h-11 sm:h-9 flex items-center justify-between gap-2 px-2.5 sm:px-3 bg-[#232327] border border-white/[0.08] hover:border-white/[0.16] rounded-lg text-xs transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5D500]/60"
+        className="w-full h-11 sm:h-9 flex items-center justify-between gap-2 px-2.5 sm:px-3 bg-raised border border-line hover:border-line-strong rounded-lg text-xs transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
         aria-expanded={open}
         aria-label={ariaLabel}
       >
-        <span className="text-[#EDEDED] font-medium truncate flex-1 min-w-0 text-left">
+        <span className="text-ink font-medium truncate flex-1 min-w-0 text-left">
           {selected.name}
         </span>
-        <ChevronDown className="w-4 h-4 text-[#9898A0] shrink-0" strokeWidth={1.5} />
+        <ChevronDown className="w-4 h-4 text-ink-3 shrink-0" strokeWidth={1.5} />
       </button>
 
       {open && (
         <div
-          className={`absolute z-40 mt-1.5 w-[min(280px,calc(100vw-4rem))] sm:w-full sm:min-w-[280px] bg-[#19191C]/95 backdrop-blur-md border border-white/[0.1] rounded-xl shadow-[0_8px_24px_rgba(0,0,0,0.45)] overflow-hidden text-left ${
+          className={`absolute z-40 mt-1.5 w-[min(280px,calc(100vw-4rem))] sm:w-full sm:min-w-[280px] bg-surface border border-line rounded-xl shadow-[0_8px_24px_rgba(0,0,0,0.45)] overflow-hidden text-left ${
             align === 'right' ? 'right-0' : 'left-0'
           }`}
         >
-          <div className="flex items-center gap-2 px-3 py-2.5 border-b border-white/[0.08]">
-            <Search className="w-4 h-4 text-[#7E7E85] shrink-0" strokeWidth={1.5} />
+          <div className="flex items-center gap-2 px-3 py-2.5 border-b border-line">
+            <Search className="w-4 h-4 text-ink-4 shrink-0" strokeWidth={1.5} />
             <input
               ref={inputRef}
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={isGKMatchup ? 'Filter goalkeepers' : 'Filter outfield players'}
-              className="w-full bg-transparent text-base sm:text-xs text-[#EDEDED] placeholder-[#7E7E85] focus:outline-none"
+              className="w-full bg-transparent text-base sm:text-xs text-ink placeholder-ink-4 focus:outline-none"
             />
           </div>
-          <div className="max-h-64 overflow-y-auto divide-y divide-white/[0.06]">
+          <div className="max-h-64 overflow-y-auto divide-y divide-line-soft">
             {filtered.length === 0 ? (
-              <div className="px-3 py-6 text-center text-xs text-[#9898A0]">
+              <div className="px-3 py-6 text-center text-xs text-ink-3">
                 {hiddenGKMatch
                   ? 'Goalkeepers can only be compared with goalkeepers'
                   : 'No matching players'}
@@ -1037,18 +1037,18 @@ function PlayerCombobox({
                       onSelect(p);
                       setOpen(false);
                     }}
-                    className={`w-full min-h-[48px] sm:min-h-0 px-3 py-2.5 text-left hover:bg-[#232327] transition-colors duration-150 ${
-                      p.id === selected.id ? 'bg-[#232327]' : ''
+                    className={`w-full min-h-[48px] sm:min-h-0 px-3 py-2.5 text-left hover:bg-raised transition-colors duration-150 ${
+                      p.id === selected.id ? 'bg-raised' : ''
                     }`}
                   >
-                    <div className="text-xs font-medium text-[#EDEDED] truncate">{p.name}</div>
-                    <div className="text-xs text-[#9898A0] truncate">
+                    <div className="text-xs font-medium text-ink truncate">{p.name}</div>
+                    <div className="text-xs text-ink-3 truncate">
                       {formatShortClubName(p.squad)} · {p.roleGroup}
                     </div>
                   </button>
                 ))}
                 {(isGKMatchup || hiddenGKMatch) && (
-                  <div className="px-3 py-2 text-[11px] text-[#7E7E85] bg-[#141417]">
+                  <div className="px-3 py-2 text-[11px] text-ink-4 bg-sunken">
                     Goalkeepers can only be compared with goalkeepers
                   </div>
                 )}

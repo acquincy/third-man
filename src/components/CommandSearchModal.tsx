@@ -226,7 +226,7 @@ export function CommandSearchModal({
 
   return (
     <div
-      className="fixed inset-x-0 top-0 sm:inset-0 z-50 flex items-stretch sm:items-start justify-center p-0 sm:pt-[10vh] sm:px-4 bg-[#0B0B0D]/80 backdrop-blur-md"
+      className="fixed inset-x-0 top-0 sm:inset-0 z-50 flex items-stretch sm:items-start justify-center p-0 sm:pt-[10vh] sm:px-4 bg-scrim/85"
       style={
         mobileViewport
           ? { height: `${mobileViewport.height}px`, top: `${mobileViewport.offsetTop}px` }
@@ -238,23 +238,23 @@ export function CommandSearchModal({
       aria-label="Quick player search"
     >
       <div
-        className="w-full h-full sm:h-auto sm:max-w-2xl bg-[#19191C] border-0 sm:border sm:border-white/[0.1] rounded-none sm:rounded-2xl shadow-[0_16px_48px_rgba(0,0,0,0.55)] overflow-hidden flex flex-col"
+        className="w-full h-full sm:h-auto sm:max-w-2xl bg-surface border-0 sm:border sm:border-line rounded-none sm:rounded-2xl shadow-[0_16px_48px_rgba(0,0,0,0.55)] overflow-hidden flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="shrink-0 flex items-center gap-3 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 sm:px-4 sm:py-3.5 border-b border-white/[0.08]">
-          <Search className="w-4 h-4 text-[#7E7E85] shrink-0" strokeWidth={1.5} />
+        <div className="shrink-0 flex items-center gap-3 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 sm:px-4 sm:py-3.5 border-b border-line">
+          <Search className="w-4 h-4 text-ink-4 shrink-0" strokeWidth={1.5} />
           <input
             ref={inputRef}
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search players, clubs, or leagues"
-            className="w-full min-h-[44px] sm:min-h-0 bg-transparent text-base sm:text-sm text-[#EDEDED] placeholder-[#7E7E85] focus:outline-none"
+            className="w-full min-h-[44px] sm:min-h-0 bg-transparent text-base sm:text-sm text-ink placeholder-ink-4 focus:outline-none"
           />
           <button
             type="button"
             onClick={onClose}
-            className="w-11 h-11 sm:w-auto sm:h-auto inline-flex items-center justify-center p-2 sm:p-1.5 text-[#9898A0] hover:text-[#EDEDED] rounded-lg transition-colors duration-150 shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5D500]/60"
+            className="w-11 h-11 sm:w-auto sm:h-auto inline-flex items-center justify-center p-2 sm:p-1.5 text-ink-3 hover:text-ink rounded-lg transition-colors duration-150 shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
             aria-label="Close search"
           >
             <X className="w-4 h-4" strokeWidth={1.5} />
@@ -263,20 +263,20 @@ export function CommandSearchModal({
 
         {/* Section header when input is empty */}
         {!isTyping && (
-          <div className="shrink-0 px-4 pt-3 pb-2 border-b border-white/[0.06] flex items-center justify-between gap-3">
+          <div className="shrink-0 px-4 pt-3 pb-2 border-b border-line-soft flex items-center justify-between gap-3">
             <div>
-              <h2 className="text-xs font-semibold uppercase tracking-[0.06em] text-[#9898A0]">
+              <h2 className="text-[11px] font-medium text-ink-3">
                 {showingRecent ? 'Recent searches' : 'Top players'}
               </h2>
               {showingRecent && (
-                <p className="text-[11px] text-[#7E7E85] mt-0.5">Saved on this device only.</p>
+                <p className="text-[11px] text-ink-4 mt-0.5">Saved on this device</p>
               )}
             </div>
             {showingRecent && (
               <button
                 type="button"
                 onClick={handleClearRecent}
-                className="min-h-[44px] sm:min-h-0 inline-flex items-center text-xs font-medium text-[#9898A0] hover:text-[#EDEDED] transition-colors duration-150 py-0.5 px-2 -mr-2 sm:mr-0 sm:px-1 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5D500]/60 shrink-0"
+                className="min-h-[44px] sm:min-h-0 inline-flex items-center text-xs font-medium text-ink-3 hover:text-ink transition-colors duration-150 py-0.5 px-2 -mr-2 sm:mr-0 sm:px-1 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60 shrink-0"
               >
                 Clear searches
               </button>
@@ -284,9 +284,9 @@ export function CommandSearchModal({
           </div>
         )}
 
-        <div className="flex-1 min-h-0 sm:flex-none sm:max-h-[420px] overflow-y-auto overscroll-contain divide-y divide-white/[0.06] pb-[env(safe-area-inset-bottom)] sm:pb-0">
+        <div className="flex-1 min-h-0 sm:flex-none sm:max-h-[420px] overflow-y-auto overscroll-contain divide-y divide-line-soft pb-[env(safe-area-inset-bottom)] sm:pb-0">
           {isTyping && visiblePlayers.length === 0 ? (
-            <div className="px-5 py-10 text-center text-sm text-[#9898A0]">
+            <div className="px-5 py-10 text-center text-sm text-ink-3">
               No players matching “{query}” in the 2026/27 dataset
             </div>
           ) : (
@@ -298,7 +298,7 @@ export function CommandSearchModal({
                   key={player.id}
                   onMouseEnter={() => setActiveIndex(idx)}
                   className={`group flex items-center gap-2 px-4 min-h-[56px] sm:min-h-0 transition-colors duration-150 ${
-                    isSelected ? 'bg-[#232327]' : 'bg-transparent'
+                    isSelected ? 'bg-raised' : 'bg-transparent'
                   }`}
                 >
                   <button
@@ -306,10 +306,10 @@ export function CommandSearchModal({
                     onClick={() => handleSelectPlayer(player)}
                     className="flex-1 min-w-0 min-h-[56px] sm:min-h-0 py-3 text-left focus:outline-none"
                   >
-                    <div className="text-sm font-medium text-[#EDEDED] truncate">
+                    <div className="text-sm font-medium text-ink truncate">
                       {player.name}
                     </div>
-                    <div className="text-xs text-[#9898A0] truncate mt-0.5">
+                    <div className="text-xs text-ink-3 truncate mt-0.5">
                       {formatShortClubName(player.squad)} · {player.league} · {player.roleGroup}
                     </div>
                   </button>
@@ -319,7 +319,7 @@ export function CommandSearchModal({
                       type="button"
                       onClick={() => handleRemoveRecent(player.id)}
                       aria-label={`Remove ${player.name} from recent searches`}
-                      className="w-11 h-11 sm:w-auto sm:h-auto inline-flex items-center justify-center p-2 sm:p-1.5 -mr-2 sm:-mr-1 text-[#7E7E85] hover:text-[#EDEDED] rounded-lg transition-opacity transition-colors duration-150 opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100 focus-visible:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5D500]/60 shrink-0"
+                      className="w-11 h-11 sm:w-auto sm:h-auto inline-flex items-center justify-center p-2 sm:p-1.5 -mr-2 sm:-mr-1 text-ink-4 hover:text-ink rounded-lg transition-opacity transition-colors duration-150 opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100 focus-visible:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60 shrink-0"
                     >
                       <X className="w-4 h-4 sm:w-3.5 sm:h-3.5" strokeWidth={1.75} />
                     </button>
@@ -331,9 +331,9 @@ export function CommandSearchModal({
         </div>
 
         {/* Hide keyboard hints on touch devices */}
-        <div className="hidden [@media(hover:hover)_and_(pointer:fine)]:flex shrink-0 items-center justify-between px-4 py-3 border-t border-white/[0.08] bg-[#141417] text-xs text-[#7E7E85]">
+        <div className="hidden [@media(hover:hover)_and_(pointer:fine)]:flex shrink-0 items-center justify-between px-4 py-3 border-t border-line bg-sunken text-xs text-ink-4">
           <span>Enter to open Profile</span>
-          <kbd className="font-mono text-[11px] bg-[#19191C] border border-white/[0.08] px-1.5 py-0.5 rounded text-[#9898A0]">
+          <kbd className="font-mono text-[11px] bg-surface border border-line px-1.5 py-0.5 rounded text-ink-3">
             Esc
           </kbd>
         </div>

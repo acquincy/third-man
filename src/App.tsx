@@ -302,9 +302,9 @@ export default function App() {
   );
 
   return (
-    <div className="min-h-screen bg-[#050507] text-[#EDEDED] flex flex-col">
+    <div className="min-h-screen bg-canvas text-ink flex flex-col">
       {/* Compact Sticky Editorial Navigation Bar */}
-      <header className="sticky top-0 z-30 pt-[env(safe-area-inset-top)] bg-[#050507]/92 backdrop-blur-md border-b border-white/[0.08]">
+      <header className="sticky top-0 z-30 pt-[env(safe-area-inset-top)] bg-canvas border-b border-line">
         <div className="max-w-[1360px] mx-auto h-16 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:px-6 flex items-center justify-between gap-2 sm:gap-4">
           {/* Left: Three-Man Logo Mark */}
           <BrandMark onClick={() => selectTab('index')} showWordmark={false} />
@@ -312,7 +312,7 @@ export default function App() {
           {/* Center: THIRD MAN Title running across the title bar (desktop & mobile) */}
           <div className="flex-1 min-w-0 flex items-center gap-2.5 sm:gap-5">
             <span
-              className="flex-1 min-w-[8px] h-px bg-gradient-to-r from-transparent via-white/[0.1] to-white/[0.16]"
+              className="flex-1 min-w-[8px] h-px bg-gradient-to-r from-transparent via-line to-line-strong"
               aria-hidden="true"
             />
             <button
@@ -322,12 +322,12 @@ export default function App() {
                 selectTab('index');
               }}
               aria-label="Third Man — return to Index"
-              className="shrink-0 min-h-[44px] inline-flex items-center justify-center px-1 rounded-lg text-[#EDEDED] hover:text-white transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5D500]/70"
+              className="shrink-0 min-h-[44px] inline-flex items-center justify-center px-1 rounded-lg text-ink hover:text-white transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/70"
             >
               <ThirdManWordmark className="h-[21px] w-[126px] sm:h-[26px] sm:w-[156px] md:h-[28px] md:w-[168px]" />
             </button>
             <span
-              className="flex-1 min-w-[8px] h-px bg-gradient-to-l from-transparent via-white/[0.1] to-white/[0.16]"
+              className="flex-1 min-w-[8px] h-px bg-gradient-to-l from-transparent via-line to-line-strong"
               aria-hidden="true"
             />
           </div>
@@ -337,10 +337,10 @@ export default function App() {
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
-              className="inline-flex items-center justify-center gap-2 w-11 h-11 sm:w-auto sm:h-9 sm:px-3.5 bg-[#19191C] hover:bg-[#232327] border border-white/[0.08] hover:border-white/[0.14] rounded-full text-xs font-medium text-[#EDEDED] transition-colors duration-150 whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5D500]/60"
+              className="inline-flex items-center justify-center gap-2 w-11 h-11 sm:w-auto sm:h-9 sm:px-3.5 bg-surface hover:bg-raised border border-line hover:border-line-strong rounded-full text-xs font-medium text-ink transition-colors duration-150 whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
               aria-label="Search players"
             >
-              <Search className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-[#9898A0]" strokeWidth={1.5} />
+              <Search className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-ink-3" strokeWidth={1.5} />
               <span className="hidden sm:inline">Search</span>
             </button>
           </div>
@@ -351,13 +351,13 @@ export default function App() {
       <main className="flex-1 w-full max-w-[1360px] mx-auto overflow-x-clip pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:px-6 py-5 sm:py-8">
         {loading ? (
           <div className="space-y-4 py-8">
-            <div className="h-9 w-52 bg-[#19191C] border border-white/[0.08] rounded-lg" />
-            <div className="h-96 w-full bg-[#19191C] border border-white/[0.08] rounded-2xl" />
+            <div className="h-9 w-52 bg-surface border border-line rounded-lg" />
+            <div className="h-96 w-full bg-surface border border-line rounded-2xl" />
           </div>
         ) : error || !metadata ? (
-          <div className="bg-[#19191C] border border-white/[0.08] rounded-2xl p-8 text-center max-w-lg mx-auto my-12">
-            <h2 className="font-editorial text-xl text-[#EDEDED]">Dataset Unavailable</h2>
-            <p className="text-xs text-[#9898A0] mt-2">{error || 'Unable to parse season CSV.'}</p>
+          <div className="bg-surface border border-line rounded-2xl p-8 text-center max-w-lg mx-auto my-12">
+            <h2 className="font-editorial text-xl text-ink">Dataset Unavailable</h2>
+            <p className="text-xs text-ink-3 mt-2">{error || 'Unable to parse season CSV.'}</p>
           </div>
         ) : (
           <>
@@ -407,13 +407,22 @@ export default function App() {
       </main>
 
       {/* Quiet Editorial Footer */}
-      <footer className="border-t border-white/[0.08] pt-4 pb-[calc(5.25rem+max(1rem,env(safe-area-inset-bottom)))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:px-6 text-xs text-[#7E7E85]">
-        <div className="max-w-[1360px] mx-auto">
-          <span>Third Man</span>
+      <footer className="border-t border-line pt-4 pb-[calc(5.25rem+max(1rem,env(safe-area-inset-bottom)))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:px-6 text-xs text-ink-4">
+        <div className="max-w-[1360px] mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+          <span>Third Man · 2026/27 season</span>
+          <span className="font-mono tabular-nums">
+            Top-5 European leagues · {metadata?.totalPlayers.toLocaleString('en-US')} players
+          </span>
         </div>
       </footer>
 
-      {/* Centered Floating Glass Pill Navigation */}
+      {/* Bottom fade so content passes under the dock instead of colliding with it */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-30 h-20 bg-gradient-to-t from-canvas via-canvas/70 to-transparent"
+      />
+
+      {/* Centered Floating Pill Navigation */}
       <BottomDockNav
         activeTab={activeTab}
         onSelectTab={(tab) => {

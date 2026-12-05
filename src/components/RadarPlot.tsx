@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 export interface RadarAxisPoint {
   id: string;
@@ -51,16 +51,18 @@ export function RadarPlot({
   showLegend = true,
 }: RadarPlotProps) {
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
-  const [isMobile, setIsMobile] = useState(() =>
-    typeof window !== 'undefined' ? window.innerWidth < 640 : false
-  );
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const [wrapW, setWrapW] = useState(0);
 
   useEffect(() => {
-    const mq = window.matchMedia('(max-width: 639px)');
-    const update = () => setIsMobile(mq.matches);
-    update();
-    mq.addEventListener('change', update);
-    return () => mq.removeEventListener('change', update);
+    const el = wrapRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver((entries) => {
+      const w = entries[0]?.contentRect.width ?? 0;
+      if (w > 0) setWrapW(w);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
   }, []);
 
   const count = points.length;
@@ -81,13 +83,20 @@ export function RadarPlot({
 
   if (count < 3) return null;
 
-  // Mobile (< 640px): full width up to 340px with 340x292 viewBox & 12.5px SVG text so rendered labels stay >= 11px without clipping
-  const mobileCompact = isMobile && usePlainLabels;
-  const viewW = mobileCompact ? 340 : usePlainLabels ? 520 : size;
-  const viewH = mobileCompact ? 292 : usePlainLabels ? 380 : size;
+  // The SVG viewBox matches its rendered width, so label text keeps a true 11px
+  // size no matter how narrow the card gets. Narrow cards switch to short axis
+  // labels so the labels never collide with the plot.
+  const measured = wrapW > 0 ? wrapW : size;
+  const compact = usePlainLabels && measured < 420;
+  const viewW = usePlainLabels ? Math.max(250, Math.round(measured)) : size;
+  const viewH = usePlainLabels
+    ? Math.round(viewW * (compact ? 0.82 : 0.74))
+    : size;
   const cx = viewW / 2;
   const cy = viewH / 2;
-  const maxR = mobileCompact ? 66 : usePlainLabels ? 92 : size * 0.34;
+  const maxR = usePlainLabels
+    ? Math.min(viewW * (compact ? 0.24 : 0.25), viewH * (compact ? 0.34 : 0.4))
+    : size * 0.34;
   const rings = [25, 50, 75, 100];
 
   const polarToXY = (index: number, pct: number) => {
@@ -102,8 +111,8 @@ export function RadarPlot({
 
   const getLabelPos = (index: number) => {
     const angle = (Math.PI * 2 * index) / count - Math.PI / 2;
-    const r = mobileCompact
-      ? maxR + 14 + 12 * Math.pow(Math.abs(Math.sin(angle)), 2)
+    const r = compact
+      ? maxR + 14 + 10 * Math.pow(Math.abs(Math.sin(angle)), 2)
       : usePlainLabels
         ? maxR + 24 + 14 * Math.pow(Math.abs(Math.sin(angle)), 2)
         : maxR * 1.24;
@@ -132,12 +141,9 @@ export function RadarPlot({
   return (
     <div className="flex flex-col items-center w-full">
       <div
+        ref={wrapRef}
         className={`relative w-full flex items-center justify-center mx-auto ${
-          mobileCompact
-            ? 'max-w-[340px]'
-            : usePlainLabels
-              ? 'max-w-[520px] px-1'
-              : 'max-w-[340px] aspect-square'
+          usePlainLabels ? 'max-w-[520px] px-1' : 'max-w-[340px] aspect-square'
         }`}
       >
         <svg
@@ -228,11 +234,22 @@ export function RadarPlot({
               : isTop
                 ? '#F5D500'
                 : hasTopHighlights
-                  ? '#6E6E77'
+                  ? '#86868E'
                   : '#9898A0';
 
-            const displayText = usePlainLabels ? pt.label : pt.shortLabel;
-            const lines = mobileCompact ? splitLabelLines(displayText) : [displayText];
+            // Keep readable plain labels wherever they fit; only fall back to
+            // the metric abbreviation when a single word is too long to place.
+            const plainText = usePlainLabels ? pt.label : pt.shortLabel;
+            const longestWord = Math.max(
+              ...plainText.split(' ').map((word) => word.length)
+            );
+            const displayText =
+              compact && longestWord > 11 ? pt.shortLabel : plainText;
+            const shouldSplit =
+              compact || (usePlainLabels && displayText.length > 14);
+            const lines = shouldSplit
+              ? splitLabelLines(displayText)
+              : [displayText];
 
             return (
               <g
@@ -288,11 +305,7 @@ export function RadarPlot({
                   textAnchor={textAnchor}
                   dominantBaseline="middle"
                   className={`${
-                    mobileCompact
-                      ? 'text-[12.5px]'
-                      : usePlainLabels
-                        ? 'text-[11px]'
-                        : 'font-mono text-[11px]'
+                    usePlainLabels ? 'text-[11px]' : 'font-mono text-[11px]'
                   } ${isTop ? 'font-semibold' : 'font-medium'} transition-colors duration-150`}
                   fill={labelFill}
                 >
@@ -317,8 +330,8 @@ export function RadarPlot({
           <text
             x={cx + 4}
             y={cy - maxR * 0.5 + 3}
-            className="font-mono text-[9px]"
-            fill="#6E6E77"
+            className="font-mono text-[11px]"
+            fill="#86868E"
           >
             50
           </text>
@@ -328,19 +341,19 @@ export function RadarPlot({
       {/* Legend / optional inspection readout */}
       {(interactive || showLegend) && (
         <div
-          className={`w-full mt-2 pt-3 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-3 text-xs ${
+          className={`w-full mt-2 pt-3 border-t border-line flex flex-wrap items-center justify-between gap-3 text-xs ${
             interactive ? 'min-h-[48px]' : ''
           }`}
         >
           {interactive && activePoint ? (
             <>
-              <span className="text-[#EDEDED] font-medium truncate">{activePoint.label}</span>
+              <span className="text-ink font-medium truncate">{activePoint.label}</span>
               <div className="flex items-center gap-4 font-mono tabular-nums shrink-0">
-                <span className="text-[#F5D500]">
+                <span className="text-signal">
                   {activePoint.valA} ({activePoint.pctA ?? '—'}p)
                 </span>
                 {nameB && (
-                  <span className="text-[#EDEDED]">
+                  <span className="text-ink">
                     {activePoint.valB} ({activePoint.pctB ?? '—'}p)
                   </span>
                 )}
@@ -348,26 +361,26 @@ export function RadarPlot({
             </>
           ) : (
             <div
-              className={`w-full flex items-center text-[#9898A0] ${
+              className={`w-full flex items-center text-ink-3 ${
                 interactive ? 'justify-between' : 'justify-end'
               }`}
             >
               {interactive && <span>Hover an axis to inspect</span>}
               <div className="flex items-center gap-3 font-mono text-xs">
                 {hasTopHighlights ? (
-                  <span className="flex items-center gap-1.5 text-[#F5D500]">
-                    <span className="inline-block w-2 h-2 rounded-full bg-[#F5D500]" />
+                  <span className="flex items-center gap-1.5 text-signal">
+                    <span className="inline-block w-2 h-2 rounded-full bg-signal" />
                     Top 3 strengths
                   </span>
                 ) : (
                   <>
-                    <span className="flex items-center gap-1.5 text-[#F5D500]">
-                      <span className="inline-block w-3 h-[2px] bg-[#F5D500]" />
+                    <span className="flex items-center gap-1.5 text-signal">
+                      <span className="inline-block w-3 h-[2px] bg-signal" />
                       {nameA}
                     </span>
                     {nameB && (
-                      <span className="flex items-center gap-1.5 text-[#EDEDED]">
-                        <span className="inline-block w-3 h-[2px] border-t border-dashed border-[#EDEDED]" />
+                      <span className="flex items-center gap-1.5 text-ink">
+                        <span className="inline-block w-3 h-[2px] border-t border-dashed border-ink" />
                         {nameB}
                       </span>
                     )}

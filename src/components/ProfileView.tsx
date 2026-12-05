@@ -43,26 +43,26 @@ interface ProfileViewProps {
 
 const TIER_STYLES = {
   elite: {
-    bar: 'bg-[#F5D500]',
-    badge: 'bg-[#F5D500] text-[#111113]',
+    bar: 'bg-signal',
+    badge: 'bg-signal text-signal-ink',
   },
   average: {
-    bar: 'bg-[#F59E0B]',
-    badge: 'bg-[#F59E0B] text-[#1A1205]',
+    bar: 'bg-mid',
+    badge: 'bg-mid text-signal-ink',
   },
   below: {
-    bar: 'bg-[#E5484D]',
-    badge: 'bg-[#E5484D] text-white',
+    bar: 'bg-low',
+    badge: 'bg-low text-signal-ink',
   },
   none: {
-    bar: 'bg-[#2E2E34]',
-    badge: 'bg-[#232327] text-[#9898A0]',
+    bar: 'bg-bar',
+    badge: 'bg-raised text-ink-3',
   },
 };
 
 const NEUTRAL_IMPACT_STYLE = {
-  bar: 'bg-[#52525B]',
-  badge: 'bg-[#232327] text-[#C8C8CE] border border-white/[0.08]',
+  bar: 'bg-neutral-bar',
+  badge: 'bg-raised text-ink-2 border border-line',
 };
 
 const PLAIN_METRIC_LABELS: Record<string, string> = {
@@ -522,29 +522,29 @@ export function ProfileView({
   const shapePopoverContent = (
     <>
       <div className="flex items-start justify-between gap-3 mb-2.5">
-        <h3 className="text-sm font-semibold text-[#EDEDED]">Shape profile</h3>
+        <h3 className="text-sm font-semibold text-ink">Shape profile</h3>
         <button
           type="button"
           onClick={() => setShapeInfoOpen(false)}
           aria-label="Close shape profile explanation"
-          className="w-11 h-11 sm:w-7 sm:h-7 -mt-2 -mr-2 sm:-mt-1 sm:-mr-1 rounded-lg border border-white/[0.12] bg-[#19191C] hover:bg-[#2A2A30] text-[#9898A0] hover:text-[#EDEDED] inline-flex items-center justify-center transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5D500]/60"
+          className="w-11 h-11 sm:w-7 sm:h-7 -mt-2 -mr-2 sm:-mt-1 sm:-mr-1 rounded-lg border border-line-strong bg-surface hover:bg-hover text-ink-3 hover:text-ink inline-flex items-center justify-center transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
         >
           <X className="w-4 h-4 sm:w-3.5 sm:h-3.5" strokeWidth={1.75} />
         </button>
       </div>
-      <p className="text-xs leading-relaxed text-[#D4D4D8]">
+      <p className="text-xs leading-relaxed text-ink-2">
         The shape profile highlights a player&apos;s statistical strengths and weaknesses compared
         with similar players.
       </p>
-      <p className="text-xs leading-relaxed text-[#D4D4D8] mt-2">
+      <p className="text-xs leading-relaxed text-ink-2 mt-2">
         Each stat is adjusted to a per-90 basis and covers matches from the 2026/27 season so far.
       </p>
-      <p className="text-xs leading-relaxed text-[#D4D4D8] mt-2">
+      <p className="text-xs leading-relaxed text-ink-2 mt-2">
         Players are compared with positional peers across Europe&apos;s top 5 leagues and placed
         into a percentile ranking. For example, a player in the 90th percentile for Goals scores
         more per 90 than 90% of players in his position.
       </p>
-      <p className="text-xs leading-relaxed text-[#D4D4D8] mt-2">
+      <p className="text-xs leading-relaxed text-ink-2 mt-2">
         The brightest axes mark the player&apos;s three strongest areas.
       </p>
     </>
@@ -553,25 +553,25 @@ export function ProfileView({
   const rankPopoverContent = (
     <>
       <div className="flex items-start justify-between gap-3 mb-2.5">
-        <h3 className="text-sm font-semibold text-[#EDEDED]">How to read the bars</h3>
+        <h3 className="text-sm font-semibold text-ink">How to read the bars</h3>
         <button
           type="button"
           onClick={() => setRankInfoOpen(false)}
           aria-label="Close rank explanation"
-          className="w-11 h-11 sm:w-7 sm:h-7 -mt-2 -mr-2 sm:-mt-1 sm:-mr-1 rounded-lg border border-white/[0.12] bg-[#19191C] hover:bg-[#2A2A30] text-[#9898A0] hover:text-[#EDEDED] inline-flex items-center justify-center transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5D500]/60"
+          className="w-11 h-11 sm:w-7 sm:h-7 -mt-2 -mr-2 sm:-mt-1 sm:-mr-1 rounded-lg border border-line-strong bg-surface hover:bg-hover text-ink-3 hover:text-ink inline-flex items-center justify-center transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
         >
           <X className="w-4 h-4 sm:w-3.5 sm:h-3.5" strokeWidth={1.75} />
         </button>
       </div>
-      <p className="text-xs leading-relaxed text-[#D4D4D8]">
+      <p className="text-xs leading-relaxed text-ink-2">
         Each bar shows how a player ranks against other {ROLE_PEER_PLURAL[player.roleGroup]} in
-        Europe&apos;s top 5 leagues. A longer bar is better, and the tick in the middle marks the
-        average player.
+        Europe&apos;s top 5 leagues. Bars grow from the middle tick, which marks the average
+        player: right is above average, left is below.
       </p>
-      <p className="text-xs leading-relaxed text-[#D4D4D8] mt-2">
+      <p className="text-xs leading-relaxed text-ink-2 mt-2">
         Yellow means a top performer, amber is average, and red trails peers.
       </p>
-      <p className="text-[11px] leading-relaxed text-[#9898A0] mt-2.5">
+      <p className="text-[11px] leading-relaxed text-ink-3 mt-2.5">
         Rankings use per-90 rates, so playing time doesn&apos;t skew them, even when you&apos;re
         viewing season totals.
       </p>
@@ -586,7 +586,7 @@ export function ProfileView({
           type="button"
           onClick={onOpenSearch}
           aria-label="Switch Player"
-          className="order-2 sm:order-1 inline-flex items-center justify-center gap-1.5 w-11 h-11 sm:w-auto sm:h-9 px-0 sm:px-3.5 text-xs font-medium text-[#9898A0] hover:text-[#EDEDED] bg-[#19191C] border border-white/[0.08] hover:border-white/[0.16] rounded-lg transition-colors duration-150 whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5D500]/60"
+          className="order-2 sm:order-1 inline-flex items-center justify-center gap-1.5 w-11 h-11 sm:w-auto sm:h-9 px-0 sm:px-3.5 text-xs font-medium text-ink-3 hover:text-ink bg-surface border border-line hover:border-line-strong rounded-lg transition-colors duration-150 whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
         >
           <Search className="w-4 h-4" strokeWidth={1.5} />
           <span className="hidden sm:inline">Switch Player</span>
@@ -595,9 +595,9 @@ export function ProfileView({
         <button
           type="button"
           onClick={() => onComparePlayer(player)}
-          className="order-1 sm:order-2 flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 h-11 sm:h-9 px-4 sm:px-3.5 text-xs font-semibold sm:font-medium text-[#111113] bg-[#EDEDED] hover:bg-white sm:text-[#EDEDED] sm:bg-[#19191C] sm:hover:bg-[#232327] border border-transparent sm:border-white/[0.08] sm:hover:border-white/[0.16] rounded-lg transition-colors duration-150 whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5D500]/60"
+          className="order-1 sm:order-2 flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 h-11 sm:h-9 px-4 sm:px-3.5 text-xs font-medium text-signal-ink bg-signal hover:bg-signal-hover rounded-lg transition-colors duration-150 whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
         >
-          <Scale className="w-4 h-4 text-[#111113] sm:text-[#F5D500]" strokeWidth={1.5} />
+          <Scale className="w-4 h-4 text-signal-ink" strokeWidth={1.5} />
           Compare Player
         </button>
 
@@ -614,7 +614,7 @@ export function ProfileView({
               radarAxes: exportRadarAxes,
             });
           }}
-          className="order-3 inline-flex items-center justify-center gap-1.5 w-11 h-11 sm:w-auto sm:h-9 px-0 sm:px-4 text-xs font-medium text-[#EDEDED] bg-[#19191C] hover:bg-[#232327] border border-white/[0.08] hover:border-white/[0.16] sm:border-transparent sm:text-[#111113] sm:bg-[#EDEDED] sm:hover:bg-white rounded-lg transition-colors duration-150 disabled:opacity-40 whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5D500]/60"
+          className="order-3 inline-flex items-center justify-center gap-1.5 w-11 h-11 sm:w-auto sm:h-9 px-0 sm:px-4 text-xs font-medium text-ink bg-surface hover:bg-raised border border-line hover:border-line-strong rounded-lg transition-colors duration-150 disabled:opacity-40 whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
         >
           <Download className="w-4 h-4" strokeWidth={1.5} />
           <span className="hidden sm:inline">Export Card</span>
@@ -628,10 +628,10 @@ export function ProfileView({
           {/* 1 + 2. Header Card & Headline Cards */}
           <div className="order-1 flex flex-col gap-4 min-w-0">
             {/* 1. Player Bio Header */}
-            <div className="bg-[#19191C] border border-white/[0.08] rounded-2xl p-5 sm:p-7 min-w-0">
+            <div className="bg-surface border border-line rounded-2xl p-5 sm:p-7 min-w-0">
               <div className="flex items-start sm:items-center gap-4 sm:gap-5 min-w-0">
                 <div
-                  className="w-12 h-12 sm:w-16 sm:h-16 rounded-full bg-[#232327] border border-white/[0.1] flex items-center justify-center shrink-0 font-editorial text-lg sm:text-2xl font-medium text-[#EDEDED]"
+                  className="w-12 h-12 sm:w-16 sm:h-16 rounded-full bg-raised border border-line flex items-center justify-center shrink-0 font-editorial text-lg sm:text-2xl font-medium text-ink"
                   aria-hidden="true"
                 >
                   {initials}
@@ -639,25 +639,25 @@ export function ProfileView({
 
                 <div className="min-w-0 flex-1">
                   {player.firstName && (
-                    <div className="text-xs sm:text-sm text-[#9898A0] font-medium mb-0.5 truncate">
+                    <div className="text-xs sm:text-sm text-ink-3 font-medium mb-0.5 truncate">
                       {player.firstName}
                     </div>
                   )}
-                  <h1 className="font-editorial text-[32px] sm:text-[42px] font-medium tracking-[-0.02em] text-[#EDEDED] leading-[1.06] break-words">
+                  <h1 className="font-editorial text-[32px] sm:text-[42px] font-medium tracking-[-0.02em] text-ink leading-[1.06] break-words">
                     {player.lastName}
                   </h1>
 
                   {/* Mobile (< 640px): Two clean meta lines */}
-                  <div className="sm:hidden text-xs text-[#9898A0] mt-2.5 space-y-1">
+                  <div className="sm:hidden text-xs text-ink-3 mt-2.5 space-y-1">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-[#EDEDED] font-medium">
+                      <span className="text-ink font-medium">
                         {formatShortClubName(player.squad)}
                       </span>
                       <span aria-hidden="true">·</span>
                       <span>{player.league}</span>
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5 font-mono">
-                      <span className="text-[#EDEDED]">{player.roleGroup}</span>
+                      <span className="text-ink">{player.roleGroup}</span>
                       {player.age !== null && (
                         <>
                           <span aria-hidden="true">·</span>
@@ -670,14 +670,14 @@ export function ProfileView({
                   </div>
 
                   {/* Desktop (>= 640px): Single-line meta unchanged */}
-                  <div className="hidden sm:flex flex-wrap items-center gap-2 text-xs text-[#9898A0] mt-3">
-                    <span className="text-[#EDEDED] font-medium">
+                  <div className="hidden sm:flex flex-wrap items-center gap-2 text-xs text-ink-3 mt-3">
+                    <span className="text-ink font-medium">
                       {formatShortClubName(player.squad)}
                     </span>
                     <span aria-hidden="true">·</span>
                     <span>{player.league}</span>
                     <span aria-hidden="true">·</span>
-                    <span className="font-mono text-[#EDEDED]">
+                    <span className="font-mono text-ink">
                       {player.rawPos} ({player.roleGroup})
                     </span>
                     {player.age !== null && (
@@ -691,7 +691,7 @@ export function ProfileView({
                   </div>
 
                   {/* Single plain playing-time line */}
-                  <p className="font-mono text-xs text-[#7E7E85] tabular-nums mt-2">
+                  <p className="font-mono text-xs text-ink-4 tabular-nums mt-2">
                     {player.matchesPlayed} {player.matchesPlayed === 1 ? 'match' : 'matches'} played ·{' '}
                     {player.starts} {player.starts === 1 ? 'start' : 'starts'}
                   </p>
@@ -704,12 +704,12 @@ export function ProfileView({
               {headlineStats.map((stat) => (
                 <div
                   key={stat.label}
-                  className="h-[72px] sm:h-24 bg-[#19191C] border border-white/[0.08] rounded-2xl px-3 py-2.5 sm:px-5 sm:py-3.5 flex flex-col justify-between min-w-0"
+                  className="h-[72px] sm:h-24 bg-surface border border-line rounded-2xl px-3 py-2.5 sm:px-5 sm:py-3.5 flex flex-col justify-between min-w-0"
                 >
-                  <span className="text-[11px] sm:text-xs text-[#9898A0] font-medium truncate">
+                  <span className="text-[11px] sm:text-xs text-ink-3 font-medium truncate">
                     {stat.label}
                   </span>
-                  <span className="font-mono text-xl sm:text-[28px] font-medium text-[#EDEDED] tabular-nums leading-none">
+                  <span className="font-mono text-xl sm:text-[28px] font-medium text-ink tabular-nums leading-none">
                     {stat.value}
                   </span>
                 </div>
@@ -721,33 +721,33 @@ export function ProfileView({
           <section
             ref={performanceCardRef}
             aria-label="Season performance"
-            className="order-3 bg-[#19191C] border border-white/[0.08] rounded-2xl py-5 sm:py-6 px-3 sm:px-3.5 min-w-0"
+            className="order-3 bg-surface border border-line rounded-2xl py-5 sm:py-6 px-3 sm:px-3.5 min-w-0"
           >
             {/* Card Header */}
-            <div className="px-2 sm:px-2.5 pb-4 border-b border-white/[0.08]">
-              <h2 className="text-base font-medium text-[#EDEDED]">Season performance</h2>
-              <p className="text-xs text-[#9898A0] mt-1">
+            <div className="px-2 sm:px-2.5 pb-4 border-b border-line">
+              <h2 className="text-base font-medium text-ink">Season performance</h2>
+              <p className="text-xs text-ink-3 mt-1">
                 All available stats for the 2026/27 season
               </p>
 
               <div className="mt-3 flex items-center justify-between gap-3">
-                <span className="font-mono text-xs text-[#9898A0] tabular-nums">
+                <span className="font-mono text-xs text-ink-3 tabular-nums">
                   {player.minutes.toLocaleString('en-US')} min
                 </span>
 
                 {/* Local Totals / Per 90 Toggle (swaps displayed values only) */}
                 <div
-                  className="inline-flex items-center gap-1 p-1 bg-[#111113] border border-white/[0.08] rounded-lg h-11 sm:h-9"
+                  className="inline-flex items-center gap-1 p-1 bg-sunken border border-line rounded-lg h-11 sm:h-9"
                   role="group"
                   aria-label="Season performance stat display mode"
                 >
                   <button
                     type="button"
                     onClick={() => setMode('total')}
-                    className={`px-3 h-9 sm:h-7 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5D500]/60 ${
+                    className={`px-3 h-9 sm:h-7 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60 ${
                       mode === 'total'
-                        ? 'bg-[#232327] text-[#EDEDED] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                        : 'text-[#9898A0] hover:text-[#EDEDED]'
+                        ? 'bg-raised text-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                        : 'text-ink-3 hover:text-ink'
                     }`}
                   >
                     Totals
@@ -755,10 +755,10 @@ export function ProfileView({
                   <button
                     type="button"
                     onClick={() => setMode('per90')}
-                    className={`px-3 h-9 sm:h-7 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5D500]/60 ${
+                    className={`px-3 h-9 sm:h-7 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60 ${
                       mode === 'per90'
-                        ? 'bg-[#232327] text-[#EDEDED] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                        : 'text-[#9898A0] hover:text-[#EDEDED]'
+                        ? 'bg-raised text-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                        : 'text-ink-3 hover:text-ink'
                     }`}
                   >
                     Per 90
@@ -775,12 +775,12 @@ export function ProfileView({
                   onClick={() => setRankInfoOpen((prev) => !prev)}
                   aria-expanded={rankInfoOpen}
                   aria-label="How to read the bars"
-                  className="group inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 text-xs font-medium text-[#9898A0] hover:text-[#EDEDED] transition-colors duration-150 py-0.5 px-1.5 -mr-1.5 sm:mr-0 sm:px-1 rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5D500]/60"
+                  className="group inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 text-xs font-medium text-ink-3 hover:text-ink transition-colors duration-150 py-0.5 px-1.5 -mr-1.5 sm:mr-0 sm:px-1 rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
                 >
                   <span>Rank</span>
                   <span
                     aria-hidden="true"
-                    className="w-4 h-4 rounded-full bg-[#7E7E85] group-hover:bg-[#EDEDED] text-[#111113] text-[10px] font-bold inline-flex items-center justify-center leading-none transition-colors duration-150"
+                    className="w-4 h-4 rounded-full bg-ink-4 group-hover:bg-ink text-sunken text-[11px] font-semibold inline-flex items-center justify-center leading-none transition-colors duration-150"
                   >
                     ?
                   </span>
@@ -790,7 +790,7 @@ export function ProfileView({
                   <div
                     role="dialog"
                     aria-label="How to read the bars"
-                    className="absolute right-0 top-full mt-2 z-40 w-[min(22rem,calc(100vw-3rem))] rounded-2xl bg-[#202024] border border-white/[0.12] p-5 shadow-[0_18px_42px_rgba(0,0,0,0.68)] text-left"
+                    className="absolute right-0 top-full mt-2 z-40 w-[min(22rem,calc(100vw-3rem))] rounded-2xl bg-overlay border border-line-strong p-5 shadow-[0_18px_42px_rgba(0,0,0,0.68)] text-left"
                   >
                     {rankPopoverContent}
                   </div>
@@ -799,15 +799,15 @@ export function ProfileView({
             </div>
 
             {/* Single-column Category Sections */}
-            <div className="divide-y divide-white/[0.08]">
+            <div className="divide-y divide-line">
               {categoryEvaluations.map((cat) => (
                 <div key={cat.id} className="pt-3 pb-3 first:pt-1.5 last:pb-1">
                   <div className="px-2 sm:px-2.5 mb-1.5">
-                    <h3 className="text-xs font-semibold uppercase tracking-[0.06em] text-[#9898A0]">
+                    <h3 className="text-[11px] font-medium text-ink-3">
                       {cat.title}
                     </h3>
                     {cat.note && (
-                      <p className="text-xs text-[#7E7E85] mt-0.5">{cat.note}</p>
+                      <p className="text-xs text-ink-4 mt-0.5">{cat.note}</p>
                     )}
                   </div>
 
@@ -817,7 +817,7 @@ export function ProfileView({
                           .filter((id) => (id === 'onOff' ? hasMeaningfulOffPitchSample : true))
                           .map((id) => (
                             <div key={id} className="px-2 sm:px-2.5 py-3">
-                              <div className="h-4 bg-[#232327] rounded-md" />
+                              <div className="h-4 bg-raised rounded-md" />
                             </div>
                           ))
                       : cat.rows.map((ev) => {
@@ -839,18 +839,18 @@ export function ProfileView({
                                 <div className="flex items-start justify-between gap-3 w-full sm:contents">
                                   <span
                                     title={`${ev.metric.shortLabel} · ${ev.metric.description}`}
-                                    className="flex-1 min-w-0 text-[13px] leading-snug text-[#EDEDED] sm:truncate"
+                                    className="flex-1 min-w-0 text-[13px] leading-snug text-ink sm:truncate"
                                   >
                                     {plainLabel}
                                   </span>
-                                  <span className="font-mono text-[13px] font-medium text-[#EDEDED] tabular-nums text-right shrink-0 sm:w-20">
+                                  <span className="font-mono text-[13px] font-medium text-ink tabular-nums text-right shrink-0 sm:w-20">
                                     {ev.formattedValue}
                                   </span>
                                 </div>
                                 <div className="relative w-full sm:w-28 md:w-44 shrink-0 py-1.5 -my-1.5 sm:py-2 sm:-my-2 flex items-center">
-                                  <div className="relative w-full h-[7px] sm:h-1.5 bg-[#232327] rounded-full overflow-hidden">
+                                  <div className="relative w-full h-[7px] sm:h-1.5 bg-raised rounded-full overflow-hidden">
                                     <div
-                                      className="absolute top-0 bottom-0 left-1/2 w-px bg-white/[0.25] z-10"
+                                      className="absolute top-0 bottom-0 left-1/2 w-px bg-line-hover z-10"
                                       aria-hidden="true"
                                     />
                                   </div>
@@ -864,6 +864,7 @@ export function ProfileView({
                               key={ev.metric.id}
                               type="button"
                               data-perf-row="true"
+                              aria-label={`${plainLabel}: ${ev.formattedValue}, ${pct}th percentile`}
                               onFocus={() => setHoveredMetricId(ev.metric.id)}
                               onBlur={() =>
                                 setHoveredMetricId((prev) =>
@@ -875,21 +876,21 @@ export function ProfileView({
                                   prev === ev.metric.id ? null : ev.metric.id
                                 )
                               }
-                              className={`w-full min-h-[56px] sm:min-h-[44px] px-2 sm:px-2.5 py-3 sm:py-2.5 rounded-lg flex flex-col justify-center sm:flex-row sm:items-center gap-2 sm:gap-3 text-left transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5D500]/60 ${
-                                isActive ? 'bg-[#232327]/85' : 'hover:bg-[#232327]/60'
+                              className={`w-full min-h-[56px] sm:min-h-[44px] px-2 sm:px-2.5 py-3 sm:py-2.5 rounded-lg flex flex-col justify-center sm:flex-row sm:items-center gap-2 sm:gap-3 text-left transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60 ${
+                                isActive ? 'bg-raised/85' : 'hover:bg-raised/60'
                               }`}
                             >
                               <div className="flex items-start justify-between gap-3 w-full sm:contents">
                                 {/* Plain label on the left (full wrap on mobile, truncate on desktop) */}
                                 <span
                                   title={`${ev.metric.shortLabel} · ${ev.metric.description}`}
-                                  className="flex-1 min-w-0 text-[13px] leading-snug text-[#EDEDED] sm:truncate"
+                                  className="flex-1 min-w-0 text-[13px] leading-snug text-ink sm:truncate"
                                 >
                                   {plainLabel}
                                 </span>
 
                                 {/* Value in mono right-aligned */}
-                                <span className="font-mono text-[13px] font-medium text-[#EDEDED] tabular-nums text-right shrink-0 sm:w-20">
+                                <span className="font-mono text-[13px] font-medium text-ink tabular-nums text-right shrink-0 sm:w-20">
                                   {ev.formattedValue}
                                 </span>
                               </div>
@@ -913,19 +914,28 @@ export function ProfileView({
                                 {isActive && (
                                   <div
                                     role="tooltip"
-                                    className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-1 z-30 whitespace-nowrap rounded-md bg-[#111113] border border-white/[0.14] px-2 py-0.5 font-mono text-[11px] font-medium text-[#EDEDED] tabular-nums shadow-[0_6px_18px_rgba(0,0,0,0.55)]"
+                                    className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-1 z-30 whitespace-nowrap rounded-md bg-sunken border border-line-strong px-2 py-0.5 font-mono text-[11px] font-medium text-ink tabular-nums shadow-[0_6px_18px_rgba(0,0,0,0.55)]"
                                   >
                                     {`${ev.percentile}%`}
                                   </div>
                                 )}
-                                <div className="relative w-full h-[7px] sm:h-1.5 bg-[#232327] rounded-full overflow-hidden">
+                                <div className="relative w-full h-[7px] sm:h-1.5 bg-raised rounded-full overflow-hidden">
                                   <div
-                                    className="absolute top-0 bottom-0 left-1/2 w-px bg-white/[0.25] z-10"
+                                    className="absolute top-0 bottom-0 left-1/2 w-px bg-line-hover z-10"
                                     aria-hidden="true"
                                   />
                                   <div
-                                    className={`h-full rounded-full ${style.bar} transition-[width] duration-200`}
-                                    style={{ width: `${Math.max(4, pct)}%` }}
+                                    className={`absolute top-0 bottom-0 ${style.bar}`}
+                                    style={
+                                      pct >= 50
+                                        ? { left: '50%', width: `${Math.max(0, pct - 50)}%` }
+                                        : { right: '50%', width: `${Math.max(0, 50 - pct)}%` }
+                                    }
+                                  />
+                                  <div
+                                    className="absolute top-0 bottom-0 w-[2px] bg-ink z-20"
+                                    style={{ left: `calc(${pct}% - 1px)` }}
+                                    aria-hidden="true"
                                   />
                                 </div>
                               </div>
@@ -940,13 +950,13 @@ export function ProfileView({
         </div>
 
         {/* Right Desktop Column Wrapper (dissolved on < lg via display:contents) */}
-        <div className="contents lg:col-span-5 lg:flex lg:flex-col lg:gap-5 min-w-0">
+        <div className="contents lg:col-span-5 lg:flex lg:flex-col lg:gap-5 lg:sticky lg:top-20 lg:self-start min-w-0">
           {/* 3. Shape Profile Radar */}
-          <div className="order-2 bg-[#19191C] border border-white/[0.08] rounded-2xl p-4 sm:p-6 flex flex-col justify-between min-w-0">
-            <div className="pb-3 border-b border-white/[0.08] mb-2 flex items-start justify-between gap-3">
+          <div className="order-2 bg-surface border border-line rounded-2xl p-4 sm:p-6 flex flex-col justify-between min-w-0">
+            <div className="pb-3 border-b border-line mb-2 flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <h2 className="text-sm font-medium text-[#EDEDED]">Shape profile</h2>
-                <p className="text-xs text-[#9898A0] mt-1">
+                <h2 className="text-sm font-medium text-ink">Shape profile</h2>
+                <p className="text-xs text-ink-3 mt-1">
                   Stats compared to other {ROLE_PEER_PLURAL[player.roleGroup]}
                 </p>
               </div>
@@ -957,11 +967,11 @@ export function ProfileView({
                   onClick={() => setShapeInfoOpen((prev) => !prev)}
                   aria-expanded={shapeInfoOpen}
                   aria-label="Explain shape profile"
-                  className="group min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 -mt-2 -mr-2 sm:mt-0 sm:-mr-1 p-1 rounded-md inline-flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5D500]/60"
+                  className="group min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 -mt-2 -mr-2 sm:mt-0 sm:-mr-1 p-1 rounded-md inline-flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
                 >
                   <span
                     aria-hidden="true"
-                    className="w-4 h-4 rounded-full bg-[#7E7E85] group-hover:bg-[#EDEDED] text-[#111113] text-[10px] font-bold inline-flex items-center justify-center leading-none transition-colors duration-150"
+                    className="w-4 h-4 rounded-full bg-ink-4 group-hover:bg-ink text-sunken text-[11px] font-semibold inline-flex items-center justify-center leading-none transition-colors duration-150"
                   >
                     ?
                   </span>
@@ -971,7 +981,7 @@ export function ProfileView({
                   <div
                     role="dialog"
                     aria-label="Shape profile explanation"
-                    className="absolute right-0 top-full mt-2 z-40 w-[min(22rem,calc(100vw-3rem))] rounded-2xl bg-[#202024] border border-white/[0.12] p-5 shadow-[0_18px_42px_rgba(0,0,0,0.68)] text-left"
+                    className="absolute right-0 top-full mt-2 z-40 w-[min(22rem,calc(100vw-3rem))] rounded-2xl bg-overlay border border-line-strong p-5 shadow-[0_18px_42px_rgba(0,0,0,0.68)] text-left"
                   >
                     {shapePopoverContent}
                   </div>
@@ -979,7 +989,7 @@ export function ProfileView({
               </div>
             </div>
             {loading && !per90Benchmark ? (
-              <div className="h-[280px] sm:h-[320px] flex items-center justify-center text-xs text-[#7E7E85]">
+              <div className="h-[280px] sm:h-[320px] flex items-center justify-center text-xs text-ink-4">
                 Computing role rankings…
               </div>
             ) : (
@@ -1000,30 +1010,39 @@ export function ProfileView({
             (compareGroups.closeInRole.length > 0 ||
               compareGroups.midTable.length > 0 ||
               compareGroups.bestAcrossRoles.length > 0) && (
-              <div className="order-4 bg-[#19191C] border border-white/[0.08] rounded-2xl overflow-hidden min-w-0">
+              <div className="order-4 bg-surface border border-line rounded-2xl overflow-hidden min-w-0">
                 <button
                   type="button"
                   onClick={() => setCompareOpen((prev) => !prev)}
                   aria-expanded={compareOpen}
                   aria-controls="compare-against-column"
-                  className="w-full px-5 sm:px-6 py-4 flex items-center justify-between gap-3 text-left hover:bg-[#202024]/70 transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#F5D500]/60"
+                  className="w-full px-5 sm:px-6 py-4 flex items-center justify-between gap-3 text-left hover:bg-overlay/70 transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-signal/60"
                 >
                   <div className="min-w-0">
-                    <h2 className="text-sm font-medium text-[#EDEDED]">Compare against</h2>
-                    <p className="text-xs text-[#9898A0] mt-0.5 truncate">
-                      2 close in role · 2 mid-table · 3 best in all roles
+                    <h2 className="text-sm font-medium text-ink">Compare against</h2>
+                    <p className="text-xs text-ink-3 mt-0.5 leading-snug">
+                      {[
+                        compareGroups.closeInRole.length > 0 &&
+                          `${compareGroups.closeInRole.length} close in role`,
+                        compareGroups.midTable.length > 0 &&
+                          `${compareGroups.midTable.length} mid-table`,
+                        compareGroups.bestAcrossRoles.length > 0 &&
+                          `${compareGroups.bestAcrossRoles.length} best in all roles`,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
                     </p>
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">
-                    <span className="px-2 py-0.5 rounded-full bg-[#111113] border border-white/[0.08] font-mono text-[11px] font-semibold text-[#F5D500] tabular-nums">
+                    <span className="px-2 py-0.5 rounded-full bg-sunken border border-line font-mono text-[11px] font-semibold text-signal tabular-nums">
                       {compareGroups.closeInRole.length +
                         compareGroups.midTable.length +
                         compareGroups.bestAcrossRoles.length}
                     </span>
                     <ChevronDown
                       className={`w-4 h-4 transition-transform duration-200 ${
-                        compareOpen ? 'rotate-180 text-[#F5D500]' : 'text-[#9898A0]'
+                        compareOpen ? 'rotate-180 text-signal' : 'text-ink-3'
                       }`}
                       strokeWidth={1.75}
                     />
@@ -1033,7 +1052,7 @@ export function ProfileView({
                 {compareOpen && (
                   <div
                     id="compare-against-column"
-                    className="border-t border-white/[0.08] divide-y divide-white/[0.08]"
+                    className="border-t border-line divide-y divide-line"
                   >
                     {[
                       {
@@ -1058,16 +1077,16 @@ export function ProfileView({
                       .filter((section) => section.items.length > 0)
                       .map((section) => (
                         <div key={section.id}>
-                          <div className="px-5 sm:px-6 py-2 bg-[#141417]/75 border-b border-white/[0.06] flex items-center justify-between gap-2">
-                            <h3 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#7E7E85]">
+                          <div className="px-5 sm:px-6 py-2 bg-sunken/75 border-b border-line-soft flex items-center justify-between gap-2">
+                            <h3 className="text-[11px] font-medium text-ink-4">
                               {section.heading}
                             </h3>
-                            <span className="font-mono text-[10px] text-[#7E7E85] tabular-nums">
+                            <span className="font-mono text-[11px] text-ink-4 tabular-nums">
                               {section.items.length}
                             </span>
                           </div>
 
-                          <div className="divide-y divide-white/[0.06] px-5 sm:px-6">
+                          <div className="divide-y divide-line-soft px-5 sm:px-6">
                             {section.items.map(({ player: peer, subtitle }) => (
                               <div
                                 key={peer.id}
@@ -1076,23 +1095,23 @@ export function ProfileView({
                                 <button
                                   type="button"
                                   onClick={() => onOpenProfile(peer)}
-                                  className="flex-1 min-w-0 py-1 text-left group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5D500]/60 rounded-md"
+                                  className="flex-1 min-w-0 py-1 text-left group focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60 rounded-md"
                                 >
                                   <div className="text-[13px] leading-snug flex items-center gap-1.5 min-w-0">
-                                    <span className="font-medium text-[#EDEDED] group-hover:text-[#F5D500] transition-colors truncate">
+                                    <span className="font-medium text-ink group-hover:text-signal transition-colors truncate">
                                       {peer.name}
                                     </span>
-                                    <span className="text-[#7E7E85] shrink-0" aria-hidden="true">
+                                    <span className="text-ink-4 shrink-0" aria-hidden="true">
                                       ·
                                     </span>
-                                    <span className="text-[#9898A0] truncate">
+                                    <span className="text-ink-3 truncate">
                                       {formatShortClubName(peer.squad)}
                                     </span>
-                                    <span className="ml-auto sm:ml-1 px-1.5 py-0.5 rounded bg-[#111113] border border-white/[0.08] font-mono text-[10px] text-[#9898A0] shrink-0">
+                                    <span className="ml-auto sm:ml-1 px-1.5 py-0.5 rounded bg-sunken border border-line font-mono text-[11px] text-ink-3 shrink-0">
                                       {peer.roleGroup}
                                     </span>
                                   </div>
-                                  <div className="font-mono text-[11px] text-[#7E7E85] tabular-nums mt-0.5 truncate">
+                                  <div className="font-mono text-[11px] text-ink-4 tabular-nums mt-0.5 truncate">
                                     {subtitle}
                                   </div>
                                 </button>
@@ -1100,7 +1119,7 @@ export function ProfileView({
                                 <button
                                   type="button"
                                   onClick={() => onComparePlayer(player, peer)}
-                                  className="min-h-[44px] sm:min-h-[34px] px-3 text-xs font-medium text-[#EDEDED] bg-[#232327] hover:bg-[#2C2C32] border border-white/[0.08] hover:border-[#F5D500]/50 hover:text-[#F5D500] rounded-lg transition-colors duration-150 whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5D500]/60"
+                                  className="min-h-[44px] sm:min-h-[34px] px-3 text-xs font-medium text-ink bg-raised hover:bg-hover border border-line hover:border-signal/50 hover:text-signal rounded-lg transition-colors duration-150 whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
                                 >
                                   Compare
                                 </button>
@@ -1122,7 +1141,7 @@ export function ProfileView({
         typeof document !== 'undefined' &&
         createPortal(
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0B0B0D]/75 backdrop-blur-sm"
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-scrim/85"
             onClick={() => {
               setShapeInfoOpen(false);
               setRankInfoOpen(false);
@@ -1133,7 +1152,7 @@ export function ProfileView({
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-[90vw] sm:max-w-sm rounded-2xl bg-[#202024] border border-white/[0.12] p-5 shadow-[0_18px_42px_rgba(0,0,0,0.68)] text-left"
+              className="w-full max-w-[90vw] sm:max-w-sm rounded-2xl bg-overlay border border-line-strong p-5 shadow-[0_18px_42px_rgba(0,0,0,0.68)] text-left"
             >
               {shapeInfoOpen ? shapePopoverContent : rankPopoverContent}
             </div>

@@ -150,13 +150,6 @@ const DOT_YELLOW = '#F5D500';
 
 const QUADRANT_ORDER: QuadrantKey[] = ['topLeft', 'topRight', 'bottomLeft', 'bottomRight'];
 
-const QUADRANT_COLOR: Record<QuadrantKey, string> = {
-  topLeft: '#22D3EE',
-  topRight: '#F43F5E',
-  bottomLeft: '#8B5CF6',
-  bottomRight: '#EA580C',
-};
-
 interface PlotPoint {
   player: Player;
   rawX: number;
@@ -251,7 +244,6 @@ export function ScatterPlot({
 }: ScatterPlotProps) {
   const uid = useId().replace(/:/g, '');
   const plotClipId = `scatter-clip-${uid}`;
-  const blurFilterId = `scatter-blur-${uid}`;
   const containerRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<{ width: number; height: number }>({
     width: 960,
@@ -286,7 +278,7 @@ export function ScatterPlot({
 
   const config = SCATTER_PRESETS[preset];
   const isMobile = size.width < 640;
-  const maxAutoLabels = isMobile ? 5 : 10;
+  const maxAutoLabels = isMobile ? 5 : 8;
 
   const trimmedQuery = searchQuery.trim().toLowerCase();
   const hasSearch = trimmedQuery.length > 0;
@@ -599,92 +591,6 @@ export function ScatterPlot({
   const midX = margin.left + plotW / 2;
   const midY = margin.top + plotH / 2;
 
-  // Group plotted points into the 4 quadrants so blurred color zones wrap around actual clusters
-  const quadrantBlurs = useMemo(() => {
-    const groups: Record<QuadrantKey, PlotPoint[]> = {
-      topLeft: [],
-      topRight: [],
-      bottomLeft: [],
-      bottomRight: [],
-    };
-
-    for (const pt of points) {
-      const isRight = pt.cx >= midX;
-      const isTop = pt.cy < midY;
-      const key: QuadrantKey = isTop
-        ? isRight
-          ? 'topRight'
-          : 'topLeft'
-        : isRight
-          ? 'bottomRight'
-          : 'bottomLeft';
-      groups[key].push(pt);
-    }
-
-    const cornerAnchors: Record<QuadrantKey, { ax: number; ay: number }> = {
-      topLeft: { ax: margin.left + plotW * 0.24, ay: margin.top + plotH * 0.24 },
-      topRight: { ax: margin.left + plotW * 0.76, ay: margin.top + plotH * 0.24 },
-      bottomLeft: { ax: margin.left + plotW * 0.24, ay: margin.top + plotH * 0.76 },
-      bottomRight: { ax: margin.left + plotW * 0.76, ay: margin.top + plotH * 0.76 },
-    };
-
-    return QUADRANT_ORDER.map((key) => {
-      const pts = groups[key];
-      const anchor = cornerAnchors[key];
-      const color = QUADRANT_COLOR[key];
-
-      if (pts.length === 0) {
-        return {
-          key,
-          color,
-          anchorCx: anchor.ax,
-          anchorCy: anchor.ay,
-          anchorRx: plotW * 0.26,
-          anchorRy: plotH * 0.26,
-          clusterCx: anchor.ax,
-          clusterCy: anchor.ay,
-          clusterRx: plotW * 0.18,
-          clusterRy: plotH * 0.18,
-          hasPoints: false,
-        };
-      }
-
-      let sumX = 0;
-      let sumY = 0;
-      let minPx = Infinity;
-      let maxPx = -Infinity;
-      let minPy = Infinity;
-      let maxPy = -Infinity;
-      for (const p of pts) {
-        sumX += p.cx;
-        sumY += p.cy;
-        if (p.cx < minPx) minPx = p.cx;
-        if (p.cx > maxPx) maxPx = p.cx;
-        if (p.cy < minPy) minPy = p.cy;
-        if (p.cy > maxPy) maxPy = p.cy;
-      }
-
-      const avgX = sumX / pts.length;
-      const avgY = sumY / pts.length;
-      const spreadX = Math.max(plotW * 0.16, (maxPx - minPx) * 0.58 + 26);
-      const spreadY = Math.max(plotH * 0.16, (maxPy - minPy) * 0.58 + 24);
-
-      return {
-        key,
-        color,
-        anchorCx: anchor.ax,
-        anchorCy: anchor.ay,
-        anchorRx: plotW * 0.28,
-        anchorRy: plotH * 0.28,
-        clusterCx: avgX,
-        clusterCy: avgY,
-        clusterRx: Math.min(plotW * 0.34, spreadX),
-        clusterRy: Math.min(plotH * 0.34, spreadY),
-        hasPoints: true,
-      };
-    });
-  }, [points, midX, midY, margin.left, margin.top, plotW, plotH]);
-
   const tooltipStyle = useMemo(() => {
     if (!hoveredPoint) return null;
     const tooltipW = 228;
@@ -745,9 +651,9 @@ export function ScatterPlot({
   const ySpan = Math.max(1, yDomainMax - yDomainMin);
 
   return (
-    <div className="bg-[#19191C] border border-white/[0.08] rounded-2xl overflow-hidden">
+    <div className="bg-surface border border-line rounded-2xl overflow-hidden">
       {/* Chart Header: Preset Dropdown, Top-N Label & Role Legend */}
-      <div className="px-4 sm:px-5 py-3.5 border-b border-white/[0.08] bg-[#141417] flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div className="px-4 sm:px-5 py-3.5 border-b border-line bg-sunken flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3 w-full md:w-auto min-w-0">
           <div className="relative inline-flex items-center w-full sm:w-auto max-w-full min-w-0">
             <label htmlFor="scatter-preset-select" className="sr-only">
@@ -757,7 +663,7 @@ export function ScatterPlot({
               id="scatter-preset-select"
               value={preset}
               onChange={(e) => onPresetChange(e.target.value as ScatterPresetId)}
-              className="appearance-none w-full sm:w-auto max-w-full min-w-0 h-11 sm:h-9 pl-3 pr-8 bg-[#19191C] border border-white/[0.1] hover:border-white/[0.2] focus:border-[#F5D500] rounded-lg text-xs font-medium text-[#EDEDED] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5D500]/60 transition-colors truncate"
+              className="appearance-none w-full sm:w-auto max-w-full min-w-0 h-11 sm:h-9 pl-3 pr-8 bg-surface border border-line hover:border-line-hover focus:border-signal rounded-lg text-xs font-medium text-ink cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60 transition-colors truncate"
             >
               <option value="scorers_creators">Scorers vs Creators (Goals vs Assists)</option>
               <option value="shooting">Shooting (Shots vs Goals)</option>
@@ -766,57 +672,30 @@ export function ScatterPlot({
               <option value="gk_clean_sheets">Goalkeepers (Clean Sheets vs Save %)</option>
             </select>
             <ChevronDown
-              className="w-3.5 h-3.5 text-[#9898A0] absolute right-2.5 pointer-events-none"
+              className="w-3.5 h-3.5 text-ink-3 absolute right-2.5 pointer-events-none"
               strokeWidth={1.5}
             />
           </div>
 
-          <span className="text-xs text-[#7E7E85] font-mono tabular-nums">
+          <span className="text-xs text-ink-4 font-mono tabular-nums">
             {scopeLabel}
           </span>
         </div>
 
-        {/* Quadrant Zone Legend */}
-        <div
-          className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-xs text-[#9898A0]"
-          aria-label="Chart quadrant zones"
-        >
-          <span className="inline-flex items-center gap-1.5 pr-1 border-r border-white/[0.08]">
-            <span
-              className="w-2.5 h-2.5 rounded-full shrink-0 ring-1 ring-[#050507]"
-              style={{ backgroundColor: DOT_YELLOW }}
-              aria-hidden="true"
-            />
-            <span className="font-mono text-[11px] text-[#EDEDED]">Players</span>
-          </span>
-          {config.quadrants &&
-            QUADRANT_ORDER.map((qKey) => (
-              <span key={qKey} className="inline-flex items-center gap-1.5">
-                <span
-                  className="w-2.5 h-2.5 rounded-full shrink-0 blur-[0.5px]"
-                  style={{ backgroundColor: QUADRANT_COLOR[qKey] }}
-                  aria-hidden="true"
-                />
-                <span className="font-mono text-[11px] text-[#C8C8CE]">
-                  {config.quadrants?.[qKey]}
-                </span>
-              </span>
-            ))}
-        </div>
       </div>
 
       {/* Responsive Interactive SVG Canvas */}
       <div ref={containerRef} className="relative w-full select-none">
         {loading ? (
-          <div className="h-[360px] sm:h-[460px] flex items-center justify-center text-xs text-[#7E7E85]">
+          <div className="h-[360px] sm:h-[460px] flex items-center justify-center text-xs text-ink-4">
             Loading season plot…
           </div>
         ) : points.length === 0 ? (
           <div className="h-[340px] flex flex-col items-center justify-center px-6 text-center">
-            <p className="text-sm text-[#EDEDED] font-medium">
+            <p className="text-sm text-ink font-medium">
               No players match the current filters
             </p>
-            <p className="text-xs text-[#9898A0] mt-1">
+            <p className="text-xs text-ink-3 mt-1">
               Try clearing club, league, or role filters to plot players
             </p>
           </div>
@@ -834,52 +713,16 @@ export function ScatterPlot({
               <clipPath id={plotClipId}>
                 <rect x={margin.left} y={margin.top} width={plotW} height={plotH} />
               </clipPath>
-              <filter
-                id={blurFilterId}
-                x="-40%"
-                y="-40%"
-                width="180%"
-                height="180%"
-                colorInterpolationFilters="sRGB"
-              >
-                <feGaussianBlur stdDeviation={isMobile ? 28 : 44} />
-              </filter>
             </defs>
 
-            {/* Plot Canvas Backdrop + 4 Distinct Colored Blurred Quadrant Zones */}
+            {/* Plot canvas backdrop */}
             <rect
               x={margin.left}
               y={margin.top}
               width={plotW}
               height={plotH}
-              fill="#111114"
+              fill="var(--color-sunken)"
             />
-            <g clipPath={`url(#${plotClipId})`} className="pointer-events-none" aria-hidden="true">
-              <g filter={`url(#${blurFilterId})`}>
-                {quadrantBlurs.map((qb) => (
-                  <g key={qb.key}>
-                    <ellipse
-                      cx={qb.anchorCx}
-                      cy={qb.anchorCy}
-                      rx={qb.anchorRx}
-                      ry={qb.anchorRy}
-                      fill={qb.color}
-                      fillOpacity={0.22}
-                    />
-                    {qb.hasPoints && (
-                      <ellipse
-                        cx={qb.clusterCx}
-                        cy={qb.clusterCy}
-                        rx={qb.clusterRx}
-                        ry={qb.clusterRy}
-                        fill={qb.color}
-                        fillOpacity={0.18}
-                      />
-                    )}
-                  </g>
-                ))}
-              </g>
-            </g>
 
             {/* Quadrant Midpoint Crosshair Dividers */}
             <g className="pointer-events-none" aria-hidden="true">
@@ -966,61 +809,25 @@ export function ScatterPlot({
               );
             })}
 
-            {/* Color-Coded Quadrant Labels */}
+            {/* Quadrant labels */}
             {config.quadrants && (
               <g className="pointer-events-none select-none" aria-hidden="true">
-                <text
-                  x={margin.left + 10}
-                  y={margin.top + 17}
-                  textAnchor="start"
-                  className="font-mono text-[9px] sm:text-[10px] font-medium uppercase tracking-[0.06em]"
-                  fill={QUADRANT_COLOR.topLeft}
-                  fillOpacity={0.9}
-                  stroke="#111114"
-                  strokeWidth={2.5}
-                  paintOrder="stroke"
-                >
-                  {config.quadrants.topLeft}
-                </text>
-                <text
-                  x={margin.left + plotW - 10}
-                  y={margin.top + 17}
-                  textAnchor="end"
-                  className="font-mono text-[9px] sm:text-[10px] font-medium uppercase tracking-[0.06em]"
-                  fill={QUADRANT_COLOR.topRight}
-                  fillOpacity={0.9}
-                  stroke="#111114"
-                  strokeWidth={2.5}
-                  paintOrder="stroke"
-                >
-                  {config.quadrants.topRight}
-                </text>
-                <text
-                  x={margin.left + 10}
-                  y={margin.top + plotH - 10}
-                  textAnchor="start"
-                  className="font-mono text-[9px] sm:text-[10px] font-medium uppercase tracking-[0.06em]"
-                  fill={QUADRANT_COLOR.bottomLeft}
-                  fillOpacity={0.9}
-                  stroke="#111114"
-                  strokeWidth={2.5}
-                  paintOrder="stroke"
-                >
-                  {config.quadrants.bottomLeft}
-                </text>
-                <text
-                  x={margin.left + plotW - 10}
-                  y={margin.top + plotH - 10}
-                  textAnchor="end"
-                  className="font-mono text-[9px] sm:text-[10px] font-medium uppercase tracking-[0.06em]"
-                  fill={QUADRANT_COLOR.bottomRight}
-                  fillOpacity={0.9}
-                  stroke="#111114"
-                  strokeWidth={2.5}
-                  paintOrder="stroke"
-                >
-                  {config.quadrants.bottomRight}
-                </text>
+                {QUADRANT_ORDER.map((key) => {
+                  const isRight = key === 'topRight' || key === 'bottomRight';
+                  const isBottom = key === 'bottomLeft' || key === 'bottomRight';
+                  return (
+                    <text
+                      key={key}
+                      x={isRight ? margin.left + plotW - 10 : margin.left + 10}
+                      y={isBottom ? margin.top + plotH - 12 : margin.top + 18}
+                      textAnchor={isRight ? 'end' : 'start'}
+                      className="font-mono text-[11px] font-medium"
+                      fill="#9898A0"
+                    >
+                      {config.quadrants?.[key]}
+                    </text>
+                  );
+                })}
               </g>
             )}
 
@@ -1062,7 +869,7 @@ export function ScatterPlot({
                   x={Math.max(margin.left + 60, refLine.x2 - 6)}
                   y={Math.max(margin.top + 30, refLine.y2 - 6)}
                   textAnchor="end"
-                  className="font-mono text-[10px]"
+                  className="font-mono text-[11px]"
                   fill="#C8C8CE"
                 >
                   {refLine.pctLabel}
@@ -1112,18 +919,7 @@ export function ScatterPlot({
                   {/* Invisible hit area for tap & hover */}
                   <circle cx={pt.cx} cy={pt.cy} r={isMobile ? 12 : 8} fill="transparent" />
 
-                  {/* Ambient yellow glow behind non-dimmed dots so they pop against the blurred backdrop */}
-                  {!dimmed && (
-                    <circle
-                      cx={pt.cx}
-                      cy={pt.cy}
-                      r={radius + 2.6}
-                      fill={DOT_YELLOW}
-                      fillOpacity={pt.isSelected || pt.isSearchMatch || isHovered ? 0.28 : 0.12}
-                    />
-                  )}
-
-                  {/* Selection / Search outer halo */}
+                  {/* Selection / search ring */}
                   {(pt.isSelected || pt.isSearchMatch || isHovered) && (
                     <circle
                       cx={pt.cx}
@@ -1183,14 +979,14 @@ export function ScatterPlot({
           <div
             role="status"
             style={{ left: tooltipStyle.left, top: tooltipStyle.top }}
-            className="hidden sm:block pointer-events-none absolute z-30 w-56 px-3 py-2.5 bg-[#111113]/95 backdrop-blur-md border border-white/[0.14] rounded-xl shadow-[0_10px_28px_rgba(0,0,0,0.6)]"
+            className="hidden sm:block pointer-events-none absolute z-30 w-56 px-3 py-2.5 bg-sunken border border-line-strong rounded-xl shadow-[0_10px_28px_rgba(0,0,0,0.6)]"
           >
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <div className="text-xs font-medium text-[#EDEDED] truncate">
+                <div className="text-xs font-medium text-ink truncate">
                   {hoveredPoint.player.name}
                 </div>
-                <div className="text-[11px] text-[#9898A0] truncate">
+                <div className="text-[11px] text-ink-3 truncate">
                   {formatShortClubName(hoveredPoint.player.squad)} · {hoveredPoint.player.roleGroup}
                 </div>
               </div>
@@ -1203,28 +999,28 @@ export function ScatterPlot({
             {(() => {
               const third = getThirdTooltipStat(hoveredPoint);
               return (
-                <div className="mt-2 pt-2 border-t border-white/[0.08] grid grid-cols-3 gap-2 font-mono text-[11px] tabular-nums">
+                <div className="mt-2 pt-2 border-t border-line grid grid-cols-3 gap-2 font-mono text-[11px] tabular-nums">
                   <div>
-                    <div className="text-[#7E7E85]">{config.xShort}</div>
-                    <div className="text-[#EDEDED] font-medium">
+                    <div className="text-ink-4">{config.xShort}</div>
+                    <div className="text-ink font-medium">
                       {formatStatVal(hoveredPoint.rawX)}
                     </div>
                   </div>
                   <div>
-                    <div className="text-[#7E7E85]">{config.yShort}</div>
-                    <div className="text-[#EDEDED] font-medium">
+                    <div className="text-ink-4">{config.yShort}</div>
+                    <div className="text-ink font-medium">
                       {formatStatVal(hoveredPoint.rawY, config.yIsPercent)}
                     </div>
                   </div>
                   <div className="text-right">
-                    <div className="text-[#7E7E85]">{third.label}</div>
-                    <div className="text-[#9898A0]">{third.value}</div>
+                    <div className="text-ink-4">{third.label}</div>
+                    <div className="text-ink-3">{third.value}</div>
                   </div>
                 </div>
               );
             })()}
 
-            <div className="mt-1.5 text-[10px] text-[#F5D500]">
+            <div className="mt-1.5 text-[11px] text-signal">
               {hoveredPoint.isSelected ? 'Selected · Click to remove' : 'Click dot to compare'}
             </div>
           </div>
@@ -1232,9 +1028,9 @@ export function ScatterPlot({
       </div>
 
       {/* Footer Hint + Mobile Last-Tapped Summary */}
-      <div className="px-4 sm:px-5 py-2.5 border-t border-white/[0.08] bg-[#141417] flex flex-wrap items-center justify-between gap-2 text-xs text-[#7E7E85]">
+      <div className="px-4 sm:px-5 py-2.5 border-t border-line bg-sunken flex flex-wrap items-center justify-between gap-2 text-xs text-ink-4">
         <span className="inline-flex items-center gap-1.5">
-          <Info className="w-3.5 h-3.5 text-[#7E7E85] shrink-0" strokeWidth={1.5} />
+          <Info className="w-3.5 h-3.5 text-ink-4 shrink-0" strokeWidth={1.5} />
           <span>
             {isMobile
               ? 'Tap any dot to add to compare tray · Top 5 labeled'
@@ -1242,7 +1038,7 @@ export function ScatterPlot({
           </span>
         </span>
         {lastTappedPlayer && isMobile && (
-          <span className="font-mono text-[11px] text-[#EDEDED] tabular-nums truncate">
+          <span className="font-mono text-[11px] text-ink tabular-nums truncate">
             {lastTappedPlayer.lastName} ({formatShortClubName(lastTappedPlayer.squad)}) ·{' '}
             {config.xShort} {formatStatVal(config.getX(lastTappedPlayer) ?? 0)} · {config.yShort}{' '}
             {formatStatVal(config.getY(lastTappedPlayer) ?? 0, config.yIsPercent)}

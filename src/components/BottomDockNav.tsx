@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { BRAND_LOGO_COLOR } from '../lib/brandMark';
 
 export type NavTabId = 'index' | 'profile' | 'vs';
 
@@ -49,7 +48,7 @@ function ProfileShapeIcon() {
   );
 }
 
-function VsEmblemIcon({ active }: { active: boolean }) {
+function VsEmblemIcon() {
   return (
     <svg
       width="38"
@@ -58,11 +57,7 @@ function VsEmblemIcon({ active }: { active: boolean }) {
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       aria-hidden="true"
-      className={`shrink-0 transition-[filter] duration-150 ${
-        active
-          ? 'drop-shadow-[0_0_6px_rgba(245,213,0,0.45)]'
-          : 'group-hover:drop-shadow-[0_0_6px_rgba(245,213,0,0.4)]'
-      }`}
+      className="shrink-0"
     >
       {/* Bold slanted V */}
       <path
@@ -106,7 +101,7 @@ export function BottomDockNav({ activeTab, onSelectTab }: BottomDockNavProps) {
       id: 'vs',
       label: 'VS',
       widthClass: 'w-16',
-      renderIcon: (active) => <VsEmblemIcon active={active} />,
+      renderIcon: () => <VsEmblemIcon />,
     },
   ];
 
@@ -115,7 +110,7 @@ export function BottomDockNav({ activeTab, onSelectTab }: BottomDockNavProps) {
       aria-label="Primary navigation"
       className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-40"
     >
-      <div className="flex items-center gap-1.5 p-1.5 rounded-full bg-[#141519]/78 backdrop-blur-xl border border-white/[0.12] shadow-[0_12px_36px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.1)]">
+      <div className="flex items-center gap-1.5 p-1.5 rounded-full bg-surface border border-line shadow-[0_12px_36px_rgba(0,0,0,0.55)]">
         {items.map((item) => {
           const isActive = activeTab === item.id;
           return (
@@ -128,11 +123,10 @@ export function BottomDockNav({ activeTab, onSelectTab }: BottomDockNavProps) {
               }}
               aria-label={item.label}
               aria-current={isActive ? 'page' : undefined}
-              style={{ color: BRAND_LOGO_COLOR }}
-              className={`group relative ${item.widthClass} h-11 rounded-full border inline-flex items-center justify-center transition-all duration-150 shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5D500]/80 ${
+              className={`group relative ${item.widthClass} h-11 rounded-full border inline-flex items-center justify-center transition-colors duration-150 shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/80 ${
                 isActive
-                  ? 'border-[#F5D500]/85 bg-[#F5D500]/[0.12] shadow-[0_0_16px_rgba(245,213,0,0.24),inset_0_1px_0_rgba(245,213,0,0.2)] opacity-100'
-                  : 'border-white/[0.08] bg-white/[0.025] opacity-85 hover:opacity-100 hover:border-[#F5D500]/65 hover:bg-[#F5D500]/[0.08] hover:shadow-[0_0_14px_rgba(245,213,0,0.2)]'
+                  ? 'border-signal/80 bg-signal/10 text-signal'
+                  : 'border-line bg-transparent text-ink-3 hover:text-ink hover:border-line-strong'
               }`}
             >
               {item.renderIcon(isActive)}
