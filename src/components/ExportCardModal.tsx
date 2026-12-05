@@ -123,7 +123,7 @@ export function ExportCardModal({ isOpen, onClose, payload }: ExportCardModalPro
           <button
             type="button"
             onClick={onClose}
-            className="w-11 h-11 sm:w-auto sm:h-auto inline-flex items-center justify-center p-2 text-[#9898A0] hover:text-[#EDEDED] rounded-lg transition-colors duration-150 shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60"
+            className="w-11 h-11 sm:w-auto sm:h-auto inline-flex items-center justify-center p-2 text-[#9898A0] hover:text-[#EDEDED] rounded-lg transition-colors duration-150 shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5D500]/60"
             aria-label="Close export studio"
           >
             <X className="w-4 h-4" strokeWidth={1.5} />
@@ -198,7 +198,7 @@ export function ExportCardModal({ isOpen, onClose, payload }: ExportCardModalPro
                   onChange={(e) => setCustomHeadline(e.target.value)}
                   maxLength={54}
                   placeholder="Custom editorial kicker"
-                  className="w-full h-11 sm:h-9 px-3 bg-[#111113] border border-white/[0.08] focus:border-[#10B981] rounded-lg text-base sm:text-xs font-mono text-[#EDEDED] placeholder-[#7E7E85] focus:outline-none transition-colors duration-150"
+                  className="w-full h-11 sm:h-9 px-3 bg-[#111113] border border-white/[0.08] focus:border-[#F5D500] rounded-lg text-base sm:text-xs font-mono text-[#EDEDED] placeholder-[#7E7E85] focus:outline-none transition-colors duration-150"
                 />
               </div>
 
@@ -212,7 +212,7 @@ export function ExportCardModal({ isOpen, onClose, payload }: ExportCardModalPro
                   onClick={() => setShowGridTexture((v) => !v)}
                   className={`min-h-[44px] sm:min-h-0 px-4 sm:px-3 py-1 text-xs font-mono rounded-lg border transition-colors duration-150 ${
                     showGridTexture
-                      ? 'border-[#10B981]/60 text-[#10B981] bg-[#10B981]/12'
+                      ? 'border-[#F5D500]/60 text-[#F5D500] bg-[#F5D500]/12'
                       : 'border-white/[0.08] text-[#9898A0] bg-[#111113]'
                   }`}
                 >
@@ -246,7 +246,7 @@ export function ExportCardModal({ isOpen, onClose, payload }: ExportCardModalPro
               >
                 {copied ? (
                   <>
-                    <Check className="w-4 h-4 text-[#10B981]" strokeWidth={1.5} />
+                    <Check className="w-4 h-4 text-[#F5D500]" strokeWidth={1.5} />
                     Copied to Clipboard
                   </>
                 ) : (

@@ -254,7 +254,7 @@ export function CommandSearchModal({
           <button
             type="button"
             onClick={onClose}
-            className="w-11 h-11 sm:w-auto sm:h-auto inline-flex items-center justify-center p-2 sm:p-1.5 text-[#9898A0] hover:text-[#EDEDED] rounded-lg transition-colors duration-150 shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60"
+            className="w-11 h-11 sm:w-auto sm:h-auto inline-flex items-center justify-center p-2 sm:p-1.5 text-[#9898A0] hover:text-[#EDEDED] rounded-lg transition-colors duration-150 shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5D500]/60"
             aria-label="Close search"
           >
             <X className="w-4 h-4" strokeWidth={1.5} />
@@ -276,7 +276,7 @@ export function CommandSearchModal({
               <button
                 type="button"
                 onClick={handleClearRecent}
-                className="min-h-[44px] sm:min-h-0 inline-flex items-center text-xs font-medium text-[#9898A0] hover:text-[#EDEDED] transition-colors duration-150 py-0.5 px-2 -mr-2 sm:mr-0 sm:px-1 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60 shrink-0"
+                className="min-h-[44px] sm:min-h-0 inline-flex items-center text-xs font-medium text-[#9898A0] hover:text-[#EDEDED] transition-colors duration-150 py-0.5 px-2 -mr-2 sm:mr-0 sm:px-1 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5D500]/60 shrink-0"
               >
                 Clear searches
               </button>
@@ -319,7 +319,7 @@ export function CommandSearchModal({
                       type="button"
                       onClick={() => handleRemoveRecent(player.id)}
                       aria-label={`Remove ${player.name} from recent searches`}
-                      className="w-11 h-11 sm:w-auto sm:h-auto inline-flex items-center justify-center p-2 sm:p-1.5 -mr-2 sm:-mr-1 text-[#7E7E85] hover:text-[#EDEDED] rounded-lg transition-opacity transition-colors duration-150 opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100 focus-visible:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60 shrink-0"
+                      className="w-11 h-11 sm:w-auto sm:h-auto inline-flex items-center justify-center p-2 sm:p-1.5 -mr-2 sm:-mr-1 text-[#7E7E85] hover:text-[#EDEDED] rounded-lg transition-opacity transition-colors duration-150 opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100 focus-visible:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5D500]/60 shrink-0"
                     >
                       <X className="w-4 h-4 sm:w-3.5 sm:h-3.5" strokeWidth={1.75} />
                     </button>

@@ -6,6 +6,12 @@ import type {
 } from '../types/player';
 import { formatShortClubName } from './csvAdapter';
 import { formatMetricValue, getMetricValue } from './statsEngine';
+import {
+  BRAND_LOGO_COLOR,
+  THIRD_MAN_WORDMARK_GLYPHS,
+  THREE_MEN_PATHS,
+  WORDMARK_VIEWBOX_HEIGHT,
+} from './brandMark';
 
 export type CardAspectRatio = '16:9' | '4:5';
 
@@ -73,7 +79,7 @@ const COLORS = {
   ink: '#F4F4F5',
   muted: '#8A8F98',
   dim: '#5A5F6B',
-  emerald: '#10B981',
+  emerald: '#F5D500',
   amber: '#F59E0B',
   rose: '#F43F5E',
   barMuted: '#323642',
@@ -87,33 +93,39 @@ function tierColor(pct: number | null): string {
   return COLORS.rose;
 }
 
-function drawPitchAngleMark(ctx: CanvasRenderingContext2D, x: number, y: number, size: number) {
+function drawThirdManMark(ctx: CanvasRenderingContext2D, x: number, y: number, size: number) {
   ctx.save();
-  ctx.strokeStyle = COLORS.ink;
-  ctx.lineWidth = 1.6;
-  ctx.lineCap = 'square';
-  ctx.lineJoin = 'miter';
+  ctx.translate(x, y);
+  const scale = size / 24;
+  ctx.scale(scale, scale);
+  ctx.fillStyle = BRAND_LOGO_COLOR;
 
-  // Outer pitch corner frame
-  ctx.beginPath();
-  ctx.moveTo(x, y + size);
-  ctx.lineTo(x, y);
-  ctx.lineTo(x + size, y);
-  ctx.stroke();
+  for (const d of THREE_MEN_PATHS) {
+    ctx.fill(new Path2D(d));
+  }
 
-  // Third-man diagonal run vector (emerald accent)
-  ctx.strokeStyle = COLORS.emerald;
-  ctx.beginPath();
-  ctx.moveTo(x + size * 0.22, y + size * 0.88);
-  ctx.lineTo(x + size * 0.62, y + size * 0.42);
-  ctx.lineTo(x + size * 0.96, y + size * 0.56);
-  ctx.stroke();
+  ctx.restore();
+}
 
-  // Subtle third-man terminal point
-  ctx.fillStyle = COLORS.emerald;
-  ctx.beginPath();
-  ctx.arc(x + size * 0.96, y + size * 0.56, 2.2, 0, Math.PI * 2);
-  ctx.fill();
+function drawThirdManWordmark(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  height: number,
+  color: string
+) {
+  ctx.save();
+  ctx.translate(x, y);
+  const scale = height / WORDMARK_VIEWBOX_HEIGHT;
+  ctx.scale(scale, scale);
+  ctx.fillStyle = color;
+
+  for (const glyph of THIRD_MAN_WORDMARK_GLYPHS) {
+    ctx.save();
+    ctx.translate(glyph.x, 0);
+    ctx.fill(new Path2D(glyph.d));
+    ctx.restore();
+  }
 
   ctx.restore();
 }
@@ -194,12 +206,8 @@ function drawMasthead(
   padY: number,
   kicker: string
 ) {
-  drawPitchAngleMark(ctx, padX, padY + 2, 18);
-
-  ctx.font = '600 19px "Fraunces", Georgia, serif';
-  ctx.fillStyle = COLORS.ink;
-  ctx.textAlign = 'left';
-  ctx.fillText('THIRD MAN', padX + 28, padY + 18);
+  drawThirdManMark(ctx, padX, padY + 1, 21);
+  drawThirdManWordmark(ctx, padX + 29, padY + 4, 15, COLORS.ink);
 
   ctx.font = '500 12px "JetBrains Mono", monospace';
   ctx.fillStyle = COLORS.muted;
@@ -296,7 +304,7 @@ function renderProfileCard(
   const maxNameW = isPortrait ? w - padX * 2 : 520;
 
   if (player.firstName) {
-    ctx.font = '500 17px "Plus Jakarta Sans", sans-serif';
+    ctx.font = '500 17px "JetBrains Mono", monospace';
     ctx.fillStyle = COLORS.muted;
     ctx.textAlign = 'left';
     ctx.fillText(player.firstName, padX, headerTop);
@@ -307,7 +315,7 @@ function renderProfileCard(
     ctx,
     player.lastName,
     maxNameW,
-    (sz) => `600 ${sz}px "Fraunces", Georgia, serif`,
+    (sz) => `600 ${sz}px "JetBrains Mono", monospace`,
     isPortrait ? 60 : 54,
     30
   );
@@ -324,7 +332,7 @@ function renderProfileCard(
     player.age ? `Age ${player.age}` : null,
   ].filter(Boolean);
 
-  ctx.font = '500 14px "Plus Jakarta Sans", sans-serif';
+  ctx.font = '500 14px "JetBrains Mono", monospace';
   ctx.fillStyle = COLORS.muted;
   ctx.fillText(metaParts.join('  ·  '), padX, surnameY + 28);
 
@@ -346,7 +354,7 @@ function renderProfileCard(
       ctx.strokeRect(cx + 0.5, yStart + 0.5, cardW - 1, cardH - 1);
 
       ctx.textAlign = 'left';
-      ctx.font = '500 12px "Plus Jakarta Sans", sans-serif';
+      ctx.font = '500 12px "JetBrains Mono", monospace';
       ctx.fillStyle = COLORS.muted;
       ctx.fillText(card.label, cx + 18, yStart + 28);
 
@@ -395,7 +403,7 @@ function renderProfileCard(
       ctx.beginPath();
       ctx.moveTo(centerX, centerY);
       ctx.lineTo(outer.x, outer.y);
-      ctx.strokeStyle = ax.isTop ? 'rgba(16, 185, 129, 0.28)' : COLORS.hairline;
+      ctx.strokeStyle = ax.isTop ? 'rgba(245, 213, 0, 0.28)' : COLORS.hairline;
       ctx.lineWidth = 1;
       ctx.stroke();
     });
@@ -409,7 +417,7 @@ function renderProfileCard(
       else ctx.lineTo(pt.x, pt.y);
     });
     ctx.closePath();
-    ctx.fillStyle = 'rgba(16, 185, 129, 0.18)';
+    ctx.fillStyle = 'rgba(245, 213, 0, 0.18)';
     ctx.fill();
     ctx.strokeStyle = COLORS.emerald;
     ctx.lineWidth = 2.2;
@@ -424,7 +432,7 @@ function renderProfileCard(
       if (ax.isTop) {
         ctx.beginPath();
         ctx.arc(pos.x, pos.y, 9, 0, Math.PI * 2);
-        ctx.strokeStyle = 'rgba(16, 185, 129, 0.4)';
+        ctx.strokeStyle = 'rgba(245, 213, 0, 0.4)';
         ctx.lineWidth = 1.2;
         ctx.stroke();
       }
@@ -439,7 +447,7 @@ function renderProfileCard(
 
       const cos = Math.cos(labelPos.angle);
       ctx.textAlign = cos > 0.28 ? 'left' : cos < -0.28 ? 'right' : 'center';
-      ctx.font = `${ax.isTop ? '600' : '500'} 13px "Plus Jakarta Sans", sans-serif`;
+      ctx.font = `${ax.isTop ? '600' : '500'} 13px "JetBrains Mono", monospace`;
       ctx.fillStyle = ax.isTop ? COLORS.emerald : COLORS.dim;
       ctx.fillText(ax.label, labelPos.x, labelPos.y + 4);
     });
@@ -481,7 +489,7 @@ function renderProfileCard(
     topAxes.slice(0, 3).forEach((ax, idx) => {
       const rowY = strengthsTop + 56 + idx * 42;
       ctx.textAlign = 'left';
-      ctx.font = '500 15px "Plus Jakarta Sans", sans-serif';
+      ctx.font = '500 15px "JetBrains Mono", monospace';
       ctx.fillStyle = COLORS.ink;
       ctx.fillText(ax.label, padX, rowY);
 
@@ -540,7 +548,7 @@ function renderProfileCard(
     topAxes.slice(0, 3).forEach((ax, idx) => {
       const rowY = strengthsTop + 42 + idx * 48;
       ctx.textAlign = 'left';
-      ctx.font = '500 16px "Plus Jakarta Sans", sans-serif';
+      ctx.font = '500 16px "JetBrains Mono", monospace';
       ctx.fillStyle = COLORS.ink;
       ctx.fillText(ax.label, padX, rowY);
 
@@ -612,7 +620,7 @@ function renderVsCard(
   const sideMaxW = centerX - padX - 64;
 
   // First names
-  ctx.font = '500 14px "Plus Jakarta Sans", sans-serif';
+  ctx.font = '500 14px "JetBrains Mono", monospace';
   ctx.fillStyle = COLORS.muted;
   ctx.textAlign = 'left';
   if (playerA.firstName) ctx.fillText(playerA.firstName, padX, headerTop);
@@ -625,7 +633,7 @@ function renderVsCard(
     ctx,
     playerA.lastName,
     sideMaxW,
-    (sz) => `600 ${sz}px "Fraunces", Georgia, serif`,
+    (sz) => `600 ${sz}px "JetBrains Mono", monospace`,
     isPortrait ? 44 : 40,
     24
   );
@@ -637,7 +645,7 @@ function renderVsCard(
     ctx,
     playerB.lastName,
     sideMaxW,
-    (sz) => `600 ${sz}px "Fraunces", Georgia, serif`,
+    (sz) => `600 ${sz}px "JetBrains Mono", monospace`,
     isPortrait ? 44 : 40,
     24
   );
@@ -647,12 +655,12 @@ function renderVsCard(
 
   // Static centered VS mark
   ctx.textAlign = 'center';
-  ctx.font = '600 32px "Fraunces", Georgia, serif';
+  ctx.font = '600 32px "JetBrains Mono", monospace';
   ctx.fillStyle = '#C8C8CE';
   ctx.fillText('VS', centerX, surnameY);
 
   // Metadata lines (Club · Role · Minutes)
-  ctx.font = '500 13px "Plus Jakarta Sans", sans-serif';
+  ctx.font = '500 13px "JetBrains Mono", monospace';
   ctx.fillStyle = COLORS.muted;
   ctx.textAlign = 'left';
   ctx.fillText(
@@ -753,7 +761,7 @@ function renderVsCard(
       else ctx.lineTo(pt.x, pt.y);
     });
     ctx.closePath();
-    ctx.fillStyle = 'rgba(16, 185, 129, 0.18)';
+    ctx.fillStyle = 'rgba(245, 213, 0, 0.18)';
     ctx.fill();
     ctx.strokeStyle = COLORS.emerald;
     ctx.lineWidth = 2;
@@ -779,7 +787,7 @@ function renderVsCard(
       const ly = cy + labelR * Math.sin(angle);
       const cos = Math.cos(angle);
       ctx.textAlign = cos > 0.25 ? 'left' : cos < -0.25 ? 'right' : 'center';
-      ctx.font = '500 11px "Plus Jakarta Sans", sans-serif';
+      ctx.font = '500 11px "JetBrains Mono", monospace';
       ctx.fillStyle = COLORS.muted;
       ctx.fillText(ax.label, lx, ly + 4);
     });
@@ -848,7 +856,7 @@ function renderVsCard(
 
       // Center plain metric label
       ctx.textAlign = 'center';
-      ctx.font = '500 12px "Plus Jakarta Sans", sans-serif';
+      ctx.font = '500 12px "JetBrains Mono", monospace';
       ctx.fillStyle = COLORS.ink;
       ctx.fillText(row.plainLabel, blockMidX, midY + 4);
 

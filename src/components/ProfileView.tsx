@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Download, Scale, Search, X } from 'lucide-react';
+import { ChevronDown, Download, Scale, Search, X } from 'lucide-react';
 import type {
   ExportCardPayload,
   ProfileHeadlineStat,
@@ -13,7 +13,11 @@ import {
   getMetricValue,
   getPercentileTier,
 } from '../lib/statsEngine';
-import { getRoleBenchmarks, getTopRolePeers } from '../services/playerRepository';
+import {
+  getCompareAgainstSuggestions,
+  getRoleBenchmarks,
+  type CompareAgainstGroups,
+} from '../services/playerRepository';
 import type {
   MetricDefinition,
   MetricEvaluation,
@@ -39,8 +43,8 @@ interface ProfileViewProps {
 
 const TIER_STYLES = {
   elite: {
-    bar: 'bg-[#10B981]',
-    badge: 'bg-[#10B981] text-[#081C15]',
+    bar: 'bg-[#F5D500]',
+    badge: 'bg-[#F5D500] text-[#111113]',
   },
   average: {
     bar: 'bg-[#F59E0B]',
@@ -263,7 +267,8 @@ export function ProfileView({
 }: ProfileViewProps) {
   const [mode, setMode] = useState<StatMode>('total');
   const [per90Benchmark, setPer90Benchmark] = useState<RoleBenchmark | null>(null);
-  const [peers, setPeers] = useState<Player[]>([]);
+  const [compareGroups, setCompareGroups] = useState<CompareAgainstGroups | null>(null);
+  const [compareOpen, setCompareOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [hoveredMetricId, setHoveredMetricId] = useState<string | null>(null);
   const [tappedMetricId, setTappedMetricId] = useState<string | null>(null);
@@ -291,6 +296,7 @@ export function ProfileView({
     setTappedMetricId(null);
     setRankInfoOpen(false);
     setShapeInfoOpen(false);
+    setCompareOpen(false);
   }, [player.id]);
 
   useEffect(() => {
@@ -353,12 +359,12 @@ export function ProfileView({
     setLoading(true);
     Promise.all([
       getRoleBenchmarks(player.roleGroup, benchmarkMinMinutes, 'per90'),
-      getTopRolePeers(player, benchmarkMinMinutes, 5),
+      getCompareAgainstSuggestions(player, benchmarkMinMinutes),
     ])
-      .then(([benchmark, topPeers]) => {
+      .then(([benchmark, suggestions]) => {
         if (cancelled) return;
         setPer90Benchmark(benchmark);
-        setPeers(topPeers);
+        setCompareGroups(suggestions);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -521,7 +527,7 @@ export function ProfileView({
           type="button"
           onClick={() => setShapeInfoOpen(false)}
           aria-label="Close shape profile explanation"
-          className="w-11 h-11 sm:w-7 sm:h-7 -mt-2 -mr-2 sm:-mt-1 sm:-mr-1 rounded-lg border border-white/[0.12] bg-[#19191C] hover:bg-[#2A2A30] text-[#9898A0] hover:text-[#EDEDED] inline-flex items-center justify-center transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60"
+          className="w-11 h-11 sm:w-7 sm:h-7 -mt-2 -mr-2 sm:-mt-1 sm:-mr-1 rounded-lg border border-white/[0.12] bg-[#19191C] hover:bg-[#2A2A30] text-[#9898A0] hover:text-[#EDEDED] inline-flex items-center justify-center transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5D500]/60"
         >
           <X className="w-4 h-4 sm:w-3.5 sm:h-3.5" strokeWidth={1.75} />
         </button>
@@ -552,7 +558,7 @@ export function ProfileView({
           type="button"
           onClick={() => setRankInfoOpen(false)}
           aria-label="Close rank explanation"
-          className="w-11 h-11 sm:w-7 sm:h-7 -mt-2 -mr-2 sm:-mt-1 sm:-mr-1 rounded-lg border border-white/[0.12] bg-[#19191C] hover:bg-[#2A2A30] text-[#9898A0] hover:text-[#EDEDED] inline-flex items-center justify-center transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60"
+          className="w-11 h-11 sm:w-7 sm:h-7 -mt-2 -mr-2 sm:-mt-1 sm:-mr-1 rounded-lg border border-white/[0.12] bg-[#19191C] hover:bg-[#2A2A30] text-[#9898A0] hover:text-[#EDEDED] inline-flex items-center justify-center transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5D500]/60"
         >
           <X className="w-4 h-4 sm:w-3.5 sm:h-3.5" strokeWidth={1.75} />
         </button>
@@ -563,7 +569,7 @@ export function ProfileView({
         average player.
       </p>
       <p className="text-xs leading-relaxed text-[#D4D4D8] mt-2">
-        Green means a top performer, amber is average, and red trails peers.
+        Yellow means a top performer, amber is average, and red trails peers.
       </p>
       <p className="text-[11px] leading-relaxed text-[#9898A0] mt-2.5">
         Rankings use per-90 rates, so playing time doesn&apos;t skew them, even when you&apos;re
@@ -580,7 +586,7 @@ export function ProfileView({
           type="button"
           onClick={onOpenSearch}
           aria-label="Switch Player"
-          className="order-2 sm:order-1 inline-flex items-center justify-center gap-1.5 w-11 h-11 sm:w-auto sm:h-9 px-0 sm:px-3.5 text-xs font-medium text-[#9898A0] hover:text-[#EDEDED] bg-[#19191C] border border-white/[0.08] hover:border-white/[0.16] rounded-lg transition-colors duration-150 whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60"
+          className="order-2 sm:order-1 inline-flex items-center justify-center gap-1.5 w-11 h-11 sm:w-auto sm:h-9 px-0 sm:px-3.5 text-xs font-medium text-[#9898A0] hover:text-[#EDEDED] bg-[#19191C] border border-white/[0.08] hover:border-white/[0.16] rounded-lg transition-colors duration-150 whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5D500]/60"
         >
           <Search className="w-4 h-4" strokeWidth={1.5} />
           <span className="hidden sm:inline">Switch Player</span>
@@ -589,9 +595,9 @@ export function ProfileView({
         <button
           type="button"
           onClick={() => onComparePlayer(player)}
-          className="order-1 sm:order-2 flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 h-11 sm:h-9 px-4 sm:px-3.5 text-xs font-semibold sm:font-medium text-[#111113] bg-[#EDEDED] hover:bg-white sm:text-[#EDEDED] sm:bg-[#19191C] sm:hover:bg-[#232327] border border-transparent sm:border-white/[0.08] sm:hover:border-white/[0.16] rounded-lg transition-colors duration-150 whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60"
+          className="order-1 sm:order-2 flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 h-11 sm:h-9 px-4 sm:px-3.5 text-xs font-semibold sm:font-medium text-[#111113] bg-[#EDEDED] hover:bg-white sm:text-[#EDEDED] sm:bg-[#19191C] sm:hover:bg-[#232327] border border-transparent sm:border-white/[0.08] sm:hover:border-white/[0.16] rounded-lg transition-colors duration-150 whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5D500]/60"
         >
-          <Scale className="w-4 h-4 text-[#081C15] sm:text-[#10B981]" strokeWidth={1.5} />
+          <Scale className="w-4 h-4 text-[#111113] sm:text-[#F5D500]" strokeWidth={1.5} />
           Compare Player
         </button>
 
@@ -608,7 +614,7 @@ export function ProfileView({
               radarAxes: exportRadarAxes,
             });
           }}
-          className="order-3 inline-flex items-center justify-center gap-1.5 w-11 h-11 sm:w-auto sm:h-9 px-0 sm:px-4 text-xs font-medium text-[#EDEDED] bg-[#19191C] hover:bg-[#232327] border border-white/[0.08] hover:border-white/[0.16] sm:border-transparent sm:text-[#111113] sm:bg-[#EDEDED] sm:hover:bg-white rounded-lg transition-colors duration-150 disabled:opacity-40 whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60"
+          className="order-3 inline-flex items-center justify-center gap-1.5 w-11 h-11 sm:w-auto sm:h-9 px-0 sm:px-4 text-xs font-medium text-[#EDEDED] bg-[#19191C] hover:bg-[#232327] border border-white/[0.08] hover:border-white/[0.16] sm:border-transparent sm:text-[#111113] sm:bg-[#EDEDED] sm:hover:bg-white rounded-lg transition-colors duration-150 disabled:opacity-40 whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5D500]/60"
         >
           <Download className="w-4 h-4" strokeWidth={1.5} />
           <span className="hidden sm:inline">Export Card</span>
@@ -738,7 +744,7 @@ export function ProfileView({
                   <button
                     type="button"
                     onClick={() => setMode('total')}
-                    className={`px-3 h-9 sm:h-7 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60 ${
+                    className={`px-3 h-9 sm:h-7 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5D500]/60 ${
                       mode === 'total'
                         ? 'bg-[#232327] text-[#EDEDED] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
                         : 'text-[#9898A0] hover:text-[#EDEDED]'
@@ -749,7 +755,7 @@ export function ProfileView({
                   <button
                     type="button"
                     onClick={() => setMode('per90')}
-                    className={`px-3 h-9 sm:h-7 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60 ${
+                    className={`px-3 h-9 sm:h-7 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5D500]/60 ${
                       mode === 'per90'
                         ? 'bg-[#232327] text-[#EDEDED] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
                         : 'text-[#9898A0] hover:text-[#EDEDED]'
@@ -769,7 +775,7 @@ export function ProfileView({
                   onClick={() => setRankInfoOpen((prev) => !prev)}
                   aria-expanded={rankInfoOpen}
                   aria-label="How to read the bars"
-                  className="group inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 text-xs font-medium text-[#9898A0] hover:text-[#EDEDED] transition-colors duration-150 py-0.5 px-1.5 -mr-1.5 sm:mr-0 sm:px-1 rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60"
+                  className="group inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 text-xs font-medium text-[#9898A0] hover:text-[#EDEDED] transition-colors duration-150 py-0.5 px-1.5 -mr-1.5 sm:mr-0 sm:px-1 rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5D500]/60"
                 >
                   <span>Rank</span>
                   <span
@@ -869,7 +875,7 @@ export function ProfileView({
                                   prev === ev.metric.id ? null : ev.metric.id
                                 )
                               }
-                              className={`w-full min-h-[56px] sm:min-h-[44px] px-2 sm:px-2.5 py-3 sm:py-2.5 rounded-lg flex flex-col justify-center sm:flex-row sm:items-center gap-2 sm:gap-3 text-left transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60 ${
+                              className={`w-full min-h-[56px] sm:min-h-[44px] px-2 sm:px-2.5 py-3 sm:py-2.5 rounded-lg flex flex-col justify-center sm:flex-row sm:items-center gap-2 sm:gap-3 text-left transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5D500]/60 ${
                                 isActive ? 'bg-[#232327]/85' : 'hover:bg-[#232327]/60'
                               }`}
                             >
@@ -951,7 +957,7 @@ export function ProfileView({
                   onClick={() => setShapeInfoOpen((prev) => !prev)}
                   aria-expanded={shapeInfoOpen}
                   aria-label="Explain shape profile"
-                  className="group min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 -mt-2 -mr-2 sm:mt-0 sm:-mr-1 p-1 rounded-md inline-flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60"
+                  className="group min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 -mt-2 -mr-2 sm:mt-0 sm:-mr-1 p-1 rounded-md inline-flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5D500]/60"
                 >
                   <span
                     aria-hidden="true"
@@ -989,64 +995,124 @@ export function ProfileView({
             )}
           </div>
 
-          {/* 5. Top Role Peers List */}
-          {peers.length > 0 && (
-            <div className="order-4 bg-[#19191C] border border-white/[0.08] rounded-2xl p-5 sm:p-6 min-w-0">
-              <div className="pb-3 border-b border-white/[0.08]">
-                <h2 className="text-sm font-medium text-[#EDEDED]">Same-role peers</h2>
-                <p className="text-xs text-[#9898A0] mt-1">
-                  Compare directly or inspect their profile
-                </p>
-              </div>
+          {/* 5. Compare Against Drop Column */}
+          {compareGroups &&
+            (compareGroups.closeInRole.length > 0 ||
+              compareGroups.midTable.length > 0 ||
+              compareGroups.bestAcrossRoles.length > 0) && (
+              <div className="order-4 bg-[#19191C] border border-white/[0.08] rounded-2xl overflow-hidden min-w-0">
+                <button
+                  type="button"
+                  onClick={() => setCompareOpen((prev) => !prev)}
+                  aria-expanded={compareOpen}
+                  aria-controls="compare-against-column"
+                  className="w-full px-5 sm:px-6 py-4 flex items-center justify-between gap-3 text-left hover:bg-[#202024]/70 transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#F5D500]/60"
+                >
+                  <div className="min-w-0">
+                    <h2 className="text-sm font-medium text-[#EDEDED]">Compare against</h2>
+                    <p className="text-xs text-[#9898A0] mt-0.5 truncate">
+                      2 close in role · 2 mid-table · 3 best in all roles
+                    </p>
+                  </div>
 
-              <div className="divide-y divide-white/[0.06] mt-1">
-                {peers.map((peer) => {
-                  const gls = Math.round(peer.metrics['Gls'] ?? 0);
-                  const ast = Math.round(peer.metrics['Ast'] ?? 0);
-                  const saves = Math.round(peer.metrics['Saves'] ?? 0);
-                  const cs = Math.round(peer.metrics['CS'] ?? 0);
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="px-2 py-0.5 rounded-full bg-[#111113] border border-white/[0.08] font-mono text-[11px] font-semibold text-[#F5D500] tabular-nums">
+                      {compareGroups.closeInRole.length +
+                        compareGroups.midTable.length +
+                        compareGroups.bestAcrossRoles.length}
+                    </span>
+                    <ChevronDown
+                      className={`w-4 h-4 transition-transform duration-200 ${
+                        compareOpen ? 'rotate-180 text-[#F5D500]' : 'text-[#9898A0]'
+                      }`}
+                      strokeWidth={1.75}
+                    />
+                  </div>
+                </button>
 
-                  return (
-                    <div
-                      key={peer.id}
-                      className="py-2.5 flex items-center justify-between gap-3 min-h-[56px]"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => onOpenProfile(peer)}
-                        className="flex-1 min-w-0 py-1 text-left group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60 rounded-md"
-                      >
-                        <div className="text-[13px] leading-snug truncate">
-                          <span className="font-medium text-[#EDEDED] group-hover:text-[#10B981] transition-colors">
-                            {peer.name}
-                          </span>{' '}
-                          <span className="text-[#7E7E85]" aria-hidden="true">
-                            ·
-                          </span>{' '}
-                          <span className="text-[#9898A0]">
-                            {formatShortClubName(peer.squad)}
-                          </span>
+                {compareOpen && (
+                  <div
+                    id="compare-against-column"
+                    className="border-t border-white/[0.08] divide-y divide-white/[0.08]"
+                  >
+                    {[
+                      {
+                        id: 'close-role',
+                        heading: `Close in stats · ${player.roleGroup}`,
+                        items: compareGroups.closeInRole,
+                      },
+                      {
+                        id: 'mid-table',
+                        heading: 'Mid-table teams',
+                        items: compareGroups.midTable,
+                      },
+                      {
+                        id: 'best-roles',
+                        heading:
+                          player.roleGroup === 'GK'
+                            ? 'Top goalkeepers'
+                            : 'Best across all roles',
+                        items: compareGroups.bestAcrossRoles,
+                      },
+                    ]
+                      .filter((section) => section.items.length > 0)
+                      .map((section) => (
+                        <div key={section.id}>
+                          <div className="px-5 sm:px-6 py-2 bg-[#141417]/75 border-b border-white/[0.06] flex items-center justify-between gap-2">
+                            <h3 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#7E7E85]">
+                              {section.heading}
+                            </h3>
+                            <span className="font-mono text-[10px] text-[#7E7E85] tabular-nums">
+                              {section.items.length}
+                            </span>
+                          </div>
+
+                          <div className="divide-y divide-white/[0.06] px-5 sm:px-6">
+                            {section.items.map(({ player: peer, subtitle }) => (
+                              <div
+                                key={peer.id}
+                                className="py-2.5 flex items-center justify-between gap-3 min-h-[56px]"
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() => onOpenProfile(peer)}
+                                  className="flex-1 min-w-0 py-1 text-left group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5D500]/60 rounded-md"
+                                >
+                                  <div className="text-[13px] leading-snug flex items-center gap-1.5 min-w-0">
+                                    <span className="font-medium text-[#EDEDED] group-hover:text-[#F5D500] transition-colors truncate">
+                                      {peer.name}
+                                    </span>
+                                    <span className="text-[#7E7E85] shrink-0" aria-hidden="true">
+                                      ·
+                                    </span>
+                                    <span className="text-[#9898A0] truncate">
+                                      {formatShortClubName(peer.squad)}
+                                    </span>
+                                    <span className="ml-auto sm:ml-1 px-1.5 py-0.5 rounded bg-[#111113] border border-white/[0.08] font-mono text-[10px] text-[#9898A0] shrink-0">
+                                      {peer.roleGroup}
+                                    </span>
+                                  </div>
+                                  <div className="font-mono text-[11px] text-[#7E7E85] tabular-nums mt-0.5 truncate">
+                                    {subtitle}
+                                  </div>
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={() => onComparePlayer(player, peer)}
+                                  className="min-h-[44px] sm:min-h-[34px] px-3 text-xs font-medium text-[#EDEDED] bg-[#232327] hover:bg-[#2C2C32] border border-white/[0.08] hover:border-[#F5D500]/50 hover:text-[#F5D500] rounded-lg transition-colors duration-150 whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F5D500]/60"
+                                >
+                                  Compare
+                                </button>
+                              </div>
+                            ))}
+                          </div>
                         </div>
-                        <div className="font-mono text-[11px] text-[#7E7E85] tabular-nums mt-0.5">
-                          {peer.roleGroup === 'GK'
-                            ? `Saves ${saves} · Clean sheets ${cs}`
-                            : `Goals ${gls} · Assists ${ast}`}
-                        </div>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => onComparePlayer(player, peer)}
-                        className="min-h-[44px] sm:min-h-[36px] px-3 text-xs font-medium text-[#EDEDED] bg-[#232327] hover:bg-[#2C2C32] border border-white/[0.08] hover:border-white/[0.16] rounded-lg transition-colors duration-150 whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60"
-                      >
-                        Compare
-                      </button>
-                    </div>
-                  );
-                })}
+                      ))}
+                  </div>
+                )}
               </div>
-            </div>
-          )}
+            )}
         </div>
       </div>
 

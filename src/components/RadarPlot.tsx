@@ -178,7 +178,7 @@ export function RadarPlot({
                 y1={cy}
                 x2={outer.x}
                 y2={outer.y}
-                stroke={isHovered ? '#5A5A64' : isTop ? 'rgba(16, 185, 129, 0.25)' : '#26262B'}
+                stroke={isHovered ? '#5A5A64' : isTop ? 'rgba(245, 213, 0, 0.25)' : '#26262B'}
                 strokeWidth={isHovered ? 1.25 : 0.75}
               />
             );
@@ -199,8 +199,8 @@ export function RadarPlot({
           {/* Player A polygon */}
           <polygon
             points={polyA}
-            fill="rgba(16, 185, 129, 0.16)"
-            stroke="#10B981"
+            fill="rgba(245, 213, 0, 0.16)"
+            stroke="#F5D500"
             strokeWidth="1.75"
             strokeLinejoin="round"
           />
@@ -226,7 +226,7 @@ export function RadarPlot({
             const labelFill = isHovered
               ? '#EDEDED'
               : isTop
-                ? '#10B981'
+                ? '#F5D500'
                 : hasTopHighlights
                   ? '#6E6E77'
                   : '#9898A0';
@@ -267,7 +267,7 @@ export function RadarPlot({
                     cy={posA.y}
                     r={dotRadius + 2.5}
                     fill="none"
-                    stroke="#10B981"
+                    stroke="#F5D500"
                     strokeOpacity={0.35}
                     strokeWidth="1"
                   />
@@ -277,7 +277,7 @@ export function RadarPlot({
                   cx={posA.x}
                   cy={posA.y}
                   r={dotRadius}
-                  fill="#10B981"
+                  fill="#F5D500"
                   stroke="#19191C"
                   strokeWidth="1.2"
                 />
@@ -336,7 +336,7 @@ export function RadarPlot({
             <>
               <span className="text-[#EDEDED] font-medium truncate">{activePoint.label}</span>
               <div className="flex items-center gap-4 font-mono tabular-nums shrink-0">
-                <span className="text-[#10B981]">
+                <span className="text-[#F5D500]">
                   {activePoint.valA} ({activePoint.pctA ?? '—'}p)
                 </span>
                 {nameB && (
@@ -355,14 +355,14 @@ export function RadarPlot({
               {interactive && <span>Hover an axis to inspect</span>}
               <div className="flex items-center gap-3 font-mono text-xs">
                 {hasTopHighlights ? (
-                  <span className="flex items-center gap-1.5 text-[#10B981]">
-                    <span className="inline-block w-2 h-2 rounded-full bg-[#10B981]" />
+                  <span className="flex items-center gap-1.5 text-[#F5D500]">
+                    <span className="inline-block w-2 h-2 rounded-full bg-[#F5D500]" />
                     Top 3 strengths
                   </span>
                 ) : (
                   <>
-                    <span className="flex items-center gap-1.5 text-[#10B981]">
-                      <span className="inline-block w-3 h-[2px] bg-[#10B981]" />
+                    <span className="flex items-center gap-1.5 text-[#F5D500]">
+                      <span className="inline-block w-3 h-[2px] bg-[#F5D500]" />
                       {nameA}
                     </span>
                     {nameB && (

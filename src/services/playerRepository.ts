@@ -1,6 +1,7 @@
 import { adaptCsvRowsToPlayers, formatShortClubName, parseCsvText } from '../lib/csvAdapter';
 import {
   buildRoleBenchmark,
+  computePercentileRank,
   getMetricValue,
   registerAvailableMetrics,
 } from '../lib/statsEngine';
@@ -346,4 +347,266 @@ export async function getTopRolePeers(
   });
 
   return candidates.slice(0, limit);
+}
+
+export interface CompareSuggestion {
+  player: Player;
+  subtitle: string;
+}
+
+export interface CompareAgainstGroups {
+  closeInRole: CompareSuggestion[];
+  midTable: CompareSuggestion[];
+  bestAcrossRoles: CompareSuggestion[];
+}
+
+const ROLE_SIMILARITY_AXES: Record<RoleGroup, string[]> = {
+  FWD: ['goals', 'shots', 'sotPct', 'assists', 'goalContrib'],
+  'WNG/AM': ['goals', 'assists', 'shots', 'crosses', 'foulsDrawn', 'tklPlusInt'],
+  MID: ['goals', 'assists', 'shots', 'crosses', 'tacklesWon', 'interceptions'],
+  DEF: ['tacklesWon', 'interceptions', 'crosses', 'shots', 'assists', 'plusMinus90'],
+  GK: ['savePct', 'saves', 'cleanSheets', 'goalsConceded', 'sota'],
+};
+
+function getRolePerformanceScore(p: Player): number {
+  const gls = p.metrics['Gls'] ?? 0;
+  const ast = p.metrics['Ast'] ?? 0;
+  const ga = p.metrics['G+A'] ?? gls + ast;
+  const tklInt = (p.metrics['TklW'] ?? 0) + (p.metrics['Int'] ?? 0);
+
+  if (p.roleGroup === 'GK') {
+    const savePct = p.metrics['Save%'] ?? 0;
+    const cs = p.metrics['CS'] ?? 0;
+    const saves = p.metrics['Saves'] ?? 0;
+    return savePct * 1.5 + cs * 2 + saves * 0.15;
+  }
+  if (p.roleGroup === 'DEF') {
+    return tklInt * 1.2 + ga * 1.5;
+  }
+  if (p.roleGroup === 'MID') {
+    return ga * 1.4 + tklInt * 0.6;
+  }
+  return ga * 1.2 + gls * 0.3;
+}
+
+function formatSuggestionSummary(p: Player, extraPrefix?: string): string {
+  let stats: string;
+  if (p.roleGroup === 'GK') {
+    const savePct = p.metrics['Save%'];
+    const saves = Math.round(p.metrics['Saves'] ?? 0);
+    const cs = Math.round(p.metrics['CS'] ?? 0);
+    stats =
+      savePct !== null && savePct !== undefined
+        ? `Save% ${savePct.toFixed(1)}% · CS ${cs}`
+        : `Saves ${saves} · CS ${cs}`;
+  } else if (p.roleGroup === 'DEF') {
+    const tklInt = Math.round((p.metrics['TklW'] ?? 0) + (p.metrics['Int'] ?? 0));
+    const ga = Math.round(p.metrics['G+A'] ?? 0);
+    stats = `Tkl+Int ${tklInt} · G+A ${ga}`;
+  } else {
+    const gls = Math.round(p.metrics['Gls'] ?? 0);
+    const ast = Math.round(p.metrics['Ast'] ?? 0);
+    stats = `Goals ${gls} · Assists ${ast}`;
+  }
+  return extraPrefix ? `${extraPrefix} · ${stats}` : stats;
+}
+
+/**
+ * Builds the 3 curated "Compare against" groups for a player profile:
+ * 1) 2 players closest in per-90 stats within the player's current role
+ * 2) 2 players from mid-table clubs (ranked ~30th–70th percentile by league PPM)
+ * 3) 3 of the best-performing players across roles
+ */
+export async function getCompareAgainstSuggestions(
+  player: Player,
+  minMinutes: number
+): Promise<CompareAgainstGroups> {
+  const { players, metricsById } = await loadDataset();
+  const minSample = Math.max(minMinutes, 450);
+  const isGK = player.roleGroup === 'GK';
+
+  const compatible = players.filter(
+    (p) => p.id !== player.id && p.minutes >= minSample && (p.roleGroup === 'GK') === isGK
+  );
+
+  const usedIds = new Set<string>([player.id]);
+
+  // 1. Two close in stats for their current role (per-90 percentile similarity)
+  const benchmark = await getRoleBenchmarks(player.roleGroup, minSample, 'per90');
+  const axes = ROLE_SIMILARITY_AXES[player.roleGroup]
+    .map((id) => metricsById[id])
+    .filter((m): m is MetricDefinition => Boolean(m));
+
+  const targetPcts = axes.map((metric) => {
+    const val = getMetricValue(player, metric, 'per90');
+    return computePercentileRank(val, benchmark.distributions[metric.id] || [], metric.lowerIsBetter);
+  });
+
+  const targetScore = getRolePerformanceScore(player);
+
+  const sameRoleScored = compatible
+    .filter((p) => p.roleGroup === player.roleGroup)
+    .map((cand) => {
+      let diffSum = 0;
+      let count = 0;
+      for (let i = 0; i < axes.length; i++) {
+        const tPct = targetPcts[i];
+        if (tPct === null) continue;
+        const cVal = getMetricValue(cand, axes[i], 'per90');
+        const cPct = computePercentileRank(
+          cVal,
+          benchmark.distributions[axes[i].id] || [],
+          axes[i].lowerIsBetter
+        );
+        if (cPct === null) continue;
+        diffSum += Math.abs(tPct - cPct);
+        count++;
+      }
+      const meanPctDiff = count > 0 ? diffSum / count : 50;
+      const outputGap = Math.abs(getRolePerformanceScore(cand) - targetScore) * 0.45;
+      return {
+        player: cand,
+        distance: meanPctDiff + outputGap,
+      };
+    })
+    .sort((a, b) => a.distance - b.distance);
+
+  const closeInRole: CompareSuggestion[] = sameRoleScored.slice(0, 2).map((item) => {
+    usedIds.add(item.player.id);
+    return {
+      player: item.player,
+      subtitle: formatSuggestionSummary(item.player),
+    };
+  });
+
+  // 2. Two in a mid-table team (squads ranked middle ~30%–70% in their domestic league by PPM)
+  const squadPpmMap = new Map<string, { league: string; squad: string; sum: number; count: number }>();
+  for (const p of players) {
+    if (p.minutes < 450) continue;
+    const ppm = p.metrics['PPM'];
+    if (ppm === null || ppm === undefined || !Number.isFinite(ppm)) continue;
+    const key = `${p.league}|${p.squad}`;
+    const entry = squadPpmMap.get(key) ?? { league: p.league, squad: p.squad, sum: 0, count: 0 };
+    entry.sum += ppm;
+    entry.count += 1;
+    squadPpmMap.set(key, entry);
+  }
+
+  const byLeague = new Map<string, Array<{ key: string; avgPpm: number }>>();
+  for (const [key, entry] of squadPpmMap.entries()) {
+    const arr = byLeague.get(entry.league) ?? [];
+    arr.push({ key, avgPpm: entry.sum / entry.count });
+    byLeague.set(entry.league, arr);
+  }
+
+  const midTableRankMap = new Map<string, number>();
+  for (const list of byLeague.values()) {
+    list.sort((a, b) => b.avgPpm - a.avgPpm);
+    const n = list.length;
+    const lo = Math.floor(n * 0.3);
+    const hi = Math.ceil(n * 0.7) - 1;
+    for (let i = lo; i <= hi; i++) {
+      if (list[i]) {
+        midTableRankMap.set(list[i].key, i + 1);
+      }
+    }
+  }
+
+  const midTableCandidates = compatible
+    .filter(
+      (p) =>
+        !usedIds.has(p.id) &&
+        p.squad !== player.squad &&
+        midTableRankMap.has(`${p.league}|${p.squad}`)
+    )
+    .sort((a, b) => {
+      const aSameRole = a.roleGroup === player.roleGroup ? 1 : 0;
+      const bSameRole = b.roleGroup === player.roleGroup ? 1 : 0;
+      if (aSameRole !== bSameRole) return bSameRole - aSameRole;
+      return getRolePerformanceScore(b) - getRolePerformanceScore(a);
+    });
+
+  const midTable: CompareSuggestion[] = [];
+  const usedMidSquads = new Set<string>();
+  for (const cand of midTableCandidates) {
+    if (midTable.length >= 2) break;
+    if (usedMidSquads.has(cand.squad)) continue;
+    usedMidSquads.add(cand.squad);
+    usedIds.add(cand.id);
+    const tablePos = midTableRankMap.get(`${cand.league}|${cand.squad}`);
+    const prefix = tablePos ? `${cand.league} #${tablePos}` : cand.league;
+    midTable.push({
+      player: cand,
+      subtitle: formatSuggestionSummary(cand, prefix),
+    });
+  }
+
+  // Fallback if fewer than 2 distinct mid-table clubs matched
+  if (midTable.length < 2) {
+    for (const cand of midTableCandidates) {
+      if (midTable.length >= 2) break;
+      if (usedIds.has(cand.id)) continue;
+      usedIds.add(cand.id);
+      midTable.push({
+        player: cand,
+        subtitle: formatSuggestionSummary(cand, cand.league),
+      });
+    }
+  }
+
+  // 3. Three from the best in all roles
+  const bestAcrossRoles: CompareSuggestion[] = [];
+  if (isGK) {
+    const topGks = compatible
+      .filter((p) => !usedIds.has(p.id))
+      .sort((a, b) => getRolePerformanceScore(b) - getRolePerformanceScore(a));
+    const usedLeagues = new Set<string>();
+    for (const gk of topGks) {
+      if (bestAcrossRoles.length >= 3) break;
+      if (usedLeagues.has(gk.league)) continue;
+      usedLeagues.add(gk.league);
+      usedIds.add(gk.id);
+      bestAcrossRoles.push({
+        player: gk,
+        subtitle: formatSuggestionSummary(gk, gk.league),
+      });
+    }
+    for (const gk of topGks) {
+      if (bestAcrossRoles.length >= 3) break;
+      if (usedIds.has(gk.id)) continue;
+      usedIds.add(gk.id);
+      bestAcrossRoles.push({
+        player: gk,
+        subtitle: formatSuggestionSummary(gk, gk.league),
+      });
+    }
+  } else {
+    const allOutfieldRoles: RoleGroup[] = ['FWD', 'WNG/AM', 'MID', 'DEF'];
+    // Prioritize the 3 roles outside the player's current role first, then fall back to current role if needed
+    const prioritizedRoles: RoleGroup[] = [
+      ...allOutfieldRoles.filter((r) => r !== player.roleGroup),
+      player.roleGroup,
+    ];
+
+    for (const role of prioritizedRoles) {
+      if (bestAcrossRoles.length >= 3) break;
+      const bestInRole = compatible
+        .filter((p) => p.roleGroup === role && !usedIds.has(p.id))
+        .sort((a, b) => getRolePerformanceScore(b) - getRolePerformanceScore(a))[0];
+
+      if (bestInRole) {
+        usedIds.add(bestInRole.id);
+        bestAcrossRoles.push({
+          player: bestInRole,
+          subtitle: formatSuggestionSummary(bestInRole),
+        });
+      }
+    }
+  }
+
+  return {
+    closeInRole,
+    midTable,
+    bestAcrossRoles,
+  };
 }
