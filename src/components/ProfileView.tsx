@@ -283,6 +283,21 @@ export function ProfileView({
 
   const benchmarkMinMinutes = Math.max(minMinutes, 450);
 
+  // One flat list of suggested peers, de-duplicated across the old groups.
+  const comparePeers = useMemo(() => {
+    if (!compareGroups) return [];
+    const seen = new Set<string>();
+    return [
+      ...compareGroups.closeInRole,
+      ...compareGroups.midTable,
+      ...compareGroups.bestAcrossRoles,
+    ].filter(({ player: peer }) => {
+      if (seen.has(peer.id)) return false;
+      seen.add(peer.id);
+      return true;
+    });
+  }, [compareGroups]);
+
   useEffect(() => {
     const mq = window.matchMedia('(max-width: 639px)');
     const update = () => setIsMobileViewport(mq.matches);
@@ -1006,10 +1021,7 @@ export function ProfileView({
           </div>
 
           {/* 5. Compare Against Drop Column */}
-          {compareGroups &&
-            (compareGroups.closeInRole.length > 0 ||
-              compareGroups.midTable.length > 0 ||
-              compareGroups.bestAcrossRoles.length > 0) && (
+          {comparePeers.length > 0 && (
               <div className="order-4 bg-surface border border-line rounded-2xl overflow-hidden min-w-0">
                 <button
                   type="button"
@@ -1018,27 +1030,11 @@ export function ProfileView({
                   aria-controls="compare-against-column"
                   className="w-full px-5 sm:px-6 py-4 flex items-center justify-between gap-3 text-left hover:bg-overlay/70 transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-signal/60"
                 >
-                  <div className="min-w-0">
-                    <h2 className="text-sm font-medium text-ink">Compare against</h2>
-                    <p className="text-xs text-ink-3 mt-0.5 leading-snug">
-                      {[
-                        compareGroups.closeInRole.length > 0 &&
-                          `${compareGroups.closeInRole.length} close in role`,
-                        compareGroups.midTable.length > 0 &&
-                          `${compareGroups.midTable.length} mid-table`,
-                        compareGroups.bestAcrossRoles.length > 0 &&
-                          `${compareGroups.bestAcrossRoles.length} best in all roles`,
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </p>
-                  </div>
+                  <h2 className="text-sm font-medium text-ink">Compare against</h2>
 
                   <div className="flex items-center gap-2 shrink-0">
                     <span className="px-2 py-0.5 rounded-full bg-sunken border border-line font-mono text-[11px] font-semibold text-signal tabular-nums">
-                      {compareGroups.closeInRole.length +
-                        compareGroups.midTable.length +
-                        compareGroups.bestAcrossRoles.length}
+                      {comparePeers.length}
                     </span>
                     <ChevronDown
                       className={`w-4 h-4 transition-transform duration-200 ${
@@ -1052,82 +1048,46 @@ export function ProfileView({
                 {compareOpen && (
                   <div
                     id="compare-against-column"
-                    className="border-t border-line divide-y divide-line"
+                    className="border-t border-line divide-y divide-line-soft px-5 sm:px-6"
                   >
-                    {[
-                      {
-                        id: 'close-role',
-                        heading: `Close in stats · ${player.roleGroup}`,
-                        items: compareGroups.closeInRole,
-                      },
-                      {
-                        id: 'mid-table',
-                        heading: 'Mid-table teams',
-                        items: compareGroups.midTable,
-                      },
-                      {
-                        id: 'best-roles',
-                        heading:
-                          player.roleGroup === 'GK'
-                            ? 'Top goalkeepers'
-                            : 'Best across all roles',
-                        items: compareGroups.bestAcrossRoles,
-                      },
-                    ]
-                      .filter((section) => section.items.length > 0)
-                      .map((section) => (
-                        <div key={section.id}>
-                          <div className="px-5 sm:px-6 py-2 bg-sunken/75 border-b border-line-soft flex items-center justify-between gap-2">
-                            <h3 className="text-[11px] font-medium text-ink-4">
-                              {section.heading}
-                            </h3>
-                            <span className="font-mono text-[11px] text-ink-4 tabular-nums">
-                              {section.items.length}
+                    {comparePeers.map(({ player: peer }) => (
+                      <div
+                        key={peer.id}
+                        className="py-2.5 flex items-center justify-between gap-3 min-h-[56px]"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => onOpenProfile(peer)}
+                          className="flex-1 min-w-0 py-1 text-left group focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60 rounded-md"
+                        >
+                          <div className="text-[13px] leading-snug flex items-center gap-1.5 min-w-0">
+                            <span className="font-medium text-ink group-hover:text-signal transition-colors truncate">
+                              {peer.name}
+                            </span>
+                            <span
+                              className="hidden sm:inline text-ink-4 shrink-0"
+                              aria-hidden="true"
+                            >
+                              ·
+                            </span>
+                            <span className="hidden sm:block text-ink-3 truncate">
+                              {formatShortClubName(peer.squad)}
+                            </span>
+                            <span className="ml-auto sm:ml-1 px-1.5 py-0.5 rounded bg-sunken border border-line font-mono text-[11px] text-ink-3 shrink-0">
+                              {peer.roleGroup}
                             </span>
                           </div>
+                        </button>
 
-                          <div className="divide-y divide-line-soft px-5 sm:px-6">
-                            {section.items.map(({ player: peer, subtitle }) => (
-                              <div
-                                key={peer.id}
-                                className="py-2.5 flex items-center justify-between gap-3 min-h-[56px]"
-                              >
-                                <button
-                                  type="button"
-                                  onClick={() => onOpenProfile(peer)}
-                                  className="flex-1 min-w-0 py-1 text-left group focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60 rounded-md"
-                                >
-                                  <div className="text-[13px] leading-snug flex items-center gap-1.5 min-w-0">
-                                    <span className="font-medium text-ink group-hover:text-signal transition-colors truncate">
-                                      {peer.name}
-                                    </span>
-                                    <span className="text-ink-4 shrink-0" aria-hidden="true">
-                                      ·
-                                    </span>
-                                    <span className="text-ink-3 truncate">
-                                      {formatShortClubName(peer.squad)}
-                                    </span>
-                                    <span className="ml-auto sm:ml-1 px-1.5 py-0.5 rounded bg-sunken border border-line font-mono text-[11px] text-ink-3 shrink-0">
-                                      {peer.roleGroup}
-                                    </span>
-                                  </div>
-                                  <div className="font-mono text-[11px] text-ink-4 tabular-nums mt-0.5 truncate">
-                                    {subtitle}
-                                  </div>
-                                </button>
-
-                                <button
-                                  type="button"
-                                  onClick={() => onComparePlayer(player, peer)}
-                                  className="min-h-[44px] sm:min-h-[34px] px-3 text-xs font-medium text-ink bg-raised hover:bg-hover border border-line hover:border-signal/50 hover:text-signal rounded-lg transition-colors duration-150 whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
-                                >
-                                  Compare
-                                </button>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      ))}
+                        <button
+                          type="button"
+                          onClick={() => onComparePlayer(player, peer)}
+                          className="min-h-[44px] sm:min-h-[34px] px-3 text-xs font-medium text-ink bg-raised hover:bg-hover border border-line hover:border-signal/50 hover:text-signal rounded-lg transition-colors duration-150 whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
+                        >
+                          Compare
+                        </button>
+                      </div>
+                    ))}
                   </div>
                 )}
               </div>
