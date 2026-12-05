@@ -106,6 +106,11 @@ export interface FilterMetadata {
   maxMinutes: number;
   seasonLabel: string;
   hasExpectedStats: boolean;
+  seasonProgress: {
+    matchesPlayed: number;
+    matchesScheduled: number;
+    pct: number;
+  };
 }
 
 export interface CuratedMatchup {

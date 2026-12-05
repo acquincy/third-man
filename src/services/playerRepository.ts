@@ -201,6 +201,34 @@ export async function getFilterMetadata(): Promise<FilterMetadata> {
     squadsByLeague[lg] = Array.from(set).sort((a, b) => a.localeCompare(b));
   }
 
+  // Season progress = matches each squad has played (its furthest player) over
+  // a full double round-robin for that league. Counts are divided by two so the
+  // bar reports actual fixtures rather than team-appearances.
+  const squadMatchesPlayed = new Map<string, number>();
+  for (const p of players) {
+    const key = `${p.league}|${p.squad}`;
+    if (p.matchesPlayed > (squadMatchesPlayed.get(key) ?? 0)) {
+      squadMatchesPlayed.set(key, p.matchesPlayed);
+    }
+  }
+
+  let teamMatchesPlayed = 0;
+  let teamMatchesScheduled = 0;
+  for (const [lg, squads] of Object.entries(squadsByLeague)) {
+    const matchesPerTeam = Math.max(1, 2 * (squads.length - 1));
+    teamMatchesScheduled += squads.length * matchesPerTeam;
+    for (const squad of squads) {
+      teamMatchesPlayed += squadMatchesPlayed.get(`${lg}|${squad}`) ?? 0;
+    }
+  }
+
+  const matchesPlayed = Math.round(teamMatchesPlayed / 2);
+  const matchesScheduled = Math.round(teamMatchesScheduled / 2);
+  const progressPct =
+    teamMatchesScheduled > 0
+      ? Math.round((teamMatchesPlayed / teamMatchesScheduled) * 100)
+      : 0;
+
   return {
     leagues: Array.from(leagueSet).sort((a, b) => a.localeCompare(b)),
     squads: Array.from(squadSet).sort((a, b) => a.localeCompare(b)),
@@ -210,6 +238,11 @@ export async function getFilterMetadata(): Promise<FilterMetadata> {
     maxMinutes,
     seasonLabel: SEASON_LABEL,
     hasExpectedStats: hasXG || hasXA,
+    seasonProgress: {
+      matchesPlayed,
+      matchesScheduled,
+      pct: progressPct,
+    },
   };
 }
 

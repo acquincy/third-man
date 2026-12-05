@@ -15,6 +15,7 @@ import type {
   Player,
 } from '../types/player';
 import { SCATTER_PRESETS, ScatterPlot, type ScatterPresetId } from './ScatterPlot';
+import { SelectMenu, type SelectOption } from './SelectMenu';
 
 interface IndexViewProps {
   metricsById: Record<string, MetricDefinition>;
@@ -63,6 +64,25 @@ export function IndexView({
     if (league === 'ALL') return metadata.squads;
     return metadata.squadsByLeague[league] || [];
   }, [league, metadata]);
+
+  const leagueOptions = useMemo<SelectOption<string>[]>(
+    () => [
+      { value: 'ALL', label: 'All Leagues' },
+      ...metadata.leagues.map((lg) => ({ value: lg, label: lg })),
+    ],
+    [metadata.leagues]
+  );
+
+  const squadOptions = useMemo<SelectOption<string>[]>(
+    () => [
+      { value: 'ALL', label: 'All Clubs' },
+      ...availableSquads.map((sq) => ({
+        value: sq,
+        label: formatShortClubName(sq),
+      })),
+    ],
+    [availableSquads]
+  );
 
   useEffect(() => {
     if (squad !== 'ALL' && !availableSquads.includes(squad)) {
@@ -250,9 +270,31 @@ export function IndexView({
             2026/27
           </span>
         </div>
-        <p className="text-xs text-ink-3 font-mono tabular-nums mt-2">
-          {metadata.totalPlayers.toLocaleString('en-US')} players · {metadata.leagues.length} leagues · 2026/27
-        </p>
+        <div className="mt-3 max-w-sm">
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-[11px] font-medium text-ink-4">Season progress</span>
+            <span className="font-mono text-[11px] tabular-nums text-ink-3">
+              {metadata.seasonProgress.pct}%
+            </span>
+          </div>
+          <div
+            role="progressbar"
+            aria-label="Season progress"
+            aria-valuenow={metadata.seasonProgress.pct}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full border border-line bg-sunken"
+          >
+            <div
+              className="h-full rounded-full bg-signal"
+              style={{ width: `${metadata.seasonProgress.pct}%` }}
+            />
+          </div>
+          <p className="mt-1.5 font-mono text-[11px] tabular-nums text-ink-4">
+            {metadata.seasonProgress.matchesPlayed.toLocaleString('en-US')} of{' '}
+            {metadata.seasonProgress.matchesScheduled.toLocaleString('en-US')} matches played
+          </p>
+        </div>
         {subtitleCountLabel && (
           <p className="text-xs text-ink font-mono tabular-nums mt-1">
             {subtitleCountLabel}
@@ -278,33 +320,22 @@ export function IndexView({
         </div>
 
         <div className="grid grid-cols-2 sm:flex sm:flex-nowrap items-center gap-2 min-w-0">
-          <select
+          <SelectMenu
             value={league}
-            onChange={(e) => setLeague(e.target.value)}
-            aria-label="Filter by league"
-            className="w-full sm:w-auto min-w-0 h-11 sm:h-9 px-3 bg-surface border border-line focus:border-signal rounded-lg text-sm sm:text-xs text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60 cursor-pointer transition-colors duration-150"
-          >
-            <option value="ALL">All Leagues</option>
-            {metadata.leagues.map((lg) => (
-              <option key={lg} value={lg}>
-                {lg}
-              </option>
-            ))}
-          </select>
+            options={leagueOptions}
+            onChange={setLeague}
+            ariaLabel="Filter by league"
+            className="w-full sm:w-auto min-w-0"
+          />
 
-          <select
+          <SelectMenu
             value={squad}
-            onChange={(e) => setSquad(e.target.value)}
-            aria-label="Filter by club"
-            className="w-full sm:w-auto sm:max-w-[168px] min-w-0 h-11 sm:h-9 px-3 bg-surface border border-line focus:border-signal rounded-lg text-sm sm:text-xs text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60 cursor-pointer transition-colors duration-150"
-          >
-            <option value="ALL">All Clubs</option>
-            {availableSquads.map((sq) => (
-              <option key={sq} value={sq}>
-                {formatShortClubName(sq)}
-              </option>
-            ))}
-          </select>
+            options={squadOptions}
+            onChange={setSquad}
+            ariaLabel="Filter by club"
+            align="end"
+            className="w-full sm:w-auto sm:max-w-[180px] min-w-0"
+          />
 
           {isNarrowed && (
             <button
