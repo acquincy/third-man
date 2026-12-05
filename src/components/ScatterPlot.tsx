@@ -701,7 +701,7 @@ export function ScatterPlot({
 
         <div className="relative w-full md:w-[240px] lg:w-[264px] shrink-0">
           <label htmlFor={`${uid}-chart-search`} className="sr-only">
-            Highlight player or club on chart
+            Highlight player on chart
           </label>
           <Search
             className="w-4 h-4 text-ink-4 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
@@ -718,7 +718,7 @@ export function ScatterPlot({
                 onSearchChange('');
               }
             }}
-            placeholder="Highlight on chart"
+            placeholder="Highlight player"
             className="w-full h-11 md:h-9 pl-9 pr-11 md:pr-9 bg-surface border border-line hover:border-line-hover focus:border-signal rounded-lg text-base md:text-xs text-ink placeholder-ink-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/40 transition-colors duration-150"
           />
           {searchQuery.length > 0 && (

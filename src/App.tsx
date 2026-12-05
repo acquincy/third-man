@@ -185,7 +185,9 @@ export default function App() {
       document.title =
         playerA && playerB
           ? `${playerA.lastName} vs ${playerB.lastName} — VS | Third Man`
-          : 'VS | Third Man';
+          : playerA
+            ? `${playerA.lastName} — VS | Third Man`
+            : 'VS | Third Man';
     } else {
       document.title = "Third Man — Europe's Best Players";
     }
@@ -283,38 +285,12 @@ export default function App() {
   const handleCompareFromProfile = useCallback(
     (player: Player, opponent?: Player) => {
       setPlayerA(player);
-      const isGK = player.roleGroup === 'GK';
-      if (opponent && (opponent.roleGroup === 'GK') === isGK) {
-        setPlayerB(opponent);
-      } else {
-        const currentIncompatible =
-          !playerB || playerB.id === player.id || (playerB.roleGroup === 'GK') !== isGK;
-        if (currentIncompatible) {
-          const alt =
-            allPlayers.find(
-              (p) =>
-                p.id !== player.id &&
-                (isGK ? p.roleGroup === 'GK' : p.roleGroup !== 'GK') &&
-                p.roleGroup === player.roleGroup &&
-                p.minutes >= 450
-            ) ||
-            allPlayers.find(
-              (p) =>
-                p.id !== player.id &&
-                (isGK ? p.roleGroup === 'GK' : p.roleGroup !== 'GK') &&
-                p.minutes >= 450
-            ) ||
-            allPlayers.find(
-              (p) =>
-                p.id !== player.id && (isGK ? p.roleGroup === 'GK' : p.roleGroup !== 'GK')
-            );
-          if (alt) setPlayerB(alt);
-        }
-      }
+      // No opponent means the user wants to pick one inside VS; leave slot B open.
+      setPlayerB(opponent ?? null);
       selectTab('vs');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     },
-    [playerB, allPlayers, selectTab]
+    [selectTab]
   );
 
   return (
@@ -384,12 +360,11 @@ export default function App() {
                 onComparePlayer={handleCompareFromProfile}
                 matchups={matchups}
                 onOpenMatchup={handleOpenMatchup}
-                onOpenSearch={() => setSearchOpen(true)}
                 onExportCard={(payload) => setExportPayload(payload)}
               />
             )}
 
-            {activeTab === 'vs' && playerA && playerB && (
+            {activeTab === 'vs' && playerA && (
               <VsView
                 allPlayers={allPlayers}
                 playerA={playerA}

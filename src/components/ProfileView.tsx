@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronDown, Download, Scale, Search, X } from 'lucide-react';
+import { ChevronDown, Download, X } from 'lucide-react';
 import type {
   ExportCardPayload,
   ProfileHeadlineStat,
@@ -29,6 +29,7 @@ import type {
   StatMode,
 } from '../types/player';
 import { RadarPlot, type RadarAxisPoint } from './RadarPlot';
+import { VsEmblemIcon } from './VsEmblemIcon';
 
 interface ProfileViewProps {
   player: Player;
@@ -40,7 +41,6 @@ interface ProfileViewProps {
   onComparePlayer: (player: Player, opponent?: Player) => void;
   matchups: CuratedMatchup[];
   onOpenMatchup: (matchup: CuratedMatchup) => void;
-  onOpenSearch: () => void;
   onExportCard: (payload: ExportCardPayload) => void;
 }
 
@@ -267,7 +267,6 @@ export function ProfileView({
   onComparePlayer,
   matchups,
   onOpenMatchup,
-  onOpenSearch,
   onExportCard,
 }: ProfileViewProps) {
   const [mode, setMode] = useState<StatMode>('total');
@@ -611,31 +610,22 @@ export function ProfileView({
 
   return (
     <section aria-label={`Player Profile for ${player.name}`} className="space-y-5 sm:space-y-6 min-w-0">
-      {/* Top Utility Row: Mobile = Compare primary + 44px icon-only Switch & Export; Desktop unchanged */}
+      {/* Top Utility Row: Compare leads to VS with the opponent slot open; export is icon-only */}
       <div className="flex items-center justify-end gap-2">
         <button
           type="button"
-          onClick={onOpenSearch}
-          aria-label="Switch Player"
-          className="order-2 sm:order-1 inline-flex items-center justify-center gap-1.5 w-11 h-11 sm:w-auto sm:h-9 px-0 sm:px-3.5 text-xs font-medium text-ink-3 hover:text-ink bg-surface border border-line hover:border-line-strong rounded-lg transition-colors duration-150 whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
-        >
-          <Search className="w-4 h-4" strokeWidth={1.5} />
-          <span className="hidden sm:inline">Switch Player</span>
-        </button>
-
-        <button
-          type="button"
           onClick={() => onComparePlayer(player)}
-          className="order-1 sm:order-2 flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 h-11 sm:h-9 px-4 sm:px-3.5 text-xs font-medium text-signal-ink bg-signal hover:bg-signal-hover rounded-lg transition-colors duration-150 whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
+          className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 h-11 sm:h-9 px-4 sm:px-3.5 text-xs font-medium text-signal-ink bg-signal hover:bg-signal-hover rounded-lg transition-colors duration-150 whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
         >
-          <Scale className="w-4 h-4 text-signal-ink" strokeWidth={1.5} />
-          Compare Player
+          <VsEmblemIcon width={26} height={15} className="shrink-0" />
+          <span>Compare</span>
         </button>
 
         <button
           type="button"
           disabled={!exportProfile}
-          aria-label="Export Card"
+          aria-label="Export card"
+          title="Export card"
           onClick={() => {
             if (!exportProfile) return;
             onExportCard({
@@ -645,10 +635,9 @@ export function ProfileView({
               radarAxes: exportRadarAxes,
             });
           }}
-          className="order-3 inline-flex items-center justify-center gap-1.5 w-11 h-11 sm:w-auto sm:h-9 px-0 sm:px-4 text-xs font-medium text-ink bg-surface hover:bg-raised border border-line hover:border-line-strong rounded-lg transition-colors duration-150 disabled:opacity-40 whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
+          className="inline-flex items-center justify-center w-11 h-11 sm:w-9 sm:h-9 text-ink bg-surface hover:bg-raised border border-line hover:border-line-strong rounded-lg transition-colors duration-150 disabled:opacity-40 shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
         >
           <Download className="w-4 h-4" strokeWidth={1.5} />
-          <span className="hidden sm:inline">Export Card</span>
         </button>
       </div>
 

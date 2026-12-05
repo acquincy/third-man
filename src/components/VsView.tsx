@@ -22,13 +22,17 @@ import { RadarPlot, type RadarAxisPoint } from './RadarPlot';
 interface VsViewProps {
   allPlayers: Player[];
   playerA: Player;
-  playerB: Player;
+  playerB: Player | null;
   minMinutes: number;
   metricsById: Record<string, MetricDefinition>;
   onSelectPlayerA: (player: Player) => void;
   onSelectPlayerB: (player: Player) => void;
   onOpenProfile: (player: Player) => void;
   onExportCard: (payload: ExportCardPayload) => void;
+}
+
+interface VsMatchupProps extends Omit<VsViewProps, 'playerB'> {
+  playerB: Player;
 }
 
 interface SectionSpec {
@@ -183,7 +187,7 @@ function getMinutesBreakdown(player: Player): { totalPossible: number; fillPct: 
   return { totalPossible: fallbackTotal, fillPct };
 }
 
-export function VsView({
+function VsMatchupView({
   allPlayers,
   playerA,
   playerB,
@@ -193,7 +197,7 @@ export function VsView({
   onSelectPlayerB,
   onOpenProfile,
   onExportCard,
-}: VsViewProps) {
+}: VsMatchupProps) {
   const [mode, setMode] = useState<StatMode>('total');
   const [benchmarkA, setBenchmarkA] = useState<RoleBenchmark | null>(null);
   const [benchmarkB, setBenchmarkB] = useState<RoleBenchmark | null>(null);
@@ -733,10 +737,12 @@ export function VsView({
         </div>
       </div>
 
-      {/* Share Comparison Action Pill */}
+      {/* Share Comparison Action (icon-only) */}
       <div className="pt-1 flex justify-center">
         <button
           type="button"
+          aria-label="Share comparison"
+          title="Share comparison"
           onClick={() =>
             onExportCard({
               kind: 'vs',
@@ -748,10 +754,9 @@ export function VsView({
               minMinutes,
             })
           }
-          className="inline-flex items-center justify-center gap-2.5 h-11 px-5 rounded-full bg-signal hover:bg-signal-hover text-sm font-medium text-signal-ink transition-colors duration-150 whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/70"
+          className="inline-flex items-center justify-center w-11 h-11 rounded-full bg-signal hover:bg-signal-hover text-signal-ink transition-colors duration-150 shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/70"
         >
-          <Share className="w-[18px] h-[18px] text-signal-ink shrink-0" strokeWidth={1.5} />
-          <span>Share comparison</span>
+          <Share className="w-[18px] h-[18px]" strokeWidth={1.5} />
         </button>
       </div>
 
@@ -876,14 +881,167 @@ export function VsView({
   );
 }
 
+export function VsView(props: VsViewProps) {
+  if (!props.playerB) {
+    return (
+      <VsOpponentPicker
+        allPlayers={props.allPlayers}
+        playerA={props.playerA}
+        onSelectPlayerA={props.onSelectPlayerA}
+        onSelectPlayerB={props.onSelectPlayerB}
+        onOpenProfile={props.onOpenProfile}
+      />
+    );
+  }
+
+  return <VsMatchupView {...props} playerB={props.playerB} />;
+}
+
+/**
+ * Half-filled VS state: player A is locked in, slot B waits for a pick.
+ * Reached from the profile Compare action and from a cleared opponent.
+ */
+function VsOpponentPicker({
+  allPlayers,
+  playerA,
+  onSelectPlayerA,
+  onSelectPlayerB,
+  onOpenProfile,
+}: {
+  allPlayers: Player[];
+  playerA: Player;
+  onSelectPlayerA: (player: Player) => void;
+  onSelectPlayerB: (player: Player) => void;
+  onOpenProfile: (player: Player) => void;
+}) {
+  const isGK = playerA.roleGroup === 'GK';
+  const compatiblePool = useMemo(
+    () => allPlayers.filter((p) => (isGK ? p.roleGroup === 'GK' : p.roleGroup !== 'GK')),
+    [allPlayers, isGK]
+  );
+  const opponentPool = useMemo(
+    () => compatiblePool.filter((p) => p.id !== playerA.id),
+    [compatiblePool, playerA.id]
+  );
+  const minutesA = useMemo(() => getMinutesBreakdown(playerA), [playerA]);
+
+  return (
+    <section aria-label="VS Head-to-Head Comparison" className="space-y-6 min-w-0">
+      {/* Dual Player Selector: A filled, B open */}
+      <div className="bg-surface border border-line rounded-2xl p-4 sm:p-6 min-w-0">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:grid-cols-12 gap-2.5 sm:gap-4 md:gap-5 items-start md:items-center">
+          {/* Player A Selector & Identity */}
+          <div className="min-w-0 md:col-span-5 space-y-2.5 sm:space-y-3">
+            <PlayerCombobox
+              ariaLabel="Select first player"
+              selected={playerA}
+              players={compatiblePool}
+              allPlayers={allPlayers}
+              isGKMatchup={isGK}
+              onSelect={onSelectPlayerA}
+              align="left"
+            />
+            <div className="pt-0.5 sm:pt-1 min-w-0">
+              <button
+                type="button"
+                onClick={() => onOpenProfile(playerA)}
+                className="text-left group focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60 rounded-md max-w-full"
+              >
+                {playerA.firstName && (
+                  <div className="text-[11px] sm:text-xs text-ink-3 truncate">
+                    {playerA.firstName}
+                  </div>
+                )}
+                <div className="font-editorial text-2xl sm:text-3xl md:text-4xl font-medium tracking-[-0.02em] text-ink group-hover:text-signal transition-colors duration-150 leading-tight break-words">
+                  {playerA.lastName}
+                </div>
+              </button>
+              <div className="text-[11px] sm:text-xs text-ink-3 mt-1.5 sm:mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                <span className="text-ink font-medium">
+                  {formatShortClubName(playerA.squad)}
+                </span>
+                <span className="hidden sm:inline">·</span>
+                <span className="hidden sm:inline">{playerA.league}</span>
+                <span>·</span>
+                <span className="font-mono">{playerA.roleGroup}</span>
+              </div>
+
+              <div className="mt-2.5 sm:mt-3 w-full md:max-w-[240px]">
+                <div className="font-mono text-[11px] text-ink-4 tabular-nums truncate">
+                  {playerA.minutes.toLocaleString('en-US')} /{' '}
+                  {minutesA.totalPossible.toLocaleString('en-US')} min
+                </div>
+                <div className="mt-1.5 w-full h-1.5 bg-raised rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-signal rounded-full"
+                    style={{ width: `${minutesA.fillPct}%` }}
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Static VS Mark */}
+          <div className="md:col-span-2 flex items-center justify-center self-center pt-6 md:pt-0 px-0.5">
+            <div
+              aria-hidden="true"
+              className="font-editorial text-base sm:text-2xl md:text-3xl font-medium tracking-[-0.02em] text-ink-2 select-none text-center"
+            >
+              VS
+            </div>
+          </div>
+
+          {/* Player B Empty Slot */}
+          <div className="min-w-0 md:col-span-5 space-y-2.5 sm:space-y-3 text-right">
+            <PlayerCombobox
+              ariaLabel="Select second player"
+              selected={null}
+              placeholder="Select player"
+              players={opponentPool}
+              allPlayers={allPlayers}
+              isGKMatchup={isGK}
+              onSelect={onSelectPlayerB}
+              align="right"
+            />
+            <div className="pt-0.5 sm:pt-1 min-w-0">
+              <p className="font-editorial text-2xl sm:text-3xl md:text-4xl font-medium tracking-[-0.02em] text-ink-4 leading-tight">
+                Opponent
+              </p>
+              <p className="text-[11px] sm:text-xs text-ink-4 mt-1.5 sm:mt-2 leading-relaxed">
+                Choose a {ROLE_SINGULAR[playerA.roleGroup]} to compare.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {isGK && (
+          <p className="mt-4 pt-3 border-t border-line-soft text-xs text-ink-4 text-center">
+            Goalkeepers can only be compared with goalkeepers
+          </p>
+        )}
+      </div>
+
+      {/* Prompt until the matchup is complete */}
+      <div className="bg-surface border border-line rounded-2xl px-6 py-12 sm:py-16 text-center">
+        <p className="text-sm font-medium text-ink">Choose an opponent</p>
+        <p className="text-xs text-ink-3 mt-1.5 max-w-sm mx-auto leading-relaxed">
+          Pick a second player above to unlock the head-to-head stats, the radar overlay and
+          the shareable card.
+        </p>
+      </div>
+    </section>
+  );
+}
+
 interface PlayerComboboxProps {
   ariaLabel: string;
-  selected: Player;
+  selected: Player | null;
   players: Player[];
   allPlayers: Player[];
   isGKMatchup: boolean;
   onSelect: (player: Player) => void;
   align: 'left' | 'right';
+  placeholder?: string;
 }
 
 function PlayerCombobox({
@@ -894,6 +1052,7 @@ function PlayerCombobox({
   isGKMatchup,
   onSelect,
   align,
+  placeholder = 'Select player',
 }: PlayerComboboxProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -952,12 +1111,20 @@ function PlayerCombobox({
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="w-full h-11 sm:h-9 flex items-center justify-between gap-2 px-2.5 sm:px-3 bg-raised border border-line hover:border-line-strong rounded-lg text-xs transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
+        className={`w-full h-11 sm:h-9 flex items-center justify-between gap-2 px-2.5 sm:px-3 border rounded-lg text-xs transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60 ${
+          selected
+            ? 'bg-raised border-line hover:border-line-strong'
+            : 'bg-sunken border-dashed border-line-strong hover:border-signal/60'
+        }`}
         aria-expanded={open}
         aria-label={ariaLabel}
       >
-        <span className="text-ink font-medium truncate flex-1 min-w-0 text-left">
-          {selected.name}
+        <span
+          className={`font-medium truncate flex-1 min-w-0 text-left ${
+            selected ? 'text-ink' : 'text-ink-3'
+          }`}
+        >
+          {selected ? selected.name : placeholder}
         </span>
         <ChevronDown className="w-4 h-4 text-ink-3 shrink-0" strokeWidth={1.5} />
       </button>
@@ -997,7 +1164,7 @@ function PlayerCombobox({
                       setOpen(false);
                     }}
                     className={`w-full min-h-[48px] sm:min-h-0 px-3 py-2.5 text-left hover:bg-raised transition-colors duration-150 ${
-                      p.id === selected.id ? 'bg-raised' : ''
+                      p.id === selected?.id ? 'bg-raised' : ''
                     }`}
                   >
                     <div className="text-xs font-medium text-ink truncate">{p.name}</div>
