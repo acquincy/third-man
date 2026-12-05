@@ -1,7 +1,8 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { ChevronDown, Info } from 'lucide-react';
+import { Info } from 'lucide-react';
 import { formatShortClubName } from '../lib/csvAdapter';
 import type { Player } from '../types/player';
+import { SelectMenu, type SelectOption } from './SelectMenu';
 
 export type ScatterPresetId =
   | 'scorers_creators'
@@ -145,6 +146,34 @@ export const SCATTER_PRESETS: Record<ScatterPresetId, ScatterPresetConfig> = {
     },
   },
 };
+
+const PRESET_OPTIONS: SelectOption<ScatterPresetId>[] = [
+  {
+    value: 'scorers_creators',
+    label: 'Scorers vs Creators',
+    description: 'Goals vs assists',
+  },
+  {
+    value: 'shooting',
+    label: 'Shooting',
+    description: 'Shots vs goals',
+  },
+  {
+    value: 'defensive',
+    label: 'Defensive work',
+    description: 'Tackles won vs interceptions',
+  },
+  {
+    value: 'gk_saves_pct',
+    label: 'Goalkeepers · Saves',
+    description: 'Saves vs save %',
+  },
+  {
+    value: 'gk_clean_sheets',
+    label: 'Goalkeepers · Clean sheets',
+    description: 'Clean sheets vs save %',
+  },
+];
 
 const DOT_YELLOW = '#F5D500';
 
@@ -655,27 +684,13 @@ export function ScatterPlot({
       {/* Chart Header: Preset Dropdown, Top-N Label & Role Legend */}
       <div className="px-4 sm:px-5 py-3.5 border-b border-line bg-sunken flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3 w-full md:w-auto min-w-0">
-          <div className="relative inline-flex items-center w-full sm:w-auto max-w-full min-w-0">
-            <label htmlFor="scatter-preset-select" className="sr-only">
-              Scatter plot preset
-            </label>
-            <select
-              id="scatter-preset-select"
-              value={preset}
-              onChange={(e) => onPresetChange(e.target.value as ScatterPresetId)}
-              className="appearance-none w-full sm:w-auto max-w-full min-w-0 h-11 sm:h-9 pl-3 pr-8 bg-surface border border-line hover:border-line-hover focus:border-signal rounded-lg text-xs font-medium text-ink cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60 transition-colors truncate"
-            >
-              <option value="scorers_creators">Scorers vs Creators (Goals vs Assists)</option>
-              <option value="shooting">Shooting (Shots vs Goals)</option>
-              <option value="defensive">Defensive work (Tackles vs Interceptions)</option>
-              <option value="gk_saves_pct">Goalkeepers (Saves vs Save %)</option>
-              <option value="gk_clean_sheets">Goalkeepers (Clean Sheets vs Save %)</option>
-            </select>
-            <ChevronDown
-              className="w-3.5 h-3.5 text-ink-3 absolute right-2.5 pointer-events-none"
-              strokeWidth={1.5}
-            />
-          </div>
+          <SelectMenu
+            value={preset}
+            options={PRESET_OPTIONS}
+            onChange={onPresetChange}
+            ariaLabel="Chart preset"
+            className="w-full sm:w-auto max-w-full min-w-0"
+          />
 
           <span className="text-xs text-ink-4 font-mono tabular-nums">
             {scopeLabel}
