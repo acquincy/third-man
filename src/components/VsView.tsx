@@ -11,7 +11,6 @@ import { formatShortClubName } from '../lib/csvAdapter';
 import { computePercentileRank, getMetricValue } from '../lib/statsEngine';
 import { getRoleBenchmarks } from '../services/playerRepository';
 import type {
-  CuratedMatchup,
   MetricDefinition,
   Player,
   RoleBenchmark,
@@ -24,7 +23,6 @@ interface VsViewProps {
   allPlayers: Player[];
   playerA: Player;
   playerB: Player;
-  matchups: CuratedMatchup[];
   minMinutes: number;
   metricsById: Record<string, MetricDefinition>;
   onSelectPlayerA: (player: Player) => void;
@@ -189,7 +187,6 @@ export function VsView({
   allPlayers,
   playerA,
   playerB,
-  matchups,
   minMinutes,
   metricsById,
   onSelectPlayerA,
@@ -424,14 +421,6 @@ export function VsView({
 
   const minutesA = useMemo(() => getMinutesBreakdown(playerA), [playerA]);
   const minutesB = useMemo(() => getMinutesBreakdown(playerB), [playerB]);
-
-  const handleApplyPreset = (m: CuratedMatchup) => {
-    const foundA = allPlayers.find((p) => p.id === m.playerAId);
-    const foundB = allPlayers.find((p) => p.id === m.playerBId);
-    if (foundA) onSelectPlayerA(foundA);
-    if (foundB) onSelectPlayerB(foundB);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
 
   return (
     <section aria-label="VS Head-to-Head Comparison" className="space-y-6 min-w-0">
@@ -765,36 +754,6 @@ export function VsView({
           <span>Share comparison</span>
         </button>
       </div>
-
-      {/* Recommended Matchups at Bottom of Page */}
-      {matchups.length > 0 && (
-        <div className="pt-1">
-          <h2 className="text-[11px] font-medium text-ink-4 mb-3">
-            Recommended matchups
-          </h2>
-          <div className="flex flex-wrap items-center gap-2">
-            {matchups.map((m) => {
-              const isActive =
-                (playerA.id === m.playerAId && playerB.id === m.playerBId) ||
-                (playerA.id === m.playerBId && playerB.id === m.playerAId);
-              return (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => handleApplyPreset(m)}
-                  className={`min-h-[44px] sm:min-h-0 px-3.5 py-1.5 text-xs font-medium rounded-full border transition-colors duration-150 whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60 ${
-                    isActive
-                      ? 'bg-signal/14 border-signal/50 text-ink'
-                      : 'bg-surface border-line text-ink-3 hover:text-ink hover:border-line-strong'
-                  }`}
-                >
-                  {m.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
 
       {/* Portal Popover / Mobile Centered Modal for "?" Explanations */}
       {activePopover &&

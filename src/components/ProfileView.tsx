@@ -19,6 +19,7 @@ import {
   type CompareAgainstGroups,
 } from '../services/playerRepository';
 import type {
+  CuratedMatchup,
   MetricDefinition,
   MetricEvaluation,
   PercentileProfile,
@@ -37,6 +38,8 @@ interface ProfileViewProps {
   hasXA?: boolean;
   onOpenProfile: (player: Player) => void;
   onComparePlayer: (player: Player, opponent?: Player) => void;
+  matchups: CuratedMatchup[];
+  onOpenMatchup: (matchup: CuratedMatchup) => void;
   onOpenSearch: () => void;
   onExportCard: (payload: ExportCardPayload) => void;
 }
@@ -262,6 +265,8 @@ export function ProfileView({
   metricsById,
   onOpenProfile,
   onComparePlayer,
+  matchups,
+  onOpenMatchup,
   onOpenSearch,
   onExportCard,
 }: ProfileViewProps) {
@@ -297,6 +302,17 @@ export function ProfileView({
       return true;
     });
   }, [compareGroups]);
+
+  // Surface the player's own role first so the duels stay like-for-like.
+  const recommendedMatchups = useMemo(
+    () =>
+      [...matchups].sort((a, b) => {
+        const aOwn = a.roleGroup === player.roleGroup ? 0 : 1;
+        const bOwn = b.roleGroup === player.roleGroup ? 0 : 1;
+        return aOwn - bOwn;
+      }),
+    [matchups, player.roleGroup]
+  );
 
   useEffect(() => {
     const mq = window.matchMedia('(max-width: 639px)');
@@ -1044,6 +1060,26 @@ export function ProfileView({
                     />
                   </div>
                 </button>
+
+                {recommendedMatchups.length > 0 && (
+                  <div className="px-5 sm:px-6 py-3 border-t border-line">
+                    <h3 className="text-[11px] font-medium text-ink-4 mb-2">
+                      Recommended matchups
+                    </h3>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {recommendedMatchups.map((matchup) => (
+                        <button
+                          key={matchup.id}
+                          type="button"
+                          onClick={() => onOpenMatchup(matchup)}
+                          className="min-h-[44px] sm:min-h-0 px-3.5 py-1.5 text-xs font-medium rounded-full border border-line bg-sunken text-ink-3 hover:text-ink hover:border-line-strong transition-colors duration-150 whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
+                        >
+                          {matchup.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 {compareOpen && (
                   <div

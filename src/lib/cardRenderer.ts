@@ -189,7 +189,7 @@ function drawFooter(
   ctx.fillStyle = COLORS.muted;
   ctx.textAlign = 'left';
   ctx.fillText(
-    `2026/27 TOP-5 EUROPEAN LEAGUES  ·  ${mode === 'per90' ? 'PER 90' : 'SEASON TOTALS'}  ·  MIN ${minMinutes} MINS`,
+    `2026/27  ·  ${mode === 'per90' ? 'PER 90' : 'SEASON TOTALS'}  ·  MIN ${minMinutes} MINS`,
     padX,
     footerY
   );
@@ -940,7 +940,7 @@ function renderVsCard(
   ctx.fillStyle = COLORS.muted;
   ctx.textAlign = 'left';
   ctx.fillText(
-    `2026/27 TOP-5 EUROPEAN LEAGUES  ·  ${mode === 'per90' ? 'PER 90' : 'SEASON TOTALS'}`,
+    `2026/27  ·  ${mode === 'per90' ? 'PER 90' : 'SEASON TOTALS'}`,
     padX,
     footerY
   );

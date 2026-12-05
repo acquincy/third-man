@@ -18,7 +18,7 @@ import type {
 } from '../types/player';
 
 const CSV_DATASET_URL = '/assets/aistudio/players_data-2026_2027_8f2702d4.csv';
-const SEASON_LABEL = '2026/27 Season · Top-5 European Leagues';
+const SEASON_LABEL = '2026/27 Season';
 
 let datasetPromise: Promise<ParsedDataset> | null = null;
 const benchmarkCache = new Map<string, RoleBenchmark>();
@@ -220,104 +220,108 @@ export async function getFilterMetadata(): Promise<FilterMetadata> {
  * Replace with curated_matchups table or top-ranked RPC query.
  */
 export async function getCuratedMatchups(): Promise<CuratedMatchup[]> {
-  const { players } = await loadDataset();
+  const { players, metricsById } = await loadDataset();
+  const minSample = 450;
+  const used = new Set<string>();
 
-  const findByName = (target: string): Player | undefined =>
-    players.find((p) => p.name.toLowerCase() === target.toLowerCase() && p.minutes >= 450);
-
-  const matchups: CuratedMatchup[] = [];
-
-  // 1. Top Forwards clash
-  const raphinha = findByName('Raphinha');
-  const mbappe = findByName('Kylian Mbappé');
-  const haaland = findByName('Erling Haaland');
-  const yamal = findByName('Lamine Yamal');
-  const kane = findByName('Harry Kane');
-
-  if (raphinha && mbappe) {
-    matchups.push({
-      id: 'raphinha-mbappe',
-      label: 'Raphinha vs Mbappé',
-      subtitle: 'La Liga Scoring Leaders · FWD',
-      roleGroup: 'FWD',
-      playerAId: raphinha.id,
-      playerBId: mbappe.id,
-    });
-  }
-
-  if (mbappe && haaland) {
-    matchups.push({
-      id: 'mbappe-haaland',
-      label: 'Mbappé vs Haaland',
-      subtitle: 'Striker Output Benchmark · FWD',
-      roleGroup: 'FWD',
-      playerAId: mbappe.id,
-      playerBId: haaland.id,
-    });
-  }
-
-  if (yamal && kane) {
-    matchups.push({
-      id: 'yamal-kane',
-      label: 'Lamine Yamal vs Kane',
-      subtitle: 'Top Creators · 8 Assists Each',
-      roleGroup: 'WNG/AM',
-      playerAId: yamal.id,
-      playerBId: kane.id,
-    });
-  }
-
-  // Dynamic top-2 Midfielders by npG+A (min 450 mins)
-  const topMids = players
-    .filter((p) => p.roleGroup === 'MID' && p.minutes >= 450)
-    .sort((a, b) => (b.metrics['G+A'] ?? 0) - (a.metrics['G+A'] ?? 0));
-  if (topMids.length >= 2) {
-    matchups.push({
-      id: 'top-mids',
-      label: `${topMids[0].lastName} vs ${topMids[1].lastName}`,
-      subtitle: 'Midfield Engine Duel · MID',
-      roleGroup: 'MID',
-      playerAId: topMids[0].id,
-      playerBId: topMids[1].id,
-    });
-  }
-
-  // Dynamic top-2 Defenders by TklW + Int (min 450 mins)
-  const topDefs = players
-    .filter((p) => p.roleGroup === 'DEF' && p.minutes >= 450)
-    .sort(
-      (a, b) =>
-        (b.metrics['TklW'] ?? 0) +
-        (b.metrics['Int'] ?? 0) -
-        ((a.metrics['TklW'] ?? 0) + (a.metrics['Int'] ?? 0))
+  const pools = new Map<RoleGroup, Player[]>();
+  for (const role of ['FWD', 'WNG/AM', 'MID', 'DEF', 'GK'] as RoleGroup[]) {
+    pools.set(
+      role,
+      players.filter((p) => p.roleGroup === role && p.minutes >= minSample)
     );
-  if (topDefs.length >= 2) {
-    matchups.push({
-      id: 'top-defs',
-      label: `${topDefs[0].lastName} vs ${topDefs[1].lastName}`,
-      subtitle: 'Ball-Winning Defenders · DEF',
-      roleGroup: 'DEF',
-      playerAId: topDefs[0].id,
-      playerBId: topDefs[1].id,
-    });
   }
 
-  // Dynamic top-2 Goalkeepers by Saves & Save% (min 450 mins)
-  const topGks = players
-    .filter((p) => p.roleGroup === 'GK' && p.minutes >= 450)
-    .sort((a, b) => (b.metrics['Save%'] ?? 0) - (a.metrics['Save%'] ?? 0));
-  if (topGks.length >= 2) {
-    matchups.push({
-      id: 'top-gks',
-      label: `${topGks[0].lastName} vs ${topGks[1].lastName}`,
-      subtitle: 'Shot-Stopping Leaders · GK',
-      roleGroup: 'GK',
-      playerAId: topGks[0].id,
-      playerBId: topGks[1].id,
-    });
-  }
+  // "Jr." / "III" are suffixes, not surnames — keep the label readable.
+  const displaySurname = (p: Player): string => {
+    const parts = p.name.trim().split(/\s+/);
+    const suffixes = new Set(['jr.', 'jr', 'sr.', 'sr', 'ii', 'iii', 'iv']);
+    const last = parts[parts.length - 1]?.toLowerCase() ?? '';
+    if (parts.length > 1 && suffixes.has(last)) return parts[parts.length - 2];
+    return p.lastName;
+  };
 
-  return matchups;
+  // Each matchup pairs two players in the same role and picks the peer whose
+  // per-90 profile is closest to the anchor, so the comparison is like-for-like.
+  const buildMatchup = async (
+    role: RoleGroup,
+    preferredName?: string
+  ): Promise<CuratedMatchup | null> => {
+    const available = (pools.get(role) ?? []).filter((p) => !used.has(p.id));
+    if (available.length < 2) return null;
+
+    const ranked = [...available].sort(
+      (a, b) => getRolePerformanceScore(b) - getRolePerformanceScore(a)
+    );
+    const anchor =
+      (preferredName ? available.find((p) => p.name === preferredName) : undefined) ??
+      ranked[0];
+
+    // Only consider the role's strongest profiles as peers, so a "recommended"
+    // duel stays a genuine top-of-role comparison rather than a statistical curio.
+    const peerPool = ranked.slice(0, 12).filter((p) => p.id !== anchor.id);
+
+    const benchmark = await getRoleBenchmarks(role, minSample, 'per90');
+    const axes = ROLE_SIMILARITY_AXES[role]
+      .map((id) => metricsById[id])
+      .filter((m): m is MetricDefinition => Boolean(m));
+
+    const targetPcts = axes.map((metric) =>
+      computePercentileRank(
+        getMetricValue(anchor, metric, 'per90'),
+        benchmark.distributions[metric.id] || [],
+        metric.lowerIsBetter
+      )
+    );
+    const targetScore = getRolePerformanceScore(anchor);
+
+    const peer = peerPool
+      .map((cand) => {
+        let diffSum = 0;
+        let count = 0;
+        for (let i = 0; i < axes.length; i++) {
+          const targetPct = targetPcts[i];
+          if (targetPct === null) continue;
+          const candidatePct = computePercentileRank(
+            getMetricValue(cand, axes[i], 'per90'),
+            benchmark.distributions[axes[i].id] || [],
+            axes[i].lowerIsBetter
+          );
+          if (candidatePct === null) continue;
+          diffSum += Math.abs(targetPct - candidatePct);
+          count++;
+        }
+        const meanPctDiff = count > 0 ? diffSum / count : 50;
+        const outputGap = Math.abs(getRolePerformanceScore(cand) - targetScore) * 0.45;
+        return { player: cand, distance: meanPctDiff + outputGap };
+      })
+      .sort((a, b) => a.distance - b.distance)[0]?.player;
+
+    if (!peer) return null;
+
+    used.add(anchor.id);
+    used.add(peer.id);
+
+    return {
+      id: `${role.toLowerCase().replace(/[^a-z]+/g, '-')}-${anchor.id}-${peer.id}`,
+      label: `${displaySurname(anchor)} vs ${displaySurname(peer)}`,
+      subtitle: `Closest profile in role · ${role}`,
+      roleGroup: role,
+      playerAId: anchor.id,
+      playerBId: peer.id,
+    };
+  };
+
+  const candidates = [
+    await buildMatchup('FWD', 'Kylian Mbappé'),
+    await buildMatchup('FWD'),
+    await buildMatchup('WNG/AM', 'Lamine Yamal'),
+    await buildMatchup('MID'),
+    await buildMatchup('DEF'),
+    await buildMatchup('GK'),
+  ];
+
+  return candidates.filter((m): m is CuratedMatchup => m !== null);
 }
 
 /**

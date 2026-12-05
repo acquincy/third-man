@@ -264,6 +264,19 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [compareTray, allPlayers, selectTab]);
 
+  const handleOpenMatchup = useCallback(
+    (matchup: CuratedMatchup) => {
+      const a = allPlayers.find((p) => p.id === matchup.playerAId);
+      const b = allPlayers.find((p) => p.id === matchup.playerBId);
+      if (!a || !b) return;
+      setPlayerA(a);
+      setPlayerB(b);
+      selectTab('vs');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [allPlayers, selectTab]
+  );
+
   const handleCompareFromProfile = useCallback(
     (player: Player, opponent?: Player) => {
       setPlayerA(player);
@@ -383,6 +396,8 @@ export default function App() {
                 hasXA={hasXA}
                 onOpenProfile={handleOpenProfile}
                 onComparePlayer={handleCompareFromProfile}
+                matchups={matchups}
+                onOpenMatchup={handleOpenMatchup}
                 onOpenSearch={() => setSearchOpen(true)}
                 onExportCard={(payload) => setExportPayload(payload)}
               />
@@ -393,7 +408,6 @@ export default function App() {
                 allPlayers={allPlayers}
                 playerA={playerA}
                 playerB={playerB}
-                matchups={matchups}
                 minMinutes={minMinutes}
                 metricsById={metricsById}
                 onSelectPlayerA={setPlayerA}
@@ -408,11 +422,8 @@ export default function App() {
 
       {/* Quiet Editorial Footer */}
       <footer className="border-t border-line pt-4 pb-[calc(5.25rem+max(1rem,env(safe-area-inset-bottom)))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:px-6 text-xs text-ink-4">
-        <div className="max-w-[1360px] mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+        <div className="max-w-[1360px] mx-auto">
           <span>Third Man · 2026/27 season</span>
-          <span className="font-mono tabular-nums">
-            Top-5 European leagues · {metadata?.totalPlayers.toLocaleString('en-US')} players
-          </span>
         </div>
       </footer>
 
