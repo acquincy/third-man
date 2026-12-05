@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Info } from 'lucide-react';
+import { Info, Search, X } from 'lucide-react';
 import { formatShortClubName } from '../lib/csvAdapter';
 import type { Player } from '../types/player';
 import { SelectMenu, type SelectOption } from './SelectMenu';
@@ -207,6 +207,7 @@ interface ScatterPlotProps {
   preset: ScatterPresetId;
   onPresetChange: (preset: ScatterPresetId) => void;
   searchQuery: string;
+  onSearchChange: (value: string) => void;
   compareTray: Player[];
   onToggleCompare: (player: Player) => void;
   suppressTooltip?: boolean;
@@ -266,6 +267,7 @@ export function ScatterPlot({
   preset,
   onPresetChange,
   searchQuery,
+  onSearchChange,
   compareTray,
   onToggleCompare,
   suppressTooltip = false,
@@ -695,6 +697,40 @@ export function ScatterPlot({
           <span className="text-xs text-ink-4 font-mono tabular-nums">
             {scopeLabel}
           </span>
+        </div>
+
+        <div className="relative w-full md:w-[240px] lg:w-[264px] shrink-0">
+          <label htmlFor={`${uid}-chart-search`} className="sr-only">
+            Highlight player or club on chart
+          </label>
+          <Search
+            className="w-4 h-4 text-ink-4 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+            strokeWidth={1.5}
+          />
+          <input
+            id={`${uid}-chart-search`}
+            type="text"
+            value={searchQuery}
+            onChange={(e) => onSearchChange(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape' && searchQuery.length > 0) {
+                e.stopPropagation();
+                onSearchChange('');
+              }
+            }}
+            placeholder="Highlight on chart"
+            className="w-full h-11 md:h-9 pl-9 pr-11 md:pr-9 bg-surface border border-line hover:border-line-hover focus:border-signal rounded-lg text-base md:text-xs text-ink placeholder-ink-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/40 transition-colors duration-150"
+          />
+          {searchQuery.length > 0 && (
+            <button
+              type="button"
+              onClick={() => onSearchChange('')}
+              aria-label="Clear chart highlight"
+              className="absolute right-0 top-0 inline-flex h-11 w-11 md:h-9 md:w-9 items-center justify-center rounded-r-lg text-ink-4 hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
+            >
+              <X className="w-3.5 h-3.5" strokeWidth={1.5} />
+            </button>
+          )}
         </div>
 
       </div>

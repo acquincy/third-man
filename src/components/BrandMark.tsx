@@ -9,6 +9,7 @@ import {
 interface BrandMarkProps {
   onClick?: () => void;
   showWordmark?: boolean;
+  wordmarkClassName?: string;
 }
 
 export function ThirdManWordmark({ className = '' }: { className?: string }) {
@@ -29,7 +30,11 @@ export function ThirdManWordmark({ className = '' }: { className?: string }) {
   );
 }
 
-export function BrandMark({ onClick, showWordmark = true }: BrandMarkProps) {
+export function BrandMark({
+  onClick,
+  showWordmark = true,
+  wordmarkClassName = 'h-[16px] w-[96px]',
+}: BrandMarkProps) {
   return (
     <button
       type="button"
@@ -51,7 +56,9 @@ export function BrandMark({ onClick, showWordmark = true }: BrandMarkProps) {
         ))}
       </svg>
       {showWordmark && (
-        <ThirdManWordmark className="h-[16px] w-[96px] shrink-0 text-ink group-hover:text-white transition-colors duration-150" />
+        <ThirdManWordmark
+          className={`${wordmarkClassName} shrink-0 text-ink group-hover:text-white transition-colors duration-150`}
+        />
       )}
     </button>
   );

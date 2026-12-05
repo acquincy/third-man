@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Search } from 'lucide-react';
 import { BottomDockNav } from './components/BottomDockNav';
-import { BrandMark, ThirdManWordmark } from './components/BrandMark';
+import { BrandMark } from './components/BrandMark';
 import { CommandSearchModal } from './components/CommandSearchModal';
 import { ExportCardModal } from './components/ExportCardModal';
 import { IndexView } from './components/IndexView';
@@ -28,6 +28,9 @@ const TAB_PATH: Record<ActiveTab, string> = {
   profile: '/profile',
   vs: '/vs',
 };
+
+const IS_MAC =
+  typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/i.test(navigator.platform);
 
 function parseTabFromLocation(): {
   tab: ActiveTab;
@@ -318,45 +321,28 @@ export default function App() {
     <div className="min-h-screen bg-canvas text-ink flex flex-col">
       {/* Compact Sticky Editorial Navigation Bar */}
       <header className="sticky top-0 z-30 pt-[env(safe-area-inset-top)] bg-canvas border-b border-line">
-        <div className="max-w-[1360px] mx-auto h-16 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:px-6 flex items-center justify-between gap-2 sm:gap-4">
-          {/* Left: Three-Man Logo Mark */}
-          <BrandMark onClick={() => selectTab('index')} showWordmark={false} />
+        <div className="max-w-[1360px] mx-auto h-16 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:px-6 flex items-center justify-between gap-3">
+          {/* Left: Logo + Wordmark lockup */}
+          <BrandMark
+            onClick={() => selectTab('index')}
+            wordmarkClassName="h-[18px] w-[108px] sm:h-[22px] sm:w-[132px] md:h-[24px] md:w-[144px]"
+          />
 
-          {/* Center: THIRD MAN Title running across the title bar (desktop & mobile) */}
-          <div className="flex-1 min-w-0 flex items-center gap-2.5 sm:gap-5">
-            <span
-              className="flex-1 min-w-[8px] h-px bg-gradient-to-r from-transparent via-line to-line-strong"
-              aria-hidden="true"
-            />
-            <button
-              type="button"
-              onClick={(e) => {
-                if (e.detail > 0) e.currentTarget.blur();
-                selectTab('index');
-              }}
-              aria-label="Third Man — return to Index"
-              className="shrink-0 min-h-[44px] inline-flex items-center justify-center px-1 rounded-lg text-ink hover:text-white transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/70"
-            >
-              <ThirdManWordmark className="h-[21px] w-[126px] sm:h-[26px] sm:w-[156px] md:h-[28px] md:w-[168px]" />
-            </button>
-            <span
-              className="flex-1 min-w-[8px] h-px bg-gradient-to-l from-transparent via-line to-line-strong"
-              aria-hidden="true"
-            />
-          </div>
-
-          {/* Right: Search Trigger (icon-only below 640px, 44px tap target) */}
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => setSearchOpen(true)}
-              className="inline-flex items-center justify-center gap-2 w-11 h-11 sm:w-auto sm:h-9 sm:px-3.5 bg-surface hover:bg-raised border border-line hover:border-line-strong rounded-full text-xs font-medium text-ink transition-colors duration-150 whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
-              aria-label="Search players"
-            >
-              <Search className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-ink-3" strokeWidth={1.5} />
-              <span className="hidden sm:inline">Search</span>
-            </button>
-          </div>
+          {/* Right: Search Trigger (44px icon on mobile, command field from 640px up) */}
+          <button
+            type="button"
+            onClick={() => setSearchOpen(true)}
+            className="group inline-flex items-center justify-center sm:justify-start gap-2 w-11 h-11 sm:w-[212px] md:w-[264px] sm:h-9 pl-0 sm:pl-3 pr-0 sm:pr-2 bg-surface hover:bg-raised border border-line hover:border-line-strong rounded-full text-xs font-medium text-ink transition-colors duration-150 whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
+            aria-label="Search players"
+          >
+            <Search className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-ink-3" strokeWidth={1.5} />
+            <span className="hidden sm:inline flex-1 text-left text-ink-3 group-hover:text-ink-2 transition-colors duration-150">
+              Search players
+            </span>
+            <kbd className="hidden md:inline-flex h-5 items-center rounded border border-line-strong bg-canvas px-1.5 font-mono text-[10px] leading-none text-ink-4">
+              {IS_MAC ? '⌘K' : 'Ctrl K'}
+            </kbd>
+          </button>
         </div>
       </header>
 

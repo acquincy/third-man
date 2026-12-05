@@ -3,7 +3,6 @@ import {
   ArrowRight,
   RotateCcw,
   Scale,
-  Search,
   X,
 } from 'lucide-react';
 import { formatShortClubName } from '../lib/csvAdapter';
@@ -283,6 +282,7 @@ export function IndexView({
             aria-valuenow={metadata.seasonProgress.pct}
             aria-valuemin={0}
             aria-valuemax={100}
+            aria-valuetext={`${metadata.seasonProgress.pct}% of the season elapsed, August 2026 to May 2027`}
             className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full border border-line bg-sunken"
           >
             <div
@@ -290,10 +290,10 @@ export function IndexView({
               style={{ width: `${metadata.seasonProgress.pct}%` }}
             />
           </div>
-          <p className="mt-1.5 font-mono text-[11px] tabular-nums text-ink-4">
-            {metadata.seasonProgress.matchesPlayed.toLocaleString('en-US')} of{' '}
-            {metadata.seasonProgress.matchesScheduled.toLocaleString('en-US')} matches played
-          </p>
+          <div className="mt-1.5 flex items-center justify-between font-mono text-[10px] tabular-nums text-ink-4 sm:text-[11px]">
+            <span>Aug &rsquo;26</span>
+            <span>May &rsquo;27</span>
+          </div>
         </div>
         {subtitleCountLabel && (
           <p className="text-xs text-ink font-mono tabular-nums mt-1">
@@ -302,23 +302,8 @@ export function IndexView({
         )}
       </div>
 
-      {/* Filter Toolbar (Search full width on mobile; League & Club equal width row below) */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-        <div className="relative w-full sm:flex-1 sm:max-w-xs min-w-0">
-          <Search
-            className="w-4 h-4 text-ink-4 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-            strokeWidth={1.5}
-          />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Highlight on chart"
-            aria-label="Highlight player or club on chart"
-            className="w-full h-11 sm:h-9 pl-9 pr-3 bg-surface border border-line focus:border-signal rounded-lg text-base sm:text-xs text-ink placeholder-ink-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/40 transition-colors duration-150"
-          />
-        </div>
-
+      {/* Filter Toolbar (League & Club) */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-end gap-2">
         <div className="grid grid-cols-2 sm:flex sm:flex-nowrap items-center gap-2 min-w-0">
           <SelectMenu
             value={league}
@@ -539,6 +524,7 @@ export function IndexView({
             preset={scatterPreset}
             onPresetChange={setScatterPreset}
             searchQuery={search}
+            onSearchChange={setSearch}
             compareTray={compareTray}
             onToggleCompare={onToggleCompare}
             suppressTooltip={isPointerOverTray}
