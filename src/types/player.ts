@@ -29,6 +29,8 @@ export interface Player {
   nineties: number;
   /** Numeric metrics parsed strictly from columns existing in the source CSV (null if missing/blank). */
   metrics: Record<string, number | null>;
+  /** Same-origin URL of the player's scraped headshot, or null when none was found. */
+  headshotUrl: string | null;
 }
 
 export interface MetricDefinition {

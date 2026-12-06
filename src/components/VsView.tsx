@@ -8,6 +8,7 @@ import {
   type VsRadarAxis,
 } from '../lib/cardRenderer';
 import { formatShortClubName } from '../lib/csvAdapter';
+import { posterFields, resultHeadline } from '../lib/poster';
 import { computePercentileRank, getMetricValue } from '../lib/statsEngine';
 import { getRoleBenchmarks } from '../services/playerRepository';
 import type {
@@ -17,6 +18,9 @@ import type {
   RoleGroup,
   StatMode,
 } from '../types/player';
+import { ClubBadge } from './ClubBadge';
+import { PlayerAvatar } from './PlayerAvatar';
+import { CopyLinkButton, PosterCutout, useCountUp } from './Poster';
 import { RadarPlot, type RadarAxisPoint } from './RadarPlot';
 
 interface VsViewProps {
@@ -73,32 +77,54 @@ const PLAIN_METRIC_LABELS: Record<string, string> = {
   goalsConceded: 'Goals conceded',
   cleanSheets: 'Clean sheets',
   csPct: 'Clean sheet %',
+  xgot: 'Expected goals on target',
+  bigChancesMissed: 'Big chances missed',
+  touchesInBox: 'Touches in opposition box',
+  dribbles: 'Successful dribbles',
+  dribblePct: 'Dribble success',
+  keyPasses: 'Chances created',
+  bigChancesCreated: 'Big chances created',
+  lineBreakingPasses: 'Line-breaking passes',
+  passesCompleted: 'Accurate passes',
+  passPct: 'Pass accuracy',
+  longBalls: 'Accurate long balls',
+  tackles: 'Tackles',
+  clearances: 'Clearances',
+  blocks: 'Blocks',
+  recoveries: 'Recoveries',
+  defensiveActions: 'Defensive actions',
+  possWonFinalThird: 'Possession won in final third',
+  goalsPrevented: 'Goals prevented',
+  highClaims: 'High claims',
+  sweeperActions: 'Sweeper actions',
+  rating: 'FotMob rating',
 };
 
 const OUTFIELD_SECTIONS: SectionSpec[] = [
   {
     id: 'scoring',
     title: 'Scoring',
-    metricIds: ['goals', 'npGoals', 'goalContrib', 'npGoalContrib', 'xg'],
+    metricIds: ['goals', 'npGoals', 'goalContrib', 'npGoalContrib', 'xg', 'touchesInBox', 'dribbles'],
   },
   {
     id: 'shooting',
     title: 'Shooting',
-    metricIds: ['shots', 'shotsOnTarget', 'sotPct', 'goalsPerShot'],
+    metricIds: ['shots', 'shotsOnTarget', 'sotPct', 'goalsPerShot', 'xgot'],
   },
   {
     id: 'creating',
     title: 'Creating',
-    metricIds: ['assists', 'crosses', 'foulsDrawn', 'xa'],
+    metricIds: ['assists', 'xa', 'keyPasses', 'bigChancesCreated', 'passPct', 'crosses', 'foulsDrawn'],
   },
   {
     id: 'defending',
     title: 'Defending',
-    metricIds: ['tacklesWon', 'interceptions', 'tklPlusInt'],
+    metricIds: ['tackles', 'tacklesWon', 'interceptions', 'tklPlusInt', 'clearances', 'recoveries'],
   },
   {
     id: 'discipline',
     title: 'Discipline',
+    note: 'Fewer is better.',
     metricIds: ['foulsCommitted', 'yellowCards', 'redCards'],
   },
   {
@@ -118,11 +144,12 @@ const GK_SECTIONS: SectionSpec[] = [
   {
     id: 'goalPrevention',
     title: 'Goal prevention',
-    metricIds: ['goalsConceded', 'cleanSheets', 'csPct'],
+    metricIds: ['goalsConceded', 'goalsPrevented', 'cleanSheets', 'csPct'],
   },
   {
     id: 'discipline',
     title: 'Discipline',
+    note: 'Fewer is better.',
     metricIds: ['foulsCommitted', 'yellowCards', 'redCards'],
   },
   {
@@ -372,6 +399,40 @@ function VsMatchupView({
     [playerA, playerB, orderedMetrics, mode]
   );
 
+  // Scoreline for the masthead: how many compared stats each side leads.
+  const tally = useMemo(() => {
+    let a = 0;
+    let b = 0;
+    for (const r of rows) {
+      if (r.winner === 'A') a += 1;
+      else if (r.winner === 'B') b += 1;
+    }
+    return { a, b };
+  }, [rows]);
+
+  const result = useMemo(
+    () => resultHeadline(playerA.lastName, playerB.lastName, tally.a, tally.b, rows.length),
+    [playerA.lastName, playerB.lastName, tally, rows.length]
+  );
+  const [fieldA, fieldB] = useMemo(
+    () => posterFields(playerA.squad, playerB.squad),
+    [playerA.squad, playerB.squad]
+  );
+  const matchupKey = `${playerA.id}|${playerB.id}|${mode}`;
+  const shownA = useCountUp(tally.a, matchupKey);
+  const shownB = useCountUp(tally.b, matchupKey);
+
+  const openShare = () =>
+    onExportCard({
+      kind: 'vs',
+      playerA,
+      playerB,
+      rows,
+      radarAxes: exportRadarAxes,
+      mode,
+      minMinutes,
+    });
+
   const rowsByMetricId = useMemo(() => {
     const map: Record<string, VsComparisonRow> = {};
     for (const r of rows) {
@@ -428,126 +489,143 @@ function VsMatchupView({
 
   return (
     <section aria-label="VS Head-to-Head Comparison" className="space-y-6 min-w-0">
-      {/* Dual Player Selector & Matchup Masthead: 2 columns with VS between them on mobile and desktop */}
-      <div className="bg-surface border border-line rounded-2xl p-4 sm:p-6 min-w-0">
-        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:grid-cols-12 gap-2.5 sm:gap-4 md:gap-5 items-start md:items-center">
-          {/* Player A Selector & Identity */}
-          <div className="min-w-0 md:col-span-5 space-y-2.5 sm:space-y-3">
-            <PlayerCombobox
-              ariaLabel="Select first player"
-              selected={playerA}
-              players={compatiblePool}
-              allPlayers={allPlayers}
-              isGKMatchup={isGKMatchup}
-              onSelect={onSelectPlayerA}
-              align="left"
+      {/* The poster: two club colour fields, two cut-outs, the scoreline between them */}
+      <div className="relative bg-canvas border border-line rounded-2xl min-w-0">
+        <div className="relative h-[300px] min-[430px]:h-[330px] sm:h-[400px] lg:h-[460px] overflow-hidden rounded-t-2xl">
+          <div
+            aria-hidden="true"
+            className="absolute inset-y-0 left-0 w-[calc(50%+20px)] sm:w-[calc(50%+36px)] [clip-path:polygon(0_0,100%_0,calc(100%-40px)_100%,0_100%)] sm:[clip-path:polygon(0_0,100%_0,calc(100%-72px)_100%,0_100%)]"
+            style={{ backgroundColor: fieldA.fill }}
+          >
+            <PosterCutout
+              player={playerA}
+              ink={fieldA.ink}
+              from="left"
+              className="absolute bottom-[52px] sm:bottom-[64px] left-[42%] -translate-x-1/2 h-[60%] min-[430px]:h-[64%] sm:h-[84%] w-auto max-w-none"
             />
-            <div className="pt-0.5 sm:pt-1 min-w-0">
-              <button
-                type="button"
-                onClick={() => onOpenProfile(playerA)}
-                className="text-left group focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60 rounded-md max-w-full"
-              >
-                {playerA.firstName && (
-                  <div className="text-[11px] sm:text-xs text-ink-3 truncate">
-                    {playerA.firstName}
-                  </div>
-                )}
-                <div className="font-editorial text-2xl sm:text-3xl md:text-4xl font-medium tracking-[-0.02em] text-ink group-hover:text-signal transition-colors duration-150 leading-tight break-words">
-                  {playerA.lastName}
-                </div>
-              </button>
-              <div className="text-[11px] sm:text-xs text-ink-3 mt-1.5 sm:mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-                <span className="text-ink font-medium">
-                  {formatShortClubName(playerA.squad)}
-                </span>
-                <span className="hidden sm:inline">·</span>
-                <span className="hidden sm:inline">{playerA.league}</span>
-                <span>·</span>
-                <span className="font-mono">{playerA.roleGroup}</span>
-              </div>
-
-              {/* Minutes Played Bar (Full column width on mobile, left-aligned) */}
-              <div className="mt-2.5 sm:mt-3 w-full md:max-w-[240px]">
-                <div className="font-mono text-[11px] text-ink-4 tabular-nums truncate">
-                  {playerA.minutes.toLocaleString('en-US')} /{' '}
-                  {minutesA.totalPossible.toLocaleString('en-US')} min
-                </div>
-                <div className="mt-1.5 w-full h-1.5 bg-raised rounded-full overflow-hidden">
-                  <div
-                    className="h-full bg-signal rounded-full"
-                    style={{ width: `${minutesA.fillPct}%` }}
-                  />
-                </div>
-              </div>
-            </div>
+          </div>
+          <div
+            aria-hidden="true"
+            className="absolute inset-y-0 right-0 w-[calc(50%+20px)] sm:w-[calc(50%+36px)] [clip-path:polygon(40px_0,100%_0,100%_100%,0_100%)] sm:[clip-path:polygon(72px_0,100%_0,100%_100%,0_100%)]"
+            style={{ backgroundColor: fieldB.fill }}
+          >
+            <PosterCutout
+              player={playerB}
+              ink={fieldB.ink}
+              from="right"
+              className="absolute bottom-[52px] sm:bottom-[64px] left-[58%] -translate-x-1/2 h-[60%] min-[430px]:h-[64%] sm:h-[84%] w-auto max-w-none"
+            />
           </div>
 
-          {/* Static VS Mark */}
-          <div className="md:col-span-2 flex items-center justify-center self-center pt-6 md:pt-0 px-0.5">
-            <div
-              aria-hidden="true"
-              className="font-editorial text-base sm:text-2xl md:text-3xl font-medium tracking-[-0.02em] text-ink-2 select-none text-center"
+          {/* Black band with the names; the score slab rises out of it */}
+          <div className="absolute inset-x-0 bottom-0 h-[76px] sm:h-[100px] bg-canvas" />
+          <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 px-3 sm:px-6 pb-2.5 sm:pb-4">
+            <button
+              type="button"
+              onClick={() => onOpenProfile(playerA)}
+              title={`Open ${playerA.name}'s profile`}
+              className="group min-w-0 flex-1 text-left rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
             >
-              VS
-            </div>
-          </div>
-
-          {/* Player B Selector & Identity */}
-          <div className="min-w-0 md:col-span-5 space-y-2.5 sm:space-y-3 text-right">
-            <PlayerCombobox
-              ariaLabel="Select second player"
-              selected={playerB}
-              players={compatiblePool}
-              allPlayers={allPlayers}
-              isGKMatchup={isGKMatchup}
-              onSelect={onSelectPlayerB}
-              align="right"
-            />
-            <div className="pt-0.5 sm:pt-1 min-w-0">
-              <button
-                type="button"
-                onClick={() => onOpenProfile(playerB)}
-                className="text-right w-full group focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60 rounded-md max-w-full"
-              >
-                {playerB.firstName && (
-                  <div className="text-[11px] sm:text-xs text-ink-3 truncate">
-                    {playerB.firstName}
-                  </div>
-                )}
-                <div className="font-editorial text-2xl sm:text-3xl md:text-4xl font-medium tracking-[-0.02em] text-ink group-hover:text-signal transition-colors duration-150 leading-tight break-words">
-                  {playerB.lastName}
-                </div>
-              </button>
-              <div className="text-[11px] sm:text-xs text-ink-3 mt-1.5 sm:mt-2 flex flex-wrap items-center justify-end gap-x-1.5 gap-y-0.5">
-                <span className="text-ink font-medium">
-                  {formatShortClubName(playerB.squad)}
+              <span className="block font-editorial text-title min-[430px]:text-figure sm:text-name lg:text-hero leading-[0.9] text-white truncate">
+                {playerA.lastName}
+              </span>
+              <span className="mt-1 sm:mt-1.5 flex items-center gap-1.5 text-meta sm:text-xs text-ink-3 min-w-0">
+                <span aria-hidden="true" className="size-2 shrink-0 bg-signal" />
+                <ClubBadge squad={playerA.squad} size={14} />
+                <span className="truncate text-ink-2">{formatShortClubName(playerA.squad)}</span>
+                <span className="hidden md:inline tabular-nums whitespace-nowrap">
+                  · {playerA.minutes.toLocaleString('en-US')} min
                 </span>
-                <span className="hidden sm:inline">·</span>
-                <span className="hidden sm:inline">{playerB.league}</span>
-                <span>·</span>
-                <span className="font-mono">{playerB.roleGroup}</span>
-              </div>
+              </span>
+            </button>
 
-              {/* Minutes Played Bar (Full column width on mobile, right-aligned) */}
-              <div className="mt-2.5 sm:mt-3 w-full md:max-w-[240px] md:ml-auto text-right">
-                <div className="font-mono text-[11px] text-ink-4 tabular-nums truncate">
-                  {playerB.minutes.toLocaleString('en-US')} /{' '}
-                  {minutesB.totalPossible.toLocaleString('en-US')} min
-                </div>
-                <div className="mt-1.5 w-full h-1.5 bg-raised rounded-full overflow-hidden flex justify-end">
-                  <div
-                    className="h-full bg-signal rounded-full"
-                    style={{ width: `${minutesB.fillPct}%` }}
-                  />
-                </div>
+            <div className="shrink-0 -mb-2.5 sm:-mb-4 px-3 sm:px-7 pt-2.5 sm:pt-4 pb-2.5 sm:pb-4 bg-canvas text-center">
+              <span className="block label-quiet text-ink-4 whitespace-nowrap">Stats won</span>
+              <div
+                aria-label={`${playerA.lastName} leads ${tally.a} stats, ${playerB.lastName} leads ${tally.b}`}
+                className="font-editorial text-name min-[430px]:text-hero lg:text-score leading-[0.9] flex items-center justify-center gap-1.5 sm:gap-3 select-none tabular-nums text-white"
+              >
+                <span className={tally.a >= tally.b ? '' : 'opacity-40'}>{shownA}</span>
+                <span aria-hidden="true" className="text-ink-4 text-[0.55em]">
+                  –
+                </span>
+                <span className={tally.b >= tally.a ? '' : 'opacity-40'}>{shownB}</span>
               </div>
+              <span className="block text-meta text-ink-4 mt-0.5 whitespace-nowrap tabular-nums">
+                of {rows.length} stats
+              </span>
             </div>
+
+            <button
+              type="button"
+              onClick={() => onOpenProfile(playerB)}
+              title={`Open ${playerB.name}'s profile`}
+              className="group min-w-0 flex-1 text-right rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
+            >
+              <span className="block font-editorial text-title min-[430px]:text-figure sm:text-name lg:text-hero leading-[0.9] text-white truncate">
+                {playerB.lastName}
+              </span>
+              <span className="mt-1 sm:mt-1.5 flex items-center justify-end gap-1.5 text-meta sm:text-xs text-ink-3 min-w-0">
+                <span className="hidden md:inline tabular-nums whitespace-nowrap">
+                  {playerB.minutes.toLocaleString('en-US')} min ·
+                </span>
+                <span className="truncate text-ink-2">{formatShortClubName(playerB.squad)}</span>
+                <ClubBadge squad={playerB.squad} size={14} />
+                <span aria-hidden="true" className="size-2 shrink-0 bg-rival" />
+              </span>
+            </button>
+          </div>
+        </div>
+
+        {/* Player pickers sit on the fields, outside the clipped area so their menus can open */}
+        <div className="absolute top-2.5 sm:top-3 left-2.5 sm:left-3 z-10 rounded-lg bg-canvas px-2.5">
+          <PlayerCombobox
+            ariaLabel="Select first player"
+            selected={playerA}
+            players={compatiblePool}
+            allPlayers={allPlayers}
+            isGKMatchup={isGKMatchup}
+            onSelect={onSelectPlayerA}
+            align="left"
+          />
+        </div>
+        <div className="absolute top-2.5 sm:top-3 right-2.5 sm:right-3 z-10 rounded-lg bg-canvas px-2.5">
+          <PlayerCombobox
+            ariaLabel="Select second player"
+            selected={playerB}
+            players={compatiblePool}
+            allPlayers={allPlayers}
+            isGKMatchup={isGKMatchup}
+            onSelect={onSelectPlayerB}
+            align="right"
+          />
+        </div>
+
+        {/* The result, and the two ways to pass it on */}
+        <div className="border-t border-line px-4 sm:px-6 py-4 sm:py-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+          <div className="min-w-0 text-center md:text-left">
+            <p className="font-editorial text-figure min-[430px]:text-name leading-[0.95] text-signal">
+              {result.headline}
+            </p>
+            <p className="mt-1.5 text-body text-ink-3 tabular-nums">
+              {result.detail} · {mode === 'per90' ? 'per 90 minutes' : 'season totals'}
+            </p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={openShare}
+              className="flex-1 md:flex-initial inline-flex items-center justify-center gap-2 h-11 px-5 text-body font-semibold text-signal-ink bg-ink hover:bg-white rounded-lg transition-colors duration-150 whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
+            >
+              <Share className="w-4 h-4" strokeWidth={2} />
+              Share this result
+            </button>
+            <CopyLinkButton className="flex-1 md:flex-initial" />
           </div>
         </div>
 
         {isGKMatchup && (
-          <p className="mt-4 pt-3 border-t border-line-soft text-xs text-ink-4 text-center">
+          <p className="px-4 pb-4 text-xs text-ink-4 text-center">
             Goalkeepers can only be compared with goalkeepers
           </p>
         )}
@@ -560,7 +638,7 @@ function VsMatchupView({
           {/* Card Header with "?" Popover + Totals / Per 90 Toggle */}
           <div className="px-2 pb-4 border-b border-line flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-1 sm:gap-2">
-              <h2 className="text-base font-medium text-ink">Head-to-head stats</h2>
+              <h2 className="text-title font-medium text-ink">Head-to-head stats</h2>
               <button
                 ref={statsInfoButtonRef}
                 type="button"
@@ -573,7 +651,7 @@ function VsMatchupView({
               >
                 <span
                   aria-hidden="true"
-                  className="w-4 h-4 rounded-full bg-ink-4 group-hover:bg-ink text-sunken text-[11px] font-semibold inline-flex items-center justify-center leading-none transition-colors duration-150"
+                  className="w-4 h-4 rounded-full bg-ink-4 group-hover:bg-ink text-sunken text-meta font-semibold inline-flex items-center justify-center leading-none transition-colors duration-150"
                 >
                   ?
                 </span>
@@ -616,7 +694,7 @@ function VsMatchupView({
             {groupedSections.map((sec) => (
               <div key={sec.id} className="py-4 first:pt-3 last:pb-1">
                 <div className="px-2 pb-2 flex flex-wrap items-baseline justify-between gap-2">
-                  <h3 className="text-[11px] font-medium text-ink-4">
+                  <h3 className="label-quiet text-ink-4">
                     {sec.title}
                   </h3>
                   {sec.note && (
@@ -629,8 +707,9 @@ function VsMatchupView({
                     const aWins = row.winner === 'A';
                     const bWins = row.winner === 'B';
 
-                    const barColorA = aWins ? 'bg-signal' : 'bg-bar';
-                    const barColorB = bWins ? 'bg-signal' : 'bg-bar';
+                    // Hue is the side (A yellow, B blue); the lead shows as strength.
+                    const barColorA = aWins ? 'bg-signal' : 'bg-signal opacity-35';
+                    const barColorB = bWins ? 'bg-rival' : 'bg-rival opacity-35';
                     const valColorA = aWins ? 'text-ink font-medium' : 'text-ink-3';
                     const valColorB = bWins ? 'text-ink font-medium' : 'text-ink-3';
 
@@ -650,7 +729,7 @@ function VsMatchupView({
                         <div className="flex items-center gap-1.5 w-full md:contents">
                           {/* Player A Value */}
                           <div
-                            className={`w-10 md:w-auto shrink-0 font-mono text-xs md:text-sm tabular-nums md:order-1 ${valColorA}`}
+                            className={`w-10 md:w-auto shrink-0 text-meta md:text-body tabular-nums md:order-1 ${valColorA}`}
                           >
                             {row.formattedA}
                           </div>
@@ -681,7 +760,7 @@ function VsMatchupView({
 
                           {/* Player B Value */}
                           <div
-                            className={`w-10 md:w-auto shrink-0 text-right font-mono text-xs md:text-sm tabular-nums md:order-5 ${valColorB}`}
+                            className={`w-10 md:w-auto shrink-0 text-right text-meta md:text-body tabular-nums md:order-5 ${valColorB}`}
                           >
                             {row.formattedB}
                           </div>
@@ -706,7 +785,7 @@ function VsMatchupView({
         {/* Dual Profile Overlay Radar */}
         <div className="lg:col-span-5 lg:sticky lg:top-20 bg-surface border border-line rounded-2xl p-4 sm:p-6 flex flex-col justify-between min-w-0">
           <div className="pb-3 border-b border-line mb-3 flex items-center justify-between gap-3">
-            <h2 className="text-sm font-medium text-ink">Dual profile overlay</h2>
+            <h2 className="text-title font-medium text-ink">Dual profile overlay</h2>
             <button
               ref={radarInfoButtonRef}
               type="button"
@@ -719,7 +798,7 @@ function VsMatchupView({
             >
               <span
                 aria-hidden="true"
-                className="w-4 h-4 rounded-full bg-ink-4 group-hover:bg-ink text-sunken text-[11px] font-semibold inline-flex items-center justify-center leading-none transition-colors duration-150"
+                className="w-4 h-4 rounded-full bg-ink-4 group-hover:bg-ink text-sunken text-meta font-semibold inline-flex items-center justify-center leading-none transition-colors duration-150"
               >
                 ?
               </span>
@@ -737,36 +816,13 @@ function VsMatchupView({
         </div>
       </div>
 
-      {/* Share Comparison Action (icon-only) */}
-      <div className="pt-1 flex justify-center">
-        <button
-          type="button"
-          aria-label="Share comparison"
-          title="Share comparison"
-          onClick={() =>
-            onExportCard({
-              kind: 'vs',
-              playerA,
-              playerB,
-              rows,
-              radarAxes: exportRadarAxes,
-              mode,
-              minMinutes,
-            })
-          }
-          className="inline-flex items-center justify-center w-11 h-11 rounded-full bg-signal hover:bg-signal-hover text-signal-ink transition-colors duration-150 shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/70"
-        >
-          <Share className="w-[18px] h-[18px]" strokeWidth={1.5} />
-        </button>
-      </div>
-
       {/* Portal Popover / Mobile Centered Modal for "?" Explanations */}
       {activePopover &&
         typeof document !== 'undefined' &&
         createPortal(
           isMobileViewport ? (
             <div
-              className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-scrim/85"
+              className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-scrim/70"
               onClick={() => setActivePopover(null)}
               role="dialog"
               aria-modal="true"
@@ -782,7 +838,7 @@ function VsMatchupView({
                 className="w-full max-w-[90vw] sm:max-w-sm rounded-2xl bg-overlay border border-line-strong p-5 shadow-[0_18px_42px_rgba(0,0,0,0.68)] text-left"
               >
                 <div className="flex items-start justify-between gap-3 mb-2.5">
-                  <h3 className="text-sm font-semibold text-ink">
+                  <h3 className="text-body font-semibold text-ink">
                     {activePopover === 'radar' ? 'Dual profile overlay' : 'How to read this'}
                   </h3>
                   <button
@@ -837,7 +893,7 @@ function VsMatchupView({
               className="fixed z-50 rounded-2xl bg-overlay border border-line-strong p-5 shadow-[0_18px_42px_rgba(0,0,0,0.68)] text-left"
             >
               <div className="flex items-start justify-between gap-3 mb-2.5">
-                <h3 className="text-sm font-semibold text-ink">
+                <h3 className="text-body font-semibold text-ink">
                   {activePopover === 'radar' ? 'Dual profile overlay' : 'How to read this'}
                 </h3>
                 <button
@@ -929,9 +985,9 @@ function VsOpponentPicker({
     <section aria-label="VS Head-to-Head Comparison" className="space-y-6 min-w-0">
       {/* Dual Player Selector: A filled, B open */}
       <div className="bg-surface border border-line rounded-2xl p-4 sm:p-6 min-w-0">
-        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:grid-cols-12 gap-2.5 sm:gap-4 md:gap-5 items-start md:items-center">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-2.5 sm:gap-4 md:gap-5 items-start md:items-center">
           {/* Player A Selector & Identity */}
-          <div className="min-w-0 md:col-span-5 space-y-2.5 sm:space-y-3">
+          <div className="min-w-0 space-y-2.5 sm:space-y-3">
             <PlayerCombobox
               ariaLabel="Select first player"
               selected={playerA}
@@ -947,33 +1003,36 @@ function VsOpponentPicker({
                 onClick={() => onOpenProfile(playerA)}
                 className="text-left group focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60 rounded-md max-w-full"
               >
-                {playerA.firstName && (
-                  <div className="text-[11px] sm:text-xs text-ink-3 truncate">
-                    {playerA.firstName}
-                  </div>
-                )}
-                <div className="font-editorial text-2xl sm:text-3xl md:text-4xl font-medium tracking-[-0.02em] text-ink group-hover:text-signal transition-colors duration-150 leading-tight break-words">
+                <div className="flex mb-2 sm:mb-3">
+                  <PlayerAvatar player={playerA} size={56} className="sm:hidden" />
+                  <span className="hidden sm:contents"><PlayerAvatar player={playerA} size={88} /></span>
+                </div>
+                <div className="label-quiet text-ink-3 truncate mb-0.5">
+                  {playerA.firstName || ' '}
+                </div>
+                <div className="font-editorial text-title min-[430px]:text-figure md:text-name text-ink group-hover:text-white transition-colors duration-150 leading-[0.95] break-words">
                   {playerA.lastName}
                 </div>
               </button>
-              <div className="text-[11px] sm:text-xs text-ink-3 mt-1.5 sm:mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+              <div className="text-meta sm:text-xs text-ink-3 mt-1.5 sm:mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                <ClubBadge squad={playerA.squad} size={16} />
                 <span className="text-ink font-medium">
                   {formatShortClubName(playerA.squad)}
                 </span>
                 <span className="hidden sm:inline">·</span>
                 <span className="hidden sm:inline">{playerA.league}</span>
                 <span>·</span>
-                <span className="font-mono">{playerA.roleGroup}</span>
+                <span className="">{playerA.roleGroup}</span>
               </div>
 
               <div className="mt-2.5 sm:mt-3 w-full md:max-w-[240px]">
-                <div className="font-mono text-[11px] text-ink-4 tabular-nums truncate">
+                <div className="text-meta text-ink-4 tabular-nums truncate">
                   {playerA.minutes.toLocaleString('en-US')} /{' '}
                   {minutesA.totalPossible.toLocaleString('en-US')} min
                 </div>
                 <div className="mt-1.5 w-full h-1.5 bg-raised rounded-full overflow-hidden">
                   <div
-                    className="h-full bg-signal rounded-full"
+                    className="h-full bg-neutral-bar rounded-full"
                     style={{ width: `${minutesA.fillPct}%` }}
                   />
                 </div>
@@ -982,17 +1041,17 @@ function VsOpponentPicker({
           </div>
 
           {/* Static VS Mark */}
-          <div className="md:col-span-2 flex items-center justify-center self-center pt-6 md:pt-0 px-0.5">
+          <div className="flex items-center justify-center self-center pt-6 md:pt-0 px-0.5">
             <div
               aria-hidden="true"
-              className="font-editorial text-base sm:text-2xl md:text-3xl font-medium tracking-[-0.02em] text-ink-2 select-none text-center"
+              className="font-editorial text-figure sm:text-name leading-none text-ink-3 select-none text-center"
             >
               VS
             </div>
           </div>
 
           {/* Player B Empty Slot */}
-          <div className="min-w-0 md:col-span-5 space-y-2.5 sm:space-y-3 text-right">
+          <div className="min-w-0 space-y-2.5 sm:space-y-3 text-right">
             <PlayerCombobox
               ariaLabel="Select second player"
               selected={null}
@@ -1004,10 +1063,10 @@ function VsOpponentPicker({
               align="right"
             />
             <div className="pt-0.5 sm:pt-1 min-w-0">
-              <p className="font-editorial text-2xl sm:text-3xl md:text-4xl font-medium tracking-[-0.02em] text-ink-4 leading-tight">
+              <p className="font-editorial text-figure sm:text-name text-ink-4 leading-tight">
                 Opponent
               </p>
-              <p className="text-[11px] sm:text-xs text-ink-4 mt-1.5 sm:mt-2 leading-relaxed">
+              <p className="text-meta sm:text-xs text-ink-4 mt-1.5 sm:mt-2 leading-relaxed">
                 Choose a {ROLE_SINGULAR[playerA.roleGroup]} to compare.
               </p>
             </div>
@@ -1023,7 +1082,7 @@ function VsOpponentPicker({
 
       {/* Prompt until the matchup is complete */}
       <div className="bg-surface border border-line rounded-2xl px-6 py-12 sm:py-16 text-center">
-        <p className="text-sm font-medium text-ink">Choose an opponent</p>
+        <p className="text-body font-medium text-ink">Choose an opponent</p>
         <p className="text-xs text-ink-3 mt-1.5 max-w-sm mx-auto leading-relaxed">
           Pick a second player above to unlock the head-to-head stats, the radar overlay and
           the shareable card.
@@ -1111,22 +1170,18 @@ function PlayerCombobox({
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className={`w-full h-11 sm:h-9 flex items-center justify-between gap-2 px-2.5 sm:px-3 border rounded-lg text-xs transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60 ${
+        className={`h-11 sm:h-8 flex items-center gap-1.5 rounded-lg text-xs transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60 ${
           selected
-            ? 'bg-raised border-line hover:border-line-strong'
-            : 'bg-sunken border-dashed border-line-strong hover:border-signal/60'
+            ? `text-ink-3 hover:text-ink ${align === 'right' ? 'ml-auto' : ''}`
+            : 'w-full justify-between px-3 bg-sunken border border-dashed border-line-strong hover:border-line-hover text-ink-3'
         }`}
         aria-expanded={open}
         aria-label={ariaLabel}
       >
-        <span
-          className={`font-medium truncate flex-1 min-w-0 text-left ${
-            selected ? 'text-ink' : 'text-ink-3'
-          }`}
-        >
-          {selected ? selected.name : placeholder}
+        <span className="font-medium truncate min-w-0 text-left">
+          {selected ? 'Change player' : placeholder}
         </span>
-        <ChevronDown className="w-4 h-4 text-ink-3 shrink-0" strokeWidth={1.5} />
+        <ChevronDown className="w-4 h-4 shrink-0" strokeWidth={1.5} />
       </button>
 
       {open && (
@@ -1163,18 +1218,21 @@ function PlayerCombobox({
                       onSelect(p);
                       setOpen(false);
                     }}
-                    className={`w-full min-h-[48px] sm:min-h-0 px-3 py-2.5 text-left hover:bg-raised transition-colors duration-150 ${
+                    className={`w-full min-h-[48px] sm:min-h-0 px-3 py-2.5 flex items-center gap-2.5 text-left hover:bg-raised transition-colors duration-150 ${
                       p.id === selected?.id ? 'bg-raised' : ''
                     }`}
                   >
-                    <div className="text-xs font-medium text-ink truncate">{p.name}</div>
-                    <div className="text-xs text-ink-3 truncate">
-                      {formatShortClubName(p.squad)} · {p.roleGroup}
-                    </div>
+                    <PlayerAvatar player={p} size={30} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-xs font-medium text-ink truncate">{p.name}</span>
+                      <span className="block text-xs text-ink-3 truncate">
+                        {formatShortClubName(p.squad)} · {p.roleGroup}
+                      </span>
+                    </span>
                   </button>
                 ))}
                 {(isGKMatchup || hiddenGKMatch) && (
-                  <div className="px-3 py-2 text-[11px] text-ink-4 bg-sunken">
+                  <div className="px-3 py-2 text-meta text-ink-4 bg-sunken">
                     Goalkeepers can only be compared with goalkeepers
                   </div>
                 )}

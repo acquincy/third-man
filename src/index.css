@@ -1,25 +1,54 @@
 @import "tailwindcss";
 
 @theme {
-  --font-serif: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-  --font-sans: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  /* Two voices: condensed display for player names, scores and the page
+     title; a neutral sans for everything else, figures included. Mono is
+     only for keycaps. */
+  --font-display: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", sans-serif;
+  --font-serif: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", sans-serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Type scale: eight steps, nothing in between */
+  --text-meta: 0.75rem;
+  --text-meta--line-height: 1rem;
+  --text-body: 0.8125rem;
+  --text-body--line-height: 1.25rem;
+  --text-lead: 0.9375rem;
+  --text-lead--line-height: 1.375rem;
+  --text-title: 1.25rem;
+  --text-title--line-height: 1.2;
+  --text-figure: 1.75rem;
+  --text-figure--line-height: 1;
+  --text-name: 2.75rem;
+  --text-name--line-height: 0.95;
+  --text-hero: 4rem;
+  --text-hero--line-height: 0.92;
+  --text-score: 6rem;
+  --text-score--line-height: 0.9;
 
   /* Surfaces: one neutral ramp, no hue */
-  --color-canvas: #050507;
-  --color-scrim: #0b0b0d;
-  --color-sunken: #111113;
-  --color-surface: #19191c;
-  --color-overlay: #202024;
-  --color-raised: #232327;
-  --color-hover: #2a2a30;
+  --color-canvas: #0c0c0d;
+  --color-scrim: #050506;
+  --color-sunken: #09090a;
+  --color-surface: #141415;
+  --color-overlay: #1a1a1c;
+  --color-raised: #1c1c1e;
+  --color-hover: #232325;
   --color-dock: #141519;
+
+  /* Radius: controls and rows 8 (lg), cards and popovers 14 (2xl).
+     The dock is the only pill. */
+  --radius-2xl: 0.875rem;
 
   /* Hairlines */
   --color-line-soft: rgba(237, 237, 237, 0.05);
   --color-line: rgba(237, 237, 237, 0.08);
   --color-line-strong: rgba(237, 237, 237, 0.14);
   --color-line-hover: rgba(237, 237, 237, 0.22);
+
+  /* The halfway line: the median of the field, one mark in every chart */
+  --color-halfway: rgba(237, 237, 237, 0.42);
 
   /* Text roles */
   --color-ink: #ededed;
@@ -36,13 +65,17 @@
   --color-low: #e5484d;
   --color-bar: #36363d;
   --color-neutral-bar: #52525b;
+
+  /* Second side in a head-to-head; never used for tiers */
+  --color-rival: #5ab8ff;
 }
 
 @layer base {
   html {
     background-color: var(--color-canvas);
     color: var(--color-ink);
-    font-family: var(--font-mono);
+    font-family: var(--font-sans);
+    font-feature-settings: "cv11", "ss03";
     color-scheme: dark;
     overflow-x: clip;
     -webkit-tap-highlight-color: transparent;
@@ -53,7 +86,7 @@
     min-height: 100vh;
     background-color: var(--color-canvas);
     color: var(--color-ink);
-    font-family: var(--font-mono);
+    font-family: var(--font-sans);
     overflow-x: clip;
   }
 
@@ -81,9 +114,35 @@
   }
 }
 
+/* Display voice: scoreboard-style condensed caps. Only for player names,
+   scores and the page title. Unlayered on purpose so it wins over
+   weight/tracking utilities left on the same element. */
 .font-editorial {
-  font-family: var(--font-mono);
-  font-optical-sizing: auto;
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Quiet label above stats and sections */
+.label-quiet {
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 500;
+}
+
+/* The halfway line. Every chart marks the median of the field with this
+   same dashed line: as a border here, as a stroke in SVG (see lib/halfway). */
+.halfway-line {
+  border-left: 1px dashed var(--color-halfway);
+}
+.halfway-key {
+  display: inline-block;
+  width: 0.875rem;
+  border-top: 1px dashed var(--color-halfway);
+  vertical-align: middle;
 }
 
 .tabular-nums {
@@ -98,3 +157,50 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Poster: players walk in from their own side when the matchup changes. */
+@keyframes poster-in-left {
+  from { transform: translateX(-28px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+@keyframes poster-in-right {
+  from { transform: translateX(28px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+.poster-in-left { animation: poster-in-left 380ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.poster-in-right { animation: poster-in-right 380ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+
+/* Home suggestions: each player leaves and arrives by their own side. */
+@keyframes side-left-in {
+  from { transform: translateX(-105%); }
+  to { transform: translateX(0); }
+}
+@keyframes side-left-out {
+  from { transform: translateX(0); }
+  to { transform: translateX(-105%); }
+}
+@keyframes side-right-in {
+  from { transform: translateX(105%); }
+  to { transform: translateX(0); }
+}
+@keyframes side-right-out {
+  from { transform: translateX(0); }
+  to { transform: translateX(105%); }
+}
+.side-left-in { animation: side-left-in 520ms cubic-bezier(0.2, 0.7, 0.2, 1) 140ms both; }
+.side-left-out { animation: side-left-out 380ms cubic-bezier(0.6, 0, 0.8, 0.3) both; }
+.side-right-in { animation: side-right-in 520ms cubic-bezier(0.2, 0.7, 0.2, 1) 140ms both; }
+@keyframes dot-fill {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+.dot-fill { animation: dot-fill 5000ms linear both; }
+.side-right-out { animation: side-right-out 380ms cubic-bezier(0.6, 0, 0.8, 0.3) both; }
+
+/* The VS mark flares once whenever a new pair is set. */
+@keyframes vs-glow {
+  0% { filter: drop-shadow(0 0 0 rgba(245, 213, 0, 0)); transform: scale(0.94); }
+  35% { filter: drop-shadow(0 0 14px rgba(245, 213, 0, 0.95)) drop-shadow(0 0 30px rgba(245, 213, 0, 0.5)); transform: scale(1.06); }
+  100% { filter: drop-shadow(0 0 5px rgba(245, 213, 0, 0.35)); transform: scale(1); }
+}
+.vs-glow { animation: vs-glow 900ms ease-out both; }

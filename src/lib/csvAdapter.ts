@@ -1,4 +1,5 @@
 import type { Player, RawPlayerRow, RoleGroup } from '../types/player';
+import { getHeadshotUrl } from './headshots';
 
 const LEAGUE_DISPLAY_MAP: Record<string, string> = {
   'eng Premier League': 'Premier League',
@@ -19,6 +20,11 @@ const NUMERIC_COLUMNS = [
   'PPM', 'onG', 'onGA', '+/-', '+/-90', 'On-Off',
   '2CrdY', 'Fls', 'Fld', 'Off', 'Crs', 'Int', 'TklW', 'OG',
   'PrgP', 'PrgC', 'KP', 'SCA', 'GCA', 'Tkl', 'Clr', 'AerWon',
+  // FotMob columns added by scripts/fotmob/ingest.mjs
+  'FotMobMin', 'FotMobGls', 'FotMobAst', 'xGOT', 'BCC', 'BCM', 'PKwon', 'PKcon',
+  'TouchBox', 'LBP', 'Blocks', 'Recov', 'DefAct', 'Drib/90', 'Drib%',
+  'PassCmp/90', 'Pass%', 'LongCmp/90', 'Long%', 'PossWonF3/90',
+  'HighClaims', 'Sweeper', 'Rating', 'Sprints', 'DistKm', 'TopSpeed',
 ];
 
 /**
@@ -248,6 +254,7 @@ export function adaptCsvRowsToPlayers(
       minutes,
       nineties,
       metrics,
+      headshotUrl: getHeadshotUrl(name, squad),
     };
   });
 

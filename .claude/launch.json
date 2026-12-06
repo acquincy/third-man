@@ -1,0 +1,38 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "third-man",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "--",
+        "--host=localhost"
+      ],
+      "port": 3000
+    },
+    {
+      "name": "third-man-3001",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "vite",
+        "--port=3001",
+        "--host=localhost"
+      ],
+      "port": 3001
+    },
+    {
+      "name": "third-man-csv",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "vite",
+        "--port=3002",
+        "--host=localhost",
+        "--mode",
+        "csv"
+      ],
+      "port": 3002
+    }
+  ]
+}

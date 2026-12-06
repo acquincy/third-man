@@ -1,7 +1,9 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { HALFWAY_STROKE, median } from '../lib/halfway';
 import { Info, Search, X } from 'lucide-react';
 import { formatShortClubName } from '../lib/csvAdapter';
 import type { Player } from '../types/player';
+import { PlayerAvatar } from './PlayerAvatar';
 import { SelectMenu, type SelectOption } from './SelectMenu';
 
 export type ScatterPresetId =
@@ -42,8 +44,8 @@ interface ScatterPresetConfig {
 export const SCATTER_PRESETS: Record<ScatterPresetId, ScatterPresetConfig> = {
   scorers_creators: {
     id: 'scorers_creators',
-    label: 'Scorers vs Creators',
-    rankLabel: 'Goals + Assists',
+    label: 'Scorers vs creators',
+    rankLabel: 'Goals + assists',
     isGK: false,
     limit: 100,
     xLabel: 'Goals',
@@ -63,7 +65,7 @@ export const SCATTER_PRESETS: Record<ScatterPresetId, ScatterPresetConfig> = {
   shooting: {
     id: 'shooting',
     label: 'Shooting',
-    rankLabel: 'Shots + Goals',
+    rankLabel: 'Shots + goals',
     isGK: false,
     limit: 100,
     xLabel: 'Shots',
@@ -84,10 +86,10 @@ export const SCATTER_PRESETS: Record<ScatterPresetId, ScatterPresetConfig> = {
   defensive: {
     id: 'defensive',
     label: 'Defensive work',
-    rankLabel: 'Tackles + Interceptions',
+    rankLabel: 'Tackles + interceptions',
     isGK: false,
     limit: 100,
-    xLabel: 'Tackles Won',
+    xLabel: 'Tackles won',
     yLabel: 'Interceptions',
     xShort: 'TklW',
     yShort: 'Int',
@@ -103,7 +105,7 @@ export const SCATTER_PRESETS: Record<ScatterPresetId, ScatterPresetConfig> = {
   },
   gk_saves_pct: {
     id: 'gk_saves_pct',
-    label: 'Goalkeepers (Saves vs Save %)',
+    label: 'Goalkeepers (saves vs save %)',
     rankLabel: 'Saves',
     isGK: true,
     limit: 30,
@@ -125,11 +127,11 @@ export const SCATTER_PRESETS: Record<ScatterPresetId, ScatterPresetConfig> = {
   },
   gk_clean_sheets: {
     id: 'gk_clean_sheets',
-    label: 'Goalkeepers (Clean Sheets vs Save %)',
+    label: 'Goalkeepers (clean sheets vs save %)',
     rankLabel: 'Saves',
     isGK: true,
     limit: 30,
-    xLabel: 'Clean Sheets',
+    xLabel: 'Clean sheets',
     yLabel: 'Save %',
     xShort: 'CS',
     yShort: 'Save%',
@@ -150,7 +152,7 @@ export const SCATTER_PRESETS: Record<ScatterPresetId, ScatterPresetConfig> = {
 const PRESET_OPTIONS: SelectOption<ScatterPresetId>[] = [
   {
     value: 'scorers_creators',
-    label: 'Scorers vs Creators',
+    label: 'Scorers vs creators',
     description: 'Goals vs assists',
   },
   {
@@ -281,6 +283,26 @@ export function ScatterPlot({
     height: 480,
   });
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const helpRef = useRef<HTMLDivElement>(null);
+
+  // The explanation closes on Escape, on a click elsewhere, and when the chart changes.
+  useEffect(() => setHelpOpen(false), [preset]);
+  useEffect(() => {
+    if (!helpOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (!helpRef.current?.contains(e.target as Node)) setHelpOpen(false);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setHelpOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [helpOpen]);
   const [lastTappedPlayer, setLastTappedPlayer] = useState<Player | null>(null);
 
   useEffect(() => {
@@ -315,8 +337,8 @@ export function ScatterPlot({
   const hasSearch = trimmedQuery.length > 0;
 
   const margin = isMobile
-    ? { top: 20, right: 16, bottom: 44, left: 42 }
-    : { top: 24, right: 28, bottom: 50, left: 56 };
+    ? { top: 40, right: 16, bottom: 46, left: 36 }
+    : { top: 48, right: 32, bottom: 54, left: 48 };
 
   const plotW = Math.max(120, size.width - margin.left - margin.right);
   const plotH = Math.max(160, size.height - margin.top - margin.bottom);
@@ -397,12 +419,16 @@ export function ScatterPlot({
       ? Math.min(100, Math.max(yLo + 10, Math.ceil(maxY + 2)))
       : Math.max(yLo + 4, Math.ceil(maxY * 1.1));
 
-    const xt = computeNiceTicks(xLo, xHi, isMobile ? 4 : 6);
-    const yt = computeNiceTicks(yLo, yHi, isMobile ? 4 : 5);
-    const xDomMin = xt[0] ?? 0;
-    const xDomMax = xt[xt.length - 1] || 1;
-    const yDomMin = yt[0] ?? 0;
-    const yDomMax = yt[yt.length - 1] || 1;
+    // Ticks stay on round numbers, but the axis ends just past the data
+    // instead of running on to the next round tick and leaving dead space.
+    const xtAll = computeNiceTicks(xLo, xHi, isMobile ? 4 : 6);
+    const ytAll = computeNiceTicks(yLo, yHi, isMobile ? 4 : 5);
+    const xDomMin = xtAll[0] ?? 0;
+    const yDomMin = ytAll[0] ?? 0;
+    const xDomMax = Math.max(xHi, xDomMin + 1);
+    const yDomMax = Math.max(yHi, yDomMin + 1);
+    const xt = xtAll.filter((t) => t <= xDomMax);
+    const yt = ytAll.filter((t) => t <= yDomMax);
 
     const xSpan = Math.max(1, xDomMax - xDomMin);
     const ySpan = Math.max(1, yDomMax - yDomMin);
@@ -508,16 +534,29 @@ export function ScatterPlot({
     const boxes: Array<{ left: number; right: number; top: number; bottom: number }> = [];
     const results: PlacedLabel[] = [];
 
-    const charW = isMobile ? 5.6 : 6.1;
+    // Reserve the four corner captions so player names never land on them.
+    if (config.quadrants) {
+      const capW = (text: string) => text.length * (isMobile ? 7 : 8.4) + 10;
+      const right = margin.left + plotW;
+      const bottom = margin.top + plotH;
+      boxes.push(
+        { left: margin.left, right: margin.left + 12 + capW(config.quadrants.topLeft), top: margin.top, bottom: margin.top + 28 },
+        { left: right - 12 - capW(config.quadrants.topRight), right, top: margin.top, bottom: margin.top + 28 },
+        { left: margin.left, right: margin.left + 12 + capW(config.quadrants.bottomLeft), top: bottom - 42, bottom: bottom - 18 },
+        { left: right - 12 - capW(config.quadrants.bottomRight), right, top: bottom - 42, bottom: bottom - 18 }
+      );
+    }
+
+    const charW = isMobile ? 6.2 : 6.8;
     const labelH = 14;
 
     const offsets = [
-      { dx: 7, dy: -7, anchor: 'start' as const },
-      { dx: -7, dy: -7, anchor: 'end' as const },
-      { dx: 7, dy: 12, anchor: 'start' as const },
-      { dx: -7, dy: 12, anchor: 'end' as const },
-      { dx: 0, dy: -11, anchor: 'middle' as const },
-      { dx: 0, dy: 15, anchor: 'middle' as const },
+      { dx: 10, dy: -8, anchor: 'start' as const },
+      { dx: -10, dy: -8, anchor: 'end' as const },
+      { dx: 10, dy: 14, anchor: 'start' as const },
+      { dx: -10, dy: 14, anchor: 'end' as const },
+      { dx: 0, dy: -13, anchor: 'middle' as const },
+      { dx: 0, dy: 19, anchor: 'middle' as const },
     ];
 
     for (const pt of candidates) {
@@ -594,7 +633,7 @@ export function ScatterPlot({
     }
 
     return results;
-  }, [points, maxAutoLabels, isMobile, margin.left, margin.right, margin.top, plotW, plotH, size.width]);
+  }, [points, maxAutoLabels, isMobile, margin.left, margin.right, margin.top, plotW, plotH, size.width, config.quadrants]);
 
   const hoveredPoint = useMemo(
     () => (!suppressTooltip && hoveredId ? points.find((p) => p.player.id === hoveredId) ?? null : null),
@@ -619,8 +658,24 @@ export function ScatterPlot({
     return { x1, y1, x2, y2, pctLabel };
   }, [conversionSlope, xDomainMin, xDomainMax, yDomainMin, yDomainMax, margin.left, margin.top, plotW, plotH]);
 
-  const midX = margin.left + plotW / 2;
-  const midY = margin.top + plotH / 2;
+  // Quadrants split at the plotted group's medians (the halfway lines), so
+  // "top right" means the better half on both measures.
+  const { midX, midY } = useMemo(() => {
+    if (points.length === 0) {
+      return { midX: margin.left + plotW / 2, midY: margin.top + plotH / 2 };
+    }
+    const medX = median(points.map((p) => p.rawX));
+    const medY = median(points.map((p) => p.rawY));
+    const sx = Math.max(1, xDomainMax - xDomainMin);
+    const sy = Math.max(1, yDomainMax - yDomainMin);
+    const clamp = (v: number) => Math.max(0.08, Math.min(0.92, v));
+    return {
+      midX: margin.left + clamp((medX - xDomainMin) / sx) * plotW,
+      midY: margin.top + plotH - clamp((medY - yDomainMin) / sy) * plotH,
+    };
+  }, [points, xDomainMin, xDomainMax, yDomainMin, yDomainMax, margin.left, margin.top, plotW, plotH]);
+
+  const labelledIds = useMemo(() => new Set(placedLabels.map((l) => l.playerId)), [placedLabels]);
 
   const tooltipStyle = useMemo(() => {
     if (!hoveredPoint) return null;
@@ -629,7 +684,7 @@ export function ScatterPlot({
     const left = preferLeft
       ? Math.max(8, hoveredPoint.cx - tooltipW - 14)
       : Math.min(size.width - tooltipW - 8, hoveredPoint.cx + 14);
-    const top = Math.max(8, Math.min(size.height - 122, hoveredPoint.cy - 24));
+    const top = Math.max(8, Math.min(size.height - 140, hoveredPoint.cy - 28));
     return { left, top };
   }, [hoveredPoint, size.width, size.height]);
 
@@ -683,20 +738,58 @@ export function ScatterPlot({
 
   return (
     <div className="bg-surface border border-line rounded-2xl overflow-hidden">
-      {/* Chart Header: Preset Dropdown, Top-N Label & Role Legend */}
-      <div className="px-4 sm:px-5 py-3.5 border-b border-line bg-sunken flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3 w-full md:w-auto min-w-0">
-          <SelectMenu
-            value={preset}
-            options={PRESET_OPTIONS}
-            onChange={onPresetChange}
-            ariaLabel="Chart preset"
-            className="w-full sm:w-auto max-w-full min-w-0"
-          />
+      {/* Chart header: the title switches the chart, the ? explains it, search highlights a player */}
+      <div className="px-4 sm:px-6 py-3 border-b border-line flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div ref={helpRef} className="relative flex items-center gap-1 min-w-0">
+          <h3 className="shrink-0">
+            <SelectMenu
+              value={preset}
+              options={PRESET_OPTIONS}
+              onChange={onPresetChange}
+              ariaLabel={`Chart: ${config.label}. Change chart`}
+              variant="title"
+            />
+          </h3>
+          <button
+            type="button"
+            onClick={() => setHelpOpen((prev) => !prev)}
+            aria-expanded={helpOpen}
+            aria-label="How to read this chart"
+            title="How to read this chart"
+            className="group inline-flex items-center justify-center w-11 h-11 sm:w-8 sm:h-8 shrink-0 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
+          >
+            <span
+              aria-hidden="true"
+              className="w-4 h-4 rounded-full bg-ink-4 group-hover:bg-ink text-sunken text-meta font-semibold inline-flex items-center justify-center leading-none transition-colors duration-150"
+            >
+              ?
+            </span>
+          </button>
 
-          <span className="text-xs text-ink-4 font-mono tabular-nums">
-            {scopeLabel}
-          </span>
+          {helpOpen && (
+            <div
+              role="dialog"
+              aria-label="How to read this chart"
+              className="absolute left-0 top-full mt-2 z-40 w-[min(22rem,calc(100vw-3rem))] rounded-2xl bg-overlay border border-line-strong p-5 shadow-[0_18px_42px_rgba(0,0,0,0.68)] text-left"
+            >
+              <p className="text-body font-semibold text-ink">How to read this chart</p>
+              <ul className="mt-2.5 space-y-2 text-xs leading-relaxed text-ink-2">
+                <li>
+                  Each dot is one player. Further right means more {config.xLabel.toLowerCase()};
+                  higher means more {config.yLabel.toLowerCase()}.
+                </li>
+                <li>
+                  The dashed lines mark the median on each measure, so the top-right corner holds
+                  players who are above the median on both.
+                </li>
+                <li>
+                  Showing the {scopeLabel.replace(' · ', ', ranked ')}. The league and club filters
+                  above narrow who is included.
+                </li>
+                <li>Select a dot to see the player; use the search box to highlight one by name.</li>
+              </ul>
+            </div>
+          )}
         </div>
 
         <div className="relative w-full md:w-[240px] lg:w-[264px] shrink-0">
@@ -743,7 +836,7 @@ export function ScatterPlot({
           </div>
         ) : points.length === 0 ? (
           <div className="h-[340px] flex flex-col items-center justify-center px-6 text-center">
-            <p className="text-sm text-ink font-medium">
+            <p className="text-body text-ink font-medium">
               No players match the current filters
             </p>
             <p className="text-xs text-ink-3 mt-1">
@@ -764,95 +857,46 @@ export function ScatterPlot({
               <clipPath id={plotClipId}>
                 <rect x={margin.left} y={margin.top} width={plotW} height={plotH} />
               </clipPath>
+              {/* Droplet shading: light from the top-left, deeper at the base */}
+              <radialGradient id={`${plotClipId}-drop`} cx="34%" cy="28%" r="78%">
+                <stop offset="0%" stopColor="#FFF6A8" />
+                <stop offset="42%" stopColor="#F5D500" />
+                <stop offset="100%" stopColor="#B89C00" />
+              </radialGradient>
             </defs>
 
-            {/* Plot canvas backdrop */}
+            {/* Above the median on both measures */}
             <rect
-              x={margin.left}
+              x={midX}
               y={margin.top}
-              width={plotW}
-              height={plotH}
-              fill="var(--color-sunken)"
+              width={Math.max(0, margin.left + plotW - midX)}
+              height={Math.max(0, midY - margin.top)}
+              fill="rgba(237, 237, 237, 0.035)"
+              rx={6}
             />
 
-            {/* Quadrant Midpoint Crosshair Dividers */}
-            <g className="pointer-events-none" aria-hidden="true">
-              <line
-                x1={midX}
-                y1={margin.top}
-                x2={midX}
-                y2={margin.top + plotH}
-                stroke="rgba(255,255,255,0.10)"
-                strokeWidth={1}
-                strokeDasharray="3 4"
-              />
-              <line
-                x1={margin.left}
-                y1={midY}
-                x2={margin.left + plotW}
-                y2={midY}
-                stroke="rgba(255,255,255,0.10)"
-                strokeWidth={1}
-                strokeDasharray="3 4"
-              />
-            </g>
-
-            {/* Plot Border */}
-            <rect
-              x={margin.left}
-              y={margin.top}
-              width={plotW}
-              height={plotH}
-              fill="transparent"
-              stroke="rgba(255,255,255,0.10)"
-              strokeWidth={1}
-            />
-
-            {/* Vertical Gridlines & X Ticks */}
-            {xTicks.map((tick) => {
-              const x = margin.left + ((tick - xDomainMin) / xSpan) * plotW;
-              return (
-                <g key={`x-${tick}`}>
-                  <line
-                    x1={x}
-                    y1={margin.top}
-                    x2={x}
-                    y2={margin.top + plotH}
-                    stroke="rgba(255,255,255,0.06)"
-                    strokeWidth={1}
-                  />
-                  <text
-                    x={x}
-                    y={margin.top + plotH + 16}
-                    textAnchor="middle"
-                    className="font-mono text-[11px] tabular-nums"
-                    fill="#7E7E85"
-                  >
-                    {tick.toLocaleString('en-US')}
-                  </text>
-                </g>
-              );
-            })}
-
-            {/* Horizontal Gridlines & Y Ticks */}
+            {/* Horizontal gridlines & Y ticks */}
             {yTicks.map((tick) => {
               const y = margin.top + plotH - ((tick - yDomainMin) / ySpan) * plotH;
+              const isBase = tick === yDomainMin;
               return (
                 <g key={`y-${tick}`}>
-                  <line
-                    x1={margin.left}
-                    y1={y}
-                    x2={margin.left + plotW}
-                    y2={y}
-                    stroke="rgba(255,255,255,0.06)"
-                    strokeWidth={1}
-                  />
+                  {!isBase && (
+                    <line
+                      x1={margin.left}
+                      y1={y}
+                      x2={margin.left + plotW}
+                      y2={y}
+                      stroke="rgba(237,237,237,0.06)"
+                      strokeWidth={1}
+                    />
+                  )}
                   <text
-                    x={margin.left - 8}
-                    y={y + 3.5}
+                    x={margin.left - 10}
+                    y={y + 4}
                     textAnchor="end"
-                    className="font-mono text-[11px] tabular-nums"
-                    fill="#7E7E85"
+                    className="text-meta font-medium tabular-nums"
+                    fill="#9898A0"
                   >
                     {config.yIsPercent ? `${tick}%` : tick.toLocaleString('en-US')}
                   </text>
@@ -860,20 +904,91 @@ export function ScatterPlot({
               );
             })}
 
+            {/* X ticks: short marks under the baseline, no vertical grid */}
+            {xTicks.map((tick) => {
+              const x = margin.left + ((tick - xDomainMin) / xSpan) * plotW;
+              return (
+                <g key={`x-${tick}`}>
+                  <line
+                    x1={x}
+                    y1={margin.top + plotH}
+                    x2={x}
+                    y2={margin.top + plotH + 5}
+                    stroke="rgba(237,237,237,0.28)"
+                    strokeWidth={1}
+                  />
+                  <text
+                    x={x}
+                    y={margin.top + plotH + 20}
+                    textAnchor="middle"
+                    className="text-meta font-medium tabular-nums"
+                    fill="#9898A0"
+                  >
+                    {tick.toLocaleString('en-US')}
+                  </text>
+                </g>
+              );
+            })}
+
+            {/* Open axes: left and bottom only */}
+            <path
+              d={`M${margin.left} ${margin.top} V${margin.top + plotH} H${margin.left + plotW}`}
+              fill="none"
+              stroke="rgba(237,237,237,0.28)"
+              strokeWidth={1}
+            />
+
+            {/* Halfway lines */}
+            <g className="pointer-events-none" aria-hidden="true">
+              <line
+                x1={midX}
+                y1={margin.top}
+                x2={midX}
+                y2={margin.top + plotH}
+                {...HALFWAY_STROKE}
+              />
+              <line
+                x1={margin.left}
+                y1={midY}
+                x2={margin.left + plotW}
+                y2={midY}
+                {...HALFWAY_STROKE}
+              />
+              <text
+                x={midX + 6}
+                y={margin.top + plotH - 8}
+                className="text-meta font-medium"
+                fill="#86868E"
+              >
+                median
+              </text>
+              <text
+                x={margin.left + plotW - 4}
+                y={midY - 6}
+                textAnchor="end"
+                className="text-meta font-medium"
+                fill="#86868E"
+              >
+                median
+              </text>
+            </g>
+
             {/* Quadrant labels */}
             {config.quadrants && (
               <g className="pointer-events-none select-none" aria-hidden="true">
                 {QUADRANT_ORDER.map((key) => {
                   const isRight = key === 'topRight' || key === 'bottomRight';
                   const isBottom = key === 'bottomLeft' || key === 'bottomRight';
+                  const isBest = key === 'topRight';
                   return (
                     <text
                       key={key}
-                      x={isRight ? margin.left + plotW - 10 : margin.left + 10}
-                      y={isBottom ? margin.top + plotH - 12 : margin.top + 18}
+                      x={isRight ? margin.left + plotW - 12 : margin.left + 12}
+                      y={isBottom ? margin.top + plotH - 26 : margin.top + 22}
                       textAnchor={isRight ? 'end' : 'start'}
-                      className="font-mono text-[11px] font-medium"
-                      fill="#9898A0"
+                      className={`font-medium ${isMobile ? 'text-meta' : 'text-body'}`}
+                      fill={isBest ? '#F5D500' : '#EDEDED'}
+                      fillOpacity={isBest ? 0.9 : 0.34}
                     >
                       {config.quadrants?.[key]}
                     </text>
@@ -882,25 +997,18 @@ export function ScatterPlot({
               </g>
             )}
 
-            {/* Axis Titles */}
+            {/* Axis titles: horizontal, with direction arrows */}
             <text
-              x={margin.left + plotW / 2}
+              x={margin.left + plotW}
               y={size.height - 10}
-              textAnchor="middle"
-              className="text-[11px] font-medium"
-              fill="#9898A0"
+              textAnchor="end"
+              className="label-quiet"
+              fill="#C8C8CE"
             >
-              {config.xLabel}
+              {config.xLabel} →
             </text>
-            <text
-              x={14}
-              y={margin.top + plotH / 2}
-              textAnchor="middle"
-              transform={`rotate(-90 14 ${margin.top + plotH / 2})`}
-              className="text-[11px] font-medium"
-              fill="#9898A0"
-            >
-              {config.yLabel}
+            <text x={margin.left - (isMobile ? 26 : 34)} y={margin.top - 20} className="label-quiet" fill="#C8C8CE">
+              ↑ {config.yLabel}
             </text>
 
             {/* Diagonal Conversion Reference Line (Shooting preset) */}
@@ -920,7 +1028,7 @@ export function ScatterPlot({
                   x={Math.max(margin.left + 60, refLine.x2 - 6)}
                   y={Math.max(margin.top + 30, refLine.y2 - 6)}
                   textAnchor="end"
-                  className="font-mono text-[11px]"
+                  className="text-meta"
                   fill="#C8C8CE"
                 >
                   {refLine.pctLabel}
@@ -932,21 +1040,16 @@ export function ScatterPlot({
             {points.map((pt) => {
               const isHovered = hoveredId === pt.player.id && !suppressTooltip;
               const dimmed = hasSearch && !pt.isSearchMatch && !pt.isSelected && !isHovered;
-              const radius = pt.isSelected
-                ? isMobile
-                  ? 5.5
-                  : 5.0
-                : pt.isSearchMatch || isHovered
-                  ? 5.0
-                  : isMobile
-                    ? 4.0
-                    : 3.75;
+              const isNamed = labelledIds.has(pt.player.id);
+              const radius =
+                pt.isSelected || pt.isSearchMatch || isHovered ? 6.5 : isNamed ? 6 : 4;
 
+              // Named players carry the story; the rest of the field recedes.
               const fillOpacity = dimmed
-                ? 0.2
-                : pt.isSelected || pt.isSearchMatch || isHovered
+                ? 0.14
+                : pt.isSelected || pt.isSearchMatch || isHovered || isNamed
                   ? 1
-                  : 0.94;
+                  : 0.42;
 
               return (
                 <g
@@ -987,11 +1090,21 @@ export function ScatterPlot({
                     cx={pt.cx}
                     cy={pt.cy}
                     r={radius}
-                    fill={DOT_YELLOW}
+                    fill={`url(#${plotClipId}-drop)`}
                     fillOpacity={fillOpacity}
-                    stroke="#050507"
-                    strokeWidth={1.1}
+                    stroke="#0E0E11"
+                    strokeWidth={isNamed ? 2 : 1}
                   />
+                  {isNamed && (
+                    <ellipse
+                      cx={pt.cx - radius * 0.28}
+                      cy={pt.cy - radius * 0.36}
+                      rx={radius * 0.34}
+                      ry={radius * 0.2}
+                      fill="#FFFFFF"
+                      fillOpacity={0.55}
+                    />
+                  )}
                 </g>
               );
             })}
@@ -1004,9 +1117,7 @@ export function ScatterPlot({
                   x={lbl.x}
                   y={lbl.y}
                   textAnchor={lbl.anchor}
-                  className={`text-[11px] font-medium ${
-                    lbl.priority === 'selected' ? 'font-semibold' : ''
-                  }`}
+                  className="text-meta font-semibold"
                   fill={
                     lbl.priority === 'selected'
                       ? '#F5D500'
@@ -1015,7 +1126,8 @@ export function ScatterPlot({
                         : '#EDEDED'
                   }
                   stroke="#0E0E11"
-                  strokeWidth={3}
+                  strokeWidth={4}
+                  strokeLinejoin="round"
                   paintOrder="stroke"
                 >
                   {lbl.text}
@@ -1032,25 +1144,22 @@ export function ScatterPlot({
             style={{ left: tooltipStyle.left, top: tooltipStyle.top }}
             className="hidden sm:block pointer-events-none absolute z-30 w-56 px-3 py-2.5 bg-sunken border border-line-strong rounded-xl shadow-[0_10px_28px_rgba(0,0,0,0.6)]"
           >
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
+            <div className="flex items-center gap-2.5">
+              <PlayerAvatar player={hoveredPoint.player} size={40} ringColor={hoveredPoint.color} />
+              <div className="min-w-0 flex-1">
                 <div className="text-xs font-medium text-ink truncate">
                   {hoveredPoint.player.name}
                 </div>
-                <div className="text-[11px] text-ink-3 truncate">
+                <div className="text-meta text-ink-3 truncate">
                   {formatShortClubName(hoveredPoint.player.squad)} · {hoveredPoint.player.roleGroup}
                 </div>
               </div>
-              <span
-                className="w-2 h-2 rounded-full mt-1 shrink-0"
-                style={{ backgroundColor: hoveredPoint.color }}
-              />
             </div>
 
             {(() => {
               const third = getThirdTooltipStat(hoveredPoint);
               return (
-                <div className="mt-2 pt-2 border-t border-line grid grid-cols-3 gap-2 font-mono text-[11px] tabular-nums">
+                <div className="mt-2 pt-2 border-t border-line grid grid-cols-3 gap-2 text-meta tabular-nums">
                   <div>
                     <div className="text-ink-4">{config.xShort}</div>
                     <div className="text-ink font-medium">
@@ -1071,7 +1180,7 @@ export function ScatterPlot({
               );
             })()}
 
-            <div className="mt-1.5 text-[11px] text-signal">
+            <div className="mt-1.5 text-meta text-signal">
               {hoveredPoint.isSelected ? 'Selected · Click to remove' : 'Click dot to compare'}
             </div>
           </div>
@@ -1079,7 +1188,7 @@ export function ScatterPlot({
       </div>
 
       {/* Footer Hint + Mobile Last-Tapped Summary */}
-      <div className="px-4 sm:px-5 py-2.5 border-t border-line bg-sunken flex flex-wrap items-center justify-between gap-2 text-xs text-ink-4">
+      <div className="px-4 sm:px-6 py-3 border-t border-line-soft flex flex-wrap items-center justify-between gap-2 text-xs text-ink-4">
         <span className="inline-flex items-center gap-1.5">
           <Info className="w-3.5 h-3.5 text-ink-4 shrink-0" strokeWidth={1.5} />
           <span>
@@ -1089,7 +1198,7 @@ export function ScatterPlot({
           </span>
         </span>
         {lastTappedPlayer && isMobile && (
-          <span className="font-mono text-[11px] text-ink tabular-nums truncate">
+          <span className="text-meta text-ink tabular-nums truncate">
             {lastTappedPlayer.lastName} ({formatShortClubName(lastTappedPlayer.squad)}) ·{' '}
             {config.xShort} {formatStatVal(config.getX(lastTappedPlayer) ?? 0)} · {config.yShort}{' '}
             {formatStatVal(config.getY(lastTappedPlayer) ?? 0, config.yIsPercent)}

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronDown, Download, X } from 'lucide-react';
+import { ChevronDown, Share, X } from 'lucide-react';
 import type {
   ExportCardPayload,
   ProfileHeadlineStat,
@@ -19,7 +19,6 @@ import {
   type CompareAgainstGroups,
 } from '../services/playerRepository';
 import type {
-  CuratedMatchup,
   MetricDefinition,
   MetricEvaluation,
   PercentileProfile,
@@ -28,6 +27,10 @@ import type {
   RoleGroup,
   StatMode,
 } from '../types/player';
+import { buildClaim, posterField } from '../lib/poster';
+import { ClubBadge } from './ClubBadge';
+import { PlayerAvatar } from './PlayerAvatar';
+import { CopyLinkButton, PosterCutout } from './Poster';
 import { RadarPlot, type RadarAxisPoint } from './RadarPlot';
 import { VsEmblemIcon } from './VsEmblemIcon';
 
@@ -39,34 +42,21 @@ interface ProfileViewProps {
   hasXA?: boolean;
   onOpenProfile: (player: Player) => void;
   onComparePlayer: (player: Player, opponent?: Player) => void;
-  matchups: CuratedMatchup[];
-  onOpenMatchup: (matchup: CuratedMatchup) => void;
   onExportCard: (payload: ExportCardPayload) => void;
 }
 
-const TIER_STYLES = {
-  elite: {
-    bar: 'bg-signal',
-    badge: 'bg-signal text-signal-ink',
-  },
-  average: {
-    bar: 'bg-mid',
-    badge: 'bg-mid text-signal-ink',
-  },
-  below: {
-    bar: 'bg-low',
-    badge: 'bg-low text-signal-ink',
-  },
-  none: {
-    bar: 'bg-bar',
-    badge: 'bg-raised text-ink-3',
-  },
-};
-
-const NEUTRAL_IMPACT_STYLE = {
-  bar: 'bg-neutral-bar',
-  badge: 'bg-raised text-ink-2 border border-line',
-};
+/**
+ * Percentile bar colour. Yellow is reserved for the top tenth, red for the
+ * bottom tenth; everything between is off-white above the median and grey
+ * below it.
+ */
+function percentileBarClass(percentile: number | null): string {
+  if (percentile === null) return 'bg-bar';
+  if (percentile >= 90) return 'bg-signal';
+  if (percentile >= 50) return 'bg-ink-2';
+  if (percentile > 10) return 'bg-neutral-bar';
+  return 'bg-low';
+}
 
 const PLAIN_METRIC_LABELS: Record<string, string> = {
   goals: 'Goals',
@@ -98,6 +88,27 @@ const PLAIN_METRIC_LABELS: Record<string, string> = {
   goalsConceded: 'Goals conceded',
   cleanSheets: 'Clean sheets',
   csPct: 'Clean sheet %',
+  xgot: 'Expected goals on target',
+  bigChancesMissed: 'Big chances missed',
+  touchesInBox: 'Touches in opposition box',
+  dribbles: 'Successful dribbles',
+  dribblePct: 'Dribble success',
+  keyPasses: 'Chances created',
+  bigChancesCreated: 'Big chances created',
+  lineBreakingPasses: 'Line-breaking passes',
+  passesCompleted: 'Accurate passes',
+  passPct: 'Pass accuracy',
+  longBalls: 'Accurate long balls',
+  tackles: 'Tackles',
+  clearances: 'Clearances',
+  blocks: 'Blocks',
+  recoveries: 'Recoveries',
+  defensiveActions: 'Defensive actions',
+  possWonFinalThird: 'Possession won in final third',
+  goalsPrevented: 'Goals prevented',
+  highClaims: 'High claims',
+  sweeperActions: 'Sweeper actions',
+  rating: 'FotMob rating',
   pkFaced: 'Penalties faced',
   pkAllowed: 'Penalty goals conceded',
   pkSaves: 'Penalty saves',
@@ -130,6 +141,20 @@ function getPlainMetricLabel(metric: MetricDefinition): string {
   return PLAIN_METRIC_LABELS[metric.id] ?? metric.label;
 }
 
+const ROLE_NAME: Record<RoleGroup, string> = {
+  FWD: 'Forward',
+  'WNG/AM': 'Winger / attacking mid',
+  MID: 'Midfielder',
+  DEF: 'Defender',
+  GK: 'Goalkeeper',
+};
+
+function ordinal(n: number): string {
+  const v = n % 100;
+  if (v >= 11 && v <= 13) return `${n}th`;
+  return `${n}${['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
+}
+
 const ROLE_PEER_PLURAL: Record<RoleGroup, string> = {
   FWD: 'forwards',
   'WNG/AM': 'wingers/attacking mids',
@@ -151,22 +176,43 @@ const ALL_STAT_SECTIONS: CategorySpec[] = [
   {
     id: 'scoring',
     title: 'Scoring',
-    metricIds: ['goals', 'npGoals', 'pkGoals', 'pkAtt', 'goalContrib', 'npGoalContrib', 'xg'],
+    metricIds: ['goals', 'npGoals', 'pkGoals', 'pkAtt', 'goalContrib', 'npGoalContrib', 'xg', 'touchesInBox', 'dribbles', 'dribblePct'],
   },
   {
     id: 'shooting',
     title: 'Shooting',
-    metricIds: ['shots', 'shotsOnTarget', 'sotPct', 'shotConversion', 'goalsPerSot'],
+    metricIds: ['shots', 'shotsOnTarget', 'sotPct', 'shotConversion', 'goalsPerSot', 'xgot', 'bigChancesMissed'],
   },
   {
     id: 'creating',
     title: 'Creating',
-    metricIds: ['assists', 'xa', 'crosses', 'foulsDrawn'],
+    metricIds: [
+      'assists',
+      'xa',
+      'keyPasses',
+      'bigChancesCreated',
+      'lineBreakingPasses',
+      'passesCompleted',
+      'passPct',
+      'longBalls',
+      'crosses',
+      'foulsDrawn',
+    ],
   },
   {
     id: 'defending',
     title: 'Defending',
-    metricIds: ['tacklesWon', 'interceptions', 'tklPlusInt'],
+    metricIds: [
+      'tackles',
+      'tacklesWon',
+      'interceptions',
+      'tklPlusInt',
+      'clearances',
+      'blocks',
+      'recoveries',
+      'defensiveActions',
+      'possWonFinalThird',
+    ],
   },
   {
     id: 'discipline',
@@ -180,6 +226,9 @@ const ALL_STAT_SECTIONS: CategorySpec[] = [
       'savePct',
       'saves',
       'sota',
+      'goalsPrevented',
+      'highClaims',
+      'sweeperActions',
       'goalsConceded',
       'cleanSheets',
       'csPct',
@@ -265,8 +314,6 @@ export function ProfileView({
   metricsById,
   onOpenProfile,
   onComparePlayer,
-  matchups,
-  onOpenMatchup,
   onExportCard,
 }: ProfileViewProps) {
   const [mode, setMode] = useState<StatMode>('total');
@@ -301,17 +348,6 @@ export function ProfileView({
       return true;
     });
   }, [compareGroups]);
-
-  // Surface the player's own role first so the duels stay like-for-like.
-  const recommendedMatchups = useMemo(
-    () =>
-      [...matchups].sort((a, b) => {
-        const aOwn = a.roleGroup === player.roleGroup ? 0 : 1;
-        const bOwn = b.roleGroup === player.roleGroup ? 0 : 1;
-        return aOwn - bOwn;
-      }),
-    [matchups, player.roleGroup]
-  );
 
   useEffect(() => {
     const mq = window.matchMedia('(max-width: 639px)');
@@ -543,16 +579,12 @@ export function ProfileView({
     }));
   }, [radarPoints]);
 
-  const initials = useMemo(() => {
-    const first = player.firstName?.[0] || player.name[0] || '';
-    const last = player.lastName?.[0] || '';
-    return `${first}${last}`.toUpperCase();
-  }, [player.firstName, player.lastName, player.name]);
+  const field = useMemo(() => posterField(player.squad), [player.squad]);
 
   const shapePopoverContent = (
     <>
       <div className="flex items-start justify-between gap-3 mb-2.5">
-        <h3 className="text-sm font-semibold text-ink">Shape profile</h3>
+        <h3 className="text-body font-semibold text-ink">Shape profile</h3>
         <button
           type="button"
           onClick={() => setShapeInfoOpen(false)}
@@ -583,7 +615,7 @@ export function ProfileView({
   const rankPopoverContent = (
     <>
       <div className="flex items-start justify-between gap-3 mb-2.5">
-        <h3 className="text-sm font-semibold text-ink">How to read the bars</h3>
+        <h3 className="text-body font-semibold text-ink">How to read the bars</h3>
         <button
           type="button"
           onClick={() => setRankInfoOpen(false)}
@@ -595,145 +627,174 @@ export function ProfileView({
       </div>
       <p className="text-xs leading-relaxed text-ink-2">
         Each bar shows how a player ranks against other {ROLE_PEER_PLURAL[player.roleGroup]} in
-        Europe&apos;s top 5 leagues. Bars grow from the middle tick, which marks the average
-        player: right is above average, left is below.
+        Europe&apos;s top 5 leagues. Bars grow from the dashed halfway line, which marks the
+        median player: right is above, left is below.
       </p>
       <p className="text-xs leading-relaxed text-ink-2 mt-2">
-        Yellow means a top performer, amber is average, and red trails peers.
+        Yellow is the top 10%, white is above the median, grey is below, and red is the bottom 10%.
       </p>
-      <p className="text-[11px] leading-relaxed text-ink-3 mt-2.5">
+      <p className="text-meta leading-relaxed text-ink-3 mt-2.5">
         Rankings use per-90 rates, so playing time doesn&apos;t skew them, even when you&apos;re
         viewing season totals.
       </p>
     </>
   );
 
+  // The player's best real ranking, as the headline of the page and of the card.
+  const claim = useMemo(
+    () =>
+      buildClaim(
+        categoryEvaluations.flatMap((c) => c.rows),
+        player.roleGroup,
+        (ev) => getPlainMetricLabel(ev.metric)
+      ),
+    [categoryEvaluations, player.roleGroup]
+  );
+
+  // Share is the primary action; Compare leads to VS with the opponent slot open.
+  const heroActions = (
+    <>
+      <button
+        type="button"
+        disabled={!exportProfile}
+        onClick={() => {
+          if (!exportProfile) return;
+          onExportCard({
+            kind: 'profile',
+            profile: exportProfile,
+            headlineStats,
+            radarAxes: exportRadarAxes,
+            claim,
+          });
+        }}
+        className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 h-11 px-5 text-body font-semibold text-signal-ink bg-ink hover:bg-white rounded-lg transition-colors duration-150 whitespace-nowrap disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
+      >
+        <Share className="w-4 h-4" strokeWidth={2} />
+        Share card
+      </button>
+
+      <button
+        type="button"
+        onClick={() => onComparePlayer(player)}
+        className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 h-11 px-4 text-body font-medium text-ink bg-surface hover:bg-raised border border-line-strong hover:border-line-hover rounded-lg transition-colors duration-150 whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
+      >
+        <VsEmblemIcon width={26} height={15} className="shrink-0" />
+        <span>Compare</span>
+      </button>
+
+      <CopyLinkButton className="basis-full sm:basis-auto" />
+    </>
+  );
+
+  // Role-group percentile for each headline stat, read from the table rows.
+  const headlinePercentiles = useMemo(() => {
+    const third =
+      player.roleGroup === 'GK'
+        ? 'saves'
+        : player.roleGroup === 'DEF' || player.roleGroup === 'MID'
+          ? 'tklPlusInt'
+          : 'shots';
+    const byId = new Map(
+      categoryEvaluations.flatMap((c) => c.rows).map((ev) => [ev.metric.id, ev.percentile])
+    );
+    return ['goals', 'assists', third].map((id) => byId.get(id) ?? null);
+  }, [categoryEvaluations, player.roleGroup]);
+
   return (
     <section aria-label={`Player Profile for ${player.name}`} className="space-y-5 sm:space-y-6 min-w-0">
-      {/* Top Utility Row: Compare leads to VS with the opponent slot open; export is icon-only */}
-      <div className="flex items-center justify-end gap-2">
-        <button
-          type="button"
-          onClick={() => onComparePlayer(player)}
-          className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 h-11 sm:h-9 px-4 sm:px-3.5 text-xs font-medium text-signal-ink bg-signal hover:bg-signal-hover rounded-lg transition-colors duration-150 whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
-        >
-          <VsEmblemIcon width={26} height={15} className="shrink-0" />
-          <span>Compare</span>
-        </button>
-
-        <button
-          type="button"
-          disabled={!exportProfile}
-          aria-label="Export card"
-          title="Export card"
-          onClick={() => {
-            if (!exportProfile) return;
-            onExportCard({
-              kind: 'profile',
-              profile: exportProfile,
-              headlineStats,
-              radarAxes: exportRadarAxes,
-            });
-          }}
-          className="inline-flex items-center justify-center w-11 h-11 sm:w-9 sm:h-9 text-ink bg-surface hover:bg-raised border border-line hover:border-line-strong rounded-lg transition-colors duration-150 disabled:opacity-40 shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
-        >
-          <Download className="w-4 h-4" strokeWidth={1.5} />
-        </button>
-      </div>
-
       {/* Main Grid: Mobile = Header+Cards -> Radar -> Season performance -> Peers; Desktop = Left (Header+Cards, Season performance), Right (Radar, Peers) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-x-6 gap-y-5 items-start min-w-0">
         {/* Left Desktop Column Wrapper (dissolved on < lg via display:contents) */}
         <div className="contents lg:col-span-7 lg:flex lg:flex-col lg:gap-5 min-w-0">
           {/* 1 + 2. Header Card & Headline Cards */}
           <div className="order-1 flex flex-col gap-4 min-w-0">
-            {/* 1. Player Bio Header */}
-            <div className="bg-surface border border-line rounded-2xl p-5 sm:p-7 min-w-0">
-              <div className="flex items-start sm:items-center gap-4 sm:gap-5 min-w-0">
-                <div
-                  className="w-12 h-12 sm:w-16 sm:h-16 rounded-full bg-raised border border-line flex items-center justify-center shrink-0 font-editorial text-lg sm:text-2xl font-medium text-ink"
-                  aria-hidden="true"
+            {/* 1. Player Bio Header: club-colour edge, kit badge, scoreboard name */}
+            <div className="relative bg-canvas border border-line rounded-2xl overflow-hidden min-w-0">
+              {/* The poster: surname fills the club colour field, the player stands in front of it */}
+              <div
+                className="relative h-[250px] sm:h-[330px] overflow-hidden [container-type:inline-size]"
+                style={{ backgroundColor: field.fill, color: field.ink }}
+              >
+                {player.firstName && (
+                  <div className="absolute top-4 sm:top-5 left-4 sm:left-7 text-lead font-semibold">
+                    {player.firstName}
+                  </div>
+                )}
+                <h1
+                  className="absolute left-4 sm:left-7 top-10 sm:top-12 font-editorial leading-[0.84] whitespace-nowrap"
+                  style={{
+                    fontSize: `min(200px, calc((100cqw - 3.5rem) / ${(
+                      Math.max(player.lastName.length, 4) * 0.5
+                    ).toFixed(2)}))`,
+                  }}
                 >
-                  {initials}
-                </div>
-
-                <div className="min-w-0 flex-1">
-                  {player.firstName && (
-                    <div className="text-xs sm:text-sm text-ink-3 font-medium mb-0.5 truncate">
-                      {player.firstName}
-                    </div>
-                  )}
-                  <h1 className="font-editorial text-[32px] sm:text-[42px] font-medium tracking-[-0.02em] text-ink leading-[1.06] break-words">
-                    {player.lastName}
-                  </h1>
-
-                  {/* Mobile (< 640px): Two clean meta lines */}
-                  <div className="sm:hidden text-xs text-ink-3 mt-2.5 space-y-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-ink font-medium">
-                        {formatShortClubName(player.squad)}
-                      </span>
-                      <span aria-hidden="true">·</span>
-                      <span>{player.league}</span>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-1.5 font-mono">
-                      <span className="text-ink">{player.roleGroup}</span>
-                      {player.age !== null && (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span className="tabular-nums">Age {player.age}</span>
-                        </>
-                      )}
-                      <span aria-hidden="true">·</span>
-                      <span>{player.nationCode}</span>
-                    </div>
-                  </div>
-
-                  {/* Desktop (>= 640px): Single-line meta unchanged */}
-                  <div className="hidden sm:flex flex-wrap items-center gap-2 text-xs text-ink-3 mt-3">
-                    <span className="text-ink font-medium">
-                      {formatShortClubName(player.squad)}
-                    </span>
-                    <span aria-hidden="true">·</span>
-                    <span>{player.league}</span>
-                    <span aria-hidden="true">·</span>
-                    <span className="font-mono text-ink">
-                      {player.rawPos} ({player.roleGroup})
-                    </span>
-                    {player.age !== null && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span className="font-mono tabular-nums">Age {player.age}</span>
-                      </>
-                    )}
-                    <span aria-hidden="true">·</span>
-                    <span className="font-mono">{player.nationCode}</span>
-                  </div>
-
-                  {/* Single plain playing-time line */}
-                  <p className="font-mono text-xs text-ink-4 tabular-nums mt-2">
-                    {player.matchesPlayed} {player.matchesPlayed === 1 ? 'match' : 'matches'} played ·{' '}
-                    {player.starts} {player.starts === 1 ? 'start' : 'starts'}
-                  </p>
-                </div>
+                  {player.lastName}
+                </h1>
+                <PosterCutout
+                  player={player}
+                  ink={field.ink}
+                  from="right"
+                  className="absolute bottom-0 right-[3%] sm:right-[6%] h-[70%] sm:h-[84%] w-auto max-w-none"
+                />
               </div>
-            </div>
 
-            {/* 2. Compact Headline Strip: Three in one row (~72px on mobile, 96px on desktop) */}
-            <div className="grid grid-cols-3 gap-2.5 sm:gap-4 min-w-0">
-              {headlineStats.map((stat) => (
-                <div
-                  key={stat.label}
-                  className="h-[72px] sm:h-24 bg-surface border border-line rounded-2xl px-3 py-2.5 sm:px-5 sm:py-3.5 flex flex-col justify-between min-w-0"
-                >
-                  <span className="text-[11px] sm:text-xs text-ink-3 font-medium truncate">
-                    {stat.label}
+              <div className="px-4 sm:px-7 pt-4 sm:pt-5 pb-5 sm:pb-6 min-w-0">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-body text-ink-3 tabular-nums">
+                  <span className="inline-flex items-center gap-1.5 text-ink font-semibold">
+                    <ClubBadge squad={player.squad} size={16} />
+                    {formatShortClubName(player.squad)}
                   </span>
-                  <span className="font-mono text-xl sm:text-[28px] font-medium text-ink tabular-nums leading-none">
-                    {stat.value}
+                  <span aria-hidden="true" className="text-ink-4">·</span>
+                  <span>{player.league}</span>
+                  <span aria-hidden="true" className="text-ink-4">·</span>
+                  <span>
+                    {ROLE_NAME[player.roleGroup]}
+                    {player.age !== null && ` · ${player.age}`}
+                    {` · ${player.nationCode}`}
                   </span>
                 </div>
-              ))}
+
+                {claim ? (
+                  <div className="mt-4 sm:mt-5">
+                    <p className="font-editorial text-hero sm:text-score leading-[0.86] text-signal">
+                      {claim.kicker}
+                    </p>
+                    <p className="mt-2 text-lead sm:text-title font-semibold text-ink">
+                      {claim.line}
+                    </p>
+                  </div>
+                ) : (
+                  <p className="mt-4 text-lead font-semibold text-ink">
+                    {player.minutes.toLocaleString('en-US')} minutes for{' '}
+                    {formatShortClubName(player.squad)} this season
+                  </p>
+                )}
+
+                <p className="text-xs text-ink-4 tabular-nums mt-2.5">
+                  {player.matchesPlayed} {player.matchesPlayed === 1 ? 'match' : 'matches'} played ·{' '}
+                  {player.starts} {player.starts === 1 ? 'start' : 'starts'} ·{' '}
+                  {player.minutes.toLocaleString('en-US')} min
+                </p>
+
+                <div className="mt-4 sm:mt-5 flex flex-wrap items-center gap-2">{heroActions}</div>
+              </div>
+
+              {/* Headline strip: three figures split by hairlines */}
+              <div className="grid grid-cols-3 divide-x divide-line border-t border-line">
+                {headlineStats.map((stat, i) => (
+                  <div key={stat.label} className="px-4 py-4 sm:px-7 sm:py-5 min-w-0">
+                    <div className="label-quiet text-ink-3 truncate">{stat.label}</div>
+                    <div className="font-editorial text-figure sm:text-name text-ink mt-2">
+                      {stat.value}
+                    </div>
+                    {headlinePercentiles[i] !== null && (
+                      <div className="text-meta text-ink-4 tabular-nums mt-1.5">
+                        {ordinal(headlinePercentiles[i]!)} percentile
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
 
@@ -745,13 +806,13 @@ export function ProfileView({
           >
             {/* Card Header */}
             <div className="px-2 sm:px-2.5 pb-4 border-b border-line">
-              <h2 className="text-base font-medium text-ink">Season performance</h2>
+              <h2 className="text-title font-medium text-ink">Season performance</h2>
               <p className="text-xs text-ink-3 mt-1">
                 All available stats for the 2026/27 season
               </p>
 
               <div className="mt-3 flex items-center justify-between gap-3">
-                <span className="font-mono text-xs text-ink-3 tabular-nums">
+                <span className="text-xs text-ink-3 tabular-nums">
                   {player.minutes.toLocaleString('en-US')} min
                 </span>
 
@@ -790,6 +851,12 @@ export function ProfileView({
             {/* Rank column header + info popover */}
             <div className="px-2 sm:px-2.5 pt-2 sm:pt-3 flex items-center justify-end">
               <div ref={rankInfoRef} className="relative sm:w-44 flex justify-end">
+                <span
+                  aria-hidden="true"
+                  className="hidden md:block absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-meta text-ink-4"
+                >
+                  Median
+                </span>
                 <button
                   type="button"
                   onClick={() => setRankInfoOpen((prev) => !prev)}
@@ -800,7 +867,7 @@ export function ProfileView({
                   <span>Rank</span>
                   <span
                     aria-hidden="true"
-                    className="w-4 h-4 rounded-full bg-ink-4 group-hover:bg-ink text-sunken text-[11px] font-semibold inline-flex items-center justify-center leading-none transition-colors duration-150"
+                    className="w-4 h-4 rounded-full bg-ink-4 group-hover:bg-ink text-sunken text-meta font-semibold inline-flex items-center justify-center leading-none transition-colors duration-150"
                   >
                     ?
                   </span>
@@ -823,7 +890,7 @@ export function ProfileView({
               {categoryEvaluations.map((cat) => (
                 <div key={cat.id} className="pt-3 pb-3 first:pt-1.5 last:pb-1">
                   <div className="px-2 sm:px-2.5 mb-1.5">
-                    <h3 className="text-[11px] font-medium text-ink-3">
+                    <h3 className="label-quiet text-ink-3">
                       {cat.title}
                     </h3>
                     {cat.note && (
@@ -842,7 +909,7 @@ export function ProfileView({
                           ))
                       : cat.rows.map((ev) => {
                           const useNeutral = cat.neutral || NEUTRAL_METRIC_IDS.has(ev.metric.id);
-                          const style = useNeutral ? NEUTRAL_IMPACT_STYLE : TIER_STYLES[ev.tier];
+                          const barClass = useNeutral ? 'bg-neutral-bar' : percentileBarClass(ev.percentile);
                           const hasRanking = ev.percentile !== null;
                           const pct = ev.percentile ?? 0;
                           const plainLabel = getPlainMetricLabel(ev.metric);
@@ -859,20 +926,20 @@ export function ProfileView({
                                 <div className="flex items-start justify-between gap-3 w-full sm:contents">
                                   <span
                                     title={`${ev.metric.shortLabel} · ${ev.metric.description}`}
-                                    className="flex-1 min-w-0 text-[13px] leading-snug text-ink sm:truncate"
+                                    className="flex-1 min-w-0 text-body leading-snug text-ink sm:truncate"
                                   >
                                     {plainLabel}
                                   </span>
-                                  <span className="font-mono text-[13px] font-medium text-ink tabular-nums text-right shrink-0 sm:w-20">
+                                  <span className="text-body font-medium text-ink tabular-nums text-right shrink-0 sm:w-20">
                                     {ev.formattedValue}
                                   </span>
                                 </div>
                                 <div className="relative w-full sm:w-28 md:w-44 shrink-0 py-1.5 -my-1.5 sm:py-2 sm:-my-2 flex items-center">
-                                  <div className="relative w-full h-[7px] sm:h-1.5 bg-raised rounded-full overflow-hidden">
-                                    <div
-                                      className="absolute top-0 bottom-0 left-1/2 w-px bg-line-hover z-10"
-                                      aria-hidden="true"
-                                    />
+                                  <span
+                                    aria-hidden="true"
+                                    className="halfway-line absolute left-1/2 -inset-y-0.5 sm:-inset-y-3 w-0 z-10 pointer-events-none"
+                                  />
+                                  <div className="relative w-full h-2 sm:h-1.5 bg-raised rounded-full overflow-hidden">
                                   </div>
                                 </div>
                               </div>
@@ -904,13 +971,13 @@ export function ProfileView({
                                 {/* Plain label on the left (full wrap on mobile, truncate on desktop) */}
                                 <span
                                   title={`${ev.metric.shortLabel} · ${ev.metric.description}`}
-                                  className="flex-1 min-w-0 text-[13px] leading-snug text-ink sm:truncate"
+                                  className="flex-1 min-w-0 text-body leading-snug text-ink sm:truncate"
                                 >
                                   {plainLabel}
                                 </span>
 
                                 {/* Value in mono right-aligned */}
-                                <span className="font-mono text-[13px] font-medium text-ink tabular-nums text-right shrink-0 sm:w-20">
+                                <span className="text-body font-medium text-ink tabular-nums text-right shrink-0 sm:w-20">
                                   {ev.formattedValue}
                                 </span>
                               </div>
@@ -934,18 +1001,18 @@ export function ProfileView({
                                 {isActive && (
                                   <div
                                     role="tooltip"
-                                    className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-1 z-30 whitespace-nowrap rounded-md bg-sunken border border-line-strong px-2 py-0.5 font-mono text-[11px] font-medium text-ink tabular-nums shadow-[0_6px_18px_rgba(0,0,0,0.55)]"
+                                    className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-1 z-30 whitespace-nowrap rounded-md bg-sunken border border-line-strong px-2 py-0.5 text-meta font-medium text-ink tabular-nums shadow-[0_6px_18px_rgba(0,0,0,0.55)]"
                                   >
                                     {`${ev.percentile}%`}
                                   </div>
                                 )}
-                                <div className="relative w-full h-[7px] sm:h-1.5 bg-raised rounded-full overflow-hidden">
+                                <span
+                                  aria-hidden="true"
+                                  className="halfway-line absolute left-1/2 -inset-y-0.5 sm:-inset-y-3 w-0 z-10 pointer-events-none"
+                                />
+                                <div className="relative w-full h-2 sm:h-1.5 bg-raised rounded-full overflow-hidden">
                                   <div
-                                    className="absolute top-0 bottom-0 left-1/2 w-px bg-line-hover z-10"
-                                    aria-hidden="true"
-                                  />
-                                  <div
-                                    className={`absolute top-0 bottom-0 ${style.bar}`}
+                                    className={`absolute top-0 bottom-0 ${barClass}`}
                                     style={
                                       pct >= 50
                                         ? { left: '50%', width: `${Math.max(0, pct - 50)}%` }
@@ -953,7 +1020,7 @@ export function ProfileView({
                                     }
                                   />
                                   <div
-                                    className="absolute top-0 bottom-0 w-[2px] bg-ink z-20"
+                                    className="absolute top-0 bottom-0 w-0.5 bg-ink z-20"
                                     style={{ left: `calc(${pct}% - 1px)` }}
                                     aria-hidden="true"
                                   />
@@ -975,7 +1042,7 @@ export function ProfileView({
           <div className="order-2 bg-surface border border-line rounded-2xl p-4 sm:p-6 flex flex-col justify-between min-w-0">
             <div className="pb-3 border-b border-line mb-2 flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <h2 className="text-sm font-medium text-ink">Shape profile</h2>
+                <h2 className="text-title font-medium text-ink">Shape profile</h2>
                 <p className="text-xs text-ink-3 mt-1">
                   Stats compared to other {ROLE_PEER_PLURAL[player.roleGroup]}
                 </p>
@@ -991,7 +1058,7 @@ export function ProfileView({
                 >
                   <span
                     aria-hidden="true"
-                    className="w-4 h-4 rounded-full bg-ink-4 group-hover:bg-ink text-sunken text-[11px] font-semibold inline-flex items-center justify-center leading-none transition-colors duration-150"
+                    className="w-4 h-4 rounded-full bg-ink-4 group-hover:bg-ink text-sunken text-meta font-semibold inline-flex items-center justify-center leading-none transition-colors duration-150"
                   >
                     ?
                   </span>
@@ -1035,40 +1102,20 @@ export function ProfileView({
                   aria-controls="compare-against-column"
                   className="w-full px-5 sm:px-6 py-4 flex items-center justify-between gap-3 text-left hover:bg-overlay/70 transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-signal/60"
                 >
-                  <h2 className="text-sm font-medium text-ink">Compare against</h2>
+                  <h2 className="text-title font-medium text-ink">Compare against</h2>
 
                   <div className="flex items-center gap-2 shrink-0">
-                    <span className="px-2 py-0.5 rounded-full bg-sunken border border-line font-mono text-[11px] font-semibold text-signal tabular-nums">
+                    <span className="px-2 py-0.5 rounded-full bg-sunken border border-line text-meta font-medium text-ink-3 tabular-nums">
                       {comparePeers.length}
                     </span>
                     <ChevronDown
                       className={`w-4 h-4 transition-transform duration-200 ${
-                        compareOpen ? 'rotate-180 text-signal' : 'text-ink-3'
+                        compareOpen ? 'rotate-180 text-ink' : 'text-ink-3'
                       }`}
                       strokeWidth={1.75}
                     />
                   </div>
                 </button>
-
-                {recommendedMatchups.length > 0 && (
-                  <div className="px-5 sm:px-6 py-3 border-t border-line">
-                    <h3 className="text-[11px] font-medium text-ink-4 mb-2">
-                      Recommended matchups
-                    </h3>
-                    <div className="flex flex-wrap items-center gap-2">
-                      {recommendedMatchups.map((matchup) => (
-                        <button
-                          key={matchup.id}
-                          type="button"
-                          onClick={() => onOpenMatchup(matchup)}
-                          className="min-h-[44px] sm:min-h-0 px-3.5 py-1.5 text-xs font-medium rounded-full border border-line bg-sunken text-ink-3 hover:text-ink hover:border-line-strong transition-colors duration-150 whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
-                        >
-                          {matchup.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
 
                 {compareOpen && (
                   <div
@@ -1083,10 +1130,11 @@ export function ProfileView({
                         <button
                           type="button"
                           onClick={() => onOpenProfile(peer)}
-                          className="flex-1 min-w-0 py-1 text-left group focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60 rounded-md"
+                          className="flex-1 min-w-0 py-1 text-left group flex items-center gap-2.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60 rounded-md"
                         >
-                          <div className="text-[13px] leading-snug flex items-center gap-1.5 min-w-0">
-                            <span className="font-medium text-ink group-hover:text-signal transition-colors truncate">
+                          <PlayerAvatar player={peer} size={34} />
+                          <div className="flex-1 text-body leading-snug flex items-center gap-1.5 min-w-0">
+                            <span className="font-medium text-ink group-hover:text-white transition-colors truncate">
                               {peer.name}
                             </span>
                             <span
@@ -1098,7 +1146,7 @@ export function ProfileView({
                             <span className="hidden sm:block text-ink-3 truncate">
                               {formatShortClubName(peer.squad)}
                             </span>
-                            <span className="ml-auto sm:ml-1 px-1.5 py-0.5 rounded bg-sunken border border-line font-mono text-[11px] text-ink-3 shrink-0">
+                            <span className="ml-auto sm:ml-1 px-1.5 py-0.5 rounded bg-sunken border border-line text-meta text-ink-3 shrink-0">
                               {peer.roleGroup}
                             </span>
                           </div>
@@ -1107,7 +1155,7 @@ export function ProfileView({
                         <button
                           type="button"
                           onClick={() => onComparePlayer(player, peer)}
-                          className="min-h-[44px] sm:min-h-[34px] px-3 text-xs font-medium text-ink bg-raised hover:bg-hover border border-line hover:border-signal/50 hover:text-signal rounded-lg transition-colors duration-150 whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
+                          className="min-h-[44px] sm:min-h-9 px-3 text-xs font-medium text-ink bg-raised hover:bg-hover border border-line hover:border-line-hover hover:text-white rounded-lg transition-colors duration-150 whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
                         >
                           Compare
                         </button>
@@ -1126,7 +1174,7 @@ export function ProfileView({
         typeof document !== 'undefined' &&
         createPortal(
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-scrim/85"
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-scrim/70"
             onClick={() => {
               setShapeInfoOpen(false);
               setRankInfoOpen(false);

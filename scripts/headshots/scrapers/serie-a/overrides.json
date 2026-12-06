@@ -1,0 +1,89 @@
+{
+ "toni-fernandez--venezia": {
+  "leagueId": "a43187cd03a84c579f6cc6de0717f77b"
+ },
+ "matteo-chichella--frosinone": {
+  "leagueId": "b94f1904c0064a038506c0fc106117c3"
+ },
+ "giulio-vincinati--udinese": {
+  "leagueId": "71325f25da864f22b1cf0861dcafedae"
+ },
+ "mohamed-kaba--lecce": {
+  "leagueId": "0feeab7cfc9341e5b374fce91829cbff"
+ },
+ "neil-el-aynaoui--roma": {
+  "url": "https://images.fotmob.com/image_resources/playerimages/1274060.png",
+  "source": "fallback",
+  "matchedName": "Neil El Aynaoui"
+ },
+ "gennaro-borrelli--cagliari": {
+  "url": "https://images.fotmob.com/image_resources/playerimages/1030646.png",
+  "source": "fallback",
+  "matchedName": "Gennaro Borrelli"
+ },
+ "jonathan-david--juventus": {
+  "url": "https://images.fotmob.com/image_resources/playerimages/939569.png",
+  "source": "fallback",
+  "matchedName": "Jonathan David"
+ },
+ "filippo-delli-carri--monza": {
+  "url": "https://images.fotmob.com/image_resources/playerimages/814284.png",
+  "source": "fallback",
+  "matchedName": "Filippo Delli Carri"
+ },
+ "boulaye-dia--lazio": {
+  "url": "https://images.fotmob.com/image_resources/playerimages/972120.png",
+  "source": "fallback",
+  "matchedName": "Boulaye Dia"
+ },
+ "nicolas-galazzi--monza": {
+  "url": "https://images.fotmob.com/image_resources/playerimages/1189402.png",
+  "source": "fallback",
+  "matchedName": "Nicolas Galazzi"
+ },
+ "rachid-kouda--parma": {
+  "url": "https://images.fotmob.com/image_resources/playerimages/1439776.png",
+  "source": "fallback",
+  "matchedName": "Rachid Kouda"
+ },
+ "tommaso-macchioni--sassuolo": {
+  "url": "https://images.fotmob.com/image_resources/playerimages/1858596.png",
+  "source": "fallback",
+  "matchedName": "Tommaso Macchioni"
+ },
+ "kingstone-mutandwa--cagliari": {
+  "url": "https://images.fotmob.com/image_resources/playerimages/1498718.png",
+  "source": "fallback",
+  "matchedName": "Kingstone Mutandwa"
+ },
+ "brooke-norton-cuffy--genoa": {
+  "url": "https://images.fotmob.com/image_resources/playerimages/1214915.png",
+  "source": "fallback",
+  "matchedName": "Brooke Norton-Cuffy"
+ },
+ "marcus-pedersen--torino": {
+  "url": "https://images.fotmob.com/image_resources/playerimages/935622.png",
+  "source": "fallback",
+  "matchedName": "Marcus Holmgren Pedersen"
+ },
+ "mattia-perin--juventus": {
+  "url": "https://images.fotmob.com/image_resources/playerimages/181910.png",
+  "source": "fallback",
+  "matchedName": "Mattia Perin"
+ },
+ "semuel-pizzignacco--monza": {
+  "url": "https://images.fotmob.com/image_resources/playerimages/917464.png",
+  "source": "fallback",
+  "matchedName": "Semuel Pizzignacco"
+ },
+ "gabriele-zappa--cagliari": {
+  "url": "https://images.fotmob.com/image_resources/playerimages/949731.png",
+  "source": "fallback",
+  "matchedName": "Gabriele Zappa"
+ },
+ "adam-zulevic--genoa": {
+  "url": "https://img.a.transfermarkt.technology/portrait/big/1153661-1787553344.jpg?lm=4711",
+  "source": "fallback",
+  "matchedName": "Adam Zulevic"
+ }
+}

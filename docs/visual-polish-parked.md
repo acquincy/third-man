@@ -5,21 +5,21 @@ the current scope. Each one has a low-friction hook if it is picked up later.
 
 ## Serif display face
 
-The app is deliberately mono-first. A serif display face would give the
-masthead a more editorial voice, but it adds a second font load and fights the
-data voice.
+The display face is Barlow Condensed, used only for player names, scores and
+the page title. Everything else, figures included, is Inter with tabular
+numerals; mono is kept for keycaps. A serif display face would give the
+masthead a more editorial voice, but it fights the scoreboard voice.
 
-Hook: `.font-editorial` in `src/index.css` currently aliases JetBrains Mono.
-Point it at a serif (and load the weight in `index.html`) to try the direction
-without touching component markup.
+Hook: `.font-editorial` in `src/index.css` sets the display face. Point it at
+a serif (and load the weight in `index.html`) to try the direction without
+touching component markup.
 
 ## Rules instead of cards
 
-Cards currently carry the hierarchy. A rules-and-gutters layout would be
-quieter, but the app has three dense views and cards keep the scan paths clear.
-
-If revisited: keep the percentile table and radar cards, replace only the
-leaderboard cards with a shared hairline grid and aligned columns.
+Done for the leaderboards: "League leaders" on the home page is one surface
+with four columns split by hairlines. The percentile table and radar keep
+their cards, because the app has three dense views and cards keep the scan
+paths clear.
 
 ## Navigation in the header
 
@@ -40,9 +40,10 @@ The export modal ships 16:9 landscape and 4:5 portrait. Square, story, and a
 light-background variant are straightforward additions to `cardRenderer.ts`
 (and the format toggle in `ExportCardModal.tsx`).
 
-The percentile ruler was intentionally not added to the export card; the
-dashed 50th-percentile ring in the exported radar already carries the
-signature and keeps the card uncluttered.
+The export card is flat (see `docs/design-unslop-plan.md`). The halfway line
+appears on it twice: the dashed median ring in the radar and a dashed line
+through the profile card's percentile bars. The optional background is a
+hairline grid, toggled in the export dialog.
 
 ## Profile section tabs
 
@@ -55,6 +56,6 @@ rendered underneath for printing and export.
 
 ## Seasons
 
-Only 2026/27 is available, so the season control is now a static chip rather
+Only 2026/27 is available, so the season is shown as quiet text beside the page title rather
 than a one-option dropdown. When a second season lands, restore the listbox
 pattern that was removed in this pass.

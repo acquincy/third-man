@@ -4,16 +4,29 @@ import type {
   Player,
   StatMode,
 } from '../types/player';
+import { getClubColors } from './clubColors';
+import {
+  buildClaim,
+  posterField,
+  posterFields,
+  resultHeadline,
+  type PlayerClaim,
+  type PosterField,
+} from './poster';
 import { formatShortClubName } from './csvAdapter';
+import { getClubLogoUrl } from './clubLogos';
+import { loadHeadshotImage } from './headshots';
 import { formatMetricValue, getMetricValue } from './statsEngine';
 import {
   BRAND_LOGO_COLOR,
   THIRD_MAN_WORDMARK_GLYPHS,
+  THREE_MEN_FILLS,
   THREE_MEN_PATHS,
+  WORDMARK_SLANT,
   WORDMARK_VIEWBOX_HEIGHT,
 } from './brandMark';
 
-export type CardAspectRatio = '16:9' | '4:5';
+export type CardAspectRatio = '16:9' | '4:5' | '9:16';
 
 export interface ProfileHeadlineStat {
   label: string;
@@ -35,6 +48,10 @@ export interface ProfileCardPayload {
   radarAxes?: ProfileRadarAxis[];
   customHeadline?: string;
   showGridTexture?: boolean;
+  /** The player's best ranking as a headline; computed from the profile when omitted. */
+  claim?: PlayerClaim | null;
+  /** Page address printed on the card, without the scheme. */
+  linkText?: string;
 }
 
 export interface VsRadarAxis {
@@ -66,43 +83,41 @@ export interface VsCardPayload {
   minMinutes: number;
   customHeadline?: string;
   showGridTexture?: boolean;
+  /** Page address printed on the card, without the scheme. */
+  linkText?: string;
 }
 
 export type ExportCardPayload = ProfileCardPayload | VsCardPayload;
 
 const COLORS = {
-  bg: '#09090B',
-  surface: '#111216',
-  surfaceAlt: '#14161C',
-  hairline: '#1F2229',
-  hairlineStrong: '#2C303A',
-  ink: '#F4F4F5',
-  muted: '#8A8F98',
-  dim: '#5A5F6B',
-  emerald: '#F5D500',
-  amber: '#F59E0B',
-  rose: '#F43F5E',
-  barMuted: '#323642',
-  track: '#181A20',
+  bg: '#0C0C0D',
+  surface: '#141415',
+  surfaceAlt: '#1C1C1E',
+  hairline: 'rgba(237, 237, 237, 0.1)',
+  hairlineStrong: 'rgba(237, 237, 237, 0.16)',
+  ink: '#EDEDED',
+  muted: '#9898A0',
+  dim: '#5A5A62',
+  signal: '#F5D500',
+  low: '#E5484D',
+  barMuted: '#52525B',
+  track: 'rgba(237, 237, 237, 0.07)',
+  rival: '#5AB8FF',
+  halfway: 'rgba(237, 237, 237, 0.42)',
 };
 
-function tierColor(pct: number | null): string {
-  if (pct === null) return COLORS.barMuted;
-  if (pct >= 75) return COLORS.emerald;
-  if (pct >= 40) return COLORS.amber;
-  return COLORS.rose;
-}
+const DISPLAY = '"Barlow Condensed", "Arial Narrow", sans-serif';
+const SANS = '"Inter", system-ui, sans-serif';
 
 function drawThirdManMark(ctx: CanvasRenderingContext2D, x: number, y: number, size: number) {
   ctx.save();
   ctx.translate(x, y);
   const scale = size / 24;
   ctx.scale(scale, scale);
-  ctx.fillStyle = BRAND_LOGO_COLOR;
-
-  for (const d of THREE_MEN_PATHS) {
+  THREE_MEN_PATHS.forEach((d, i) => {
+    ctx.fillStyle = THREE_MEN_FILLS[i] ?? BRAND_LOGO_COLOR;
     ctx.fill(new Path2D(d));
-  }
+  });
 
   ctx.restore();
 }
@@ -118,35 +133,17 @@ function drawThirdManWordmark(
   ctx.translate(x, y);
   const scale = height / WORDMARK_VIEWBOX_HEIGHT;
   ctx.scale(scale, scale);
-  ctx.fillStyle = color;
+  // Forward lean, matching the header wordmark
+  ctx.transform(1, 0, -WORDMARK_SLANT, 1, WORDMARK_SLANT * WORDMARK_VIEWBOX_HEIGHT, 0);
 
   for (const glyph of THIRD_MAN_WORDMARK_GLYPHS) {
     ctx.save();
+    ctx.fillStyle = glyph.accent ? BRAND_LOGO_COLOR : color;
     ctx.translate(glyph.x, 0);
     ctx.fill(new Path2D(glyph.d));
     ctx.restore();
   }
 
-  ctx.restore();
-}
-
-function drawSubtleGrid(ctx: CanvasRenderingContext2D, w: number, h: number) {
-  ctx.save();
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.022)';
-  ctx.lineWidth = 1;
-  const step = 48;
-  for (let x = step; x < w; x += step) {
-    ctx.beginPath();
-    ctx.moveTo(x + 0.5, 0);
-    ctx.lineTo(x + 0.5, h);
-    ctx.stroke();
-  }
-  for (let y = step; y < h; y += step) {
-    ctx.beginPath();
-    ctx.moveTo(0, y + 0.5);
-    ctx.lineTo(w, y + 0.5);
-    ctx.stroke();
-  }
   ctx.restore();
 }
 
@@ -168,101 +165,560 @@ function fitText(
   return minSize;
 }
 
+/* ------------------------------------------------------------------
+   Flat card kit: the scoreboard language of the app, drawn on canvas.
+   Solid ground, hairline boxes, square-ended bars, one dashed halfway
+   line for the median.
+   ------------------------------------------------------------------ */
+
+const LOSER = '#86868E';
+const SOFT = '#C8C8CE';
+const SHIELD_PATH = 'M10 1 18.5 3.6V11c0 5.4-3.7 9.7-8.5 12-4.8-2.3-8.5-6.6-8.5-12V3.6L10 1Z';
+
+function roundedPath(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) {
+  const rr = Math.max(0, Math.min(r, w / 2, h / 2));
+  ctx.beginPath();
+  ctx.moveTo(x + rr, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rr);
+  ctx.arcTo(x + w, y + h, x, y + h, rr);
+  ctx.arcTo(x, y + h, x, y, rr);
+  ctx.arcTo(x, y, x + w, y, rr);
+  ctx.closePath();
+}
+
+/** Flat bar with 2px ends. */
+function drawBar(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  fill: string,
+  alpha = 1
+) {
+  if (w <= 0) return;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  roundedPath(ctx, x, y, w, h, 2);
+  ctx.fillStyle = fill;
+  ctx.fill();
+  ctx.restore();
+}
+
+/** The halfway line: a dashed vertical marking the median. */
+function drawHalfwayLine(ctx: CanvasRenderingContext2D, x: number, top: number, bottom: number) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(Math.round(x) + 0.5, top);
+  ctx.lineTo(Math.round(x) + 0.5, bottom);
+  ctx.strokeStyle = COLORS.halfway;
+  ctx.lineWidth = 1;
+  ctx.setLineDash([3, 3]);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** Crests preloaded by renderCardToCanvas, keyed by squad name. */
+const cardLogos = new Map<string, HTMLImageElement>();
+
+/** Drawn width of the club mark: crests are square, the fallback shield is 5:6. */
+function clubBadgeWidth(squad: string, size: number): number {
+  return cardLogos.has(squad) ? size : (size * 20) / 24;
+}
+
+/** Club crest when available, else the two-tone kit-colour shield the app falls back to. */
+function drawClubBadge(
+  ctx: CanvasRenderingContext2D,
+  squad: string,
+  x: number,
+  y: number,
+  size: number
+) {
+  const logo = cardLogos.get(squad);
+  if (logo) {
+    const scale = Math.min(size / logo.naturalWidth, size / logo.naturalHeight);
+    const lw = logo.naturalWidth * scale;
+    const lh = logo.naturalHeight * scale;
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(logo, x + (size - lw) / 2, y + (size - lh) / 2, lw, lh);
+    ctx.restore();
+    return;
+  }
+  const { primary, secondary } = getClubColors(squad);
+  const shield = new Path2D(SHIELD_PATH);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(size / 24, size / 24);
+  ctx.save();
+  ctx.clip(shield);
+  ctx.fillStyle = primary;
+  ctx.fillRect(0, 0, 10, 24);
+  ctx.fillStyle = secondary;
+  ctx.fillRect(10, 0, 10, 24);
+  ctx.restore();
+  ctx.strokeStyle = 'rgba(237, 237, 237, 0.4)';
+  ctx.lineWidth = 1;
+  ctx.stroke(shield);
+  ctx.restore();
+}
+
+/* ------------------------------------------------------------------
+   Poster cards. One object, three formats: club colour fields, cut-out
+   players, black name plates, one loud line and the page address.
+   ------------------------------------------------------------------ */
+
+type PosterFormat = 'land' | 'port' | 'story';
+
+interface Pt {
+  x: number;
+  y: number;
+}
+
+function polygon(ctx: CanvasRenderingContext2D, pts: Pt[]) {
+  ctx.beginPath();
+  pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+  ctx.closePath();
+}
+
+/** Flat colour field with the club's other colour as a thin leading edge. */
+function drawField(ctx: CanvasRenderingContext2D, pts: Pt[], field: PosterField) {
+  polygon(ctx, pts);
+  ctx.fillStyle = field.fill;
+  ctx.fill();
+}
+
+/**
+ * Cut-out player standing on `bottom`, centred on `cx`, clipped to `clip`.
+ * Falls back to large initials in the field's ink.
+ */
+function drawCutout(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement | null,
+  player: Player,
+  cx: number,
+  bottom: number,
+  height: number,
+  clip: Pt[],
+  ink: string
+) {
+  ctx.save();
+  polygon(ctx, clip);
+  ctx.clip();
+  if (img && img.naturalWidth > 0) {
+    const scale = height / img.naturalHeight;
+    const iw = img.naturalWidth * scale;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, cx - iw / 2, bottom - height, iw, height);
+  } else {
+    const initials =
+      ((player.firstName.trim()[0] ?? '') + (player.lastName.trim()[0] ?? '')).toUpperCase() || '?';
+    ctx.globalAlpha = 0.28;
+    ctx.fillStyle = ink;
+    ctx.textAlign = 'center';
+    ctx.font = `700 ${Math.round(height * 0.62)}px ${DISPLAY}`;
+    ctx.fillText(initials, cx, bottom - height * 0.2);
+  }
+  ctx.restore();
+}
+
+function drawTopBar(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  pad: number,
+  barH: number,
+  k: number,
+  tag: string
+) {
+  const markH = 32 * k;
+  const top = (barH - markH) / 2;
+  drawThirdManMark(ctx, pad - 2 * k, top, markH);
+  drawThirdManWordmark(ctx, pad + 34 * k, top + 7 * k, 20 * k, COLORS.ink);
+  ctx.textAlign = 'right';
+  ctx.font = `500 ${13 * k}px ${SANS}`;
+  ctx.fillStyle = COLORS.muted;
+  ctx.fillText(tag, w - pad, barH / 2 + 5 * k);
+}
+
+/** The way back: the page address, printed on every card. */
 function drawFooter(
   ctx: CanvasRenderingContext2D,
   w: number,
   h: number,
-  padX: number,
-  mode: StatMode,
-  minMinutes: number,
-  extraNote: string
+  pad: number,
+  footH: number,
+  k: number,
+  link: string | undefined,
+  note: string
 ) {
-  const footerY = h - 46;
-  ctx.strokeStyle = COLORS.hairline;
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(padX, footerY - 22);
-  ctx.lineTo(w - padX, footerY - 22);
-  ctx.stroke();
-
-  ctx.font = '500 12px "JetBrains Mono", monospace';
-  ctx.fillStyle = COLORS.muted;
+  const top = h - footH;
+  ctx.fillStyle = COLORS.hairline;
+  ctx.fillRect(pad, Math.round(top), w - pad * 2, 1);
+  const base = top + footH / 2 + 5 * k;
   ctx.textAlign = 'left';
-  ctx.fillText(
-    `2026/27  ·  ${mode === 'per90' ? 'PER 90' : 'SEASON TOTALS'}  ·  MIN ${minMinutes} MINS`,
-    padX,
-    footerY
-  );
-
+  if (link) {
+    ctx.fillStyle = COLORS.signal;
+    ctx.fillRect(pad, base - 11 * k, 4 * k, 13 * k);
+    fitText(ctx, link, w - pad * 2 - 260 * k, (sz) => `600 ${sz}px ${SANS}`, Math.round(15 * k), 10);
+    ctx.fillStyle = COLORS.ink;
+    ctx.fillText(link, pad + 12 * k, base);
+  }
   ctx.textAlign = 'right';
-  ctx.fillStyle = COLORS.dim;
-  ctx.fillText(extraNote, w - padX, footerY);
+  ctx.font = `500 ${12 * k}px ${SANS}`;
+  ctx.fillStyle = COLORS.muted;
+  ctx.fillText(note, w - pad, base);
 }
 
-function drawMasthead(
+/** Black plate at the foot of a field: first name, surname, club. */
+function drawNamePlate(
+  ctx: CanvasRenderingContext2D,
+  player: Player,
+  x: number,
+  bottom: number,
+  width: number,
+  k: number,
+  align: 'left' | 'right',
+  nameSize: number
+) {
+  const edge = align === 'left' ? x : x + width;
+  const dir = align === 'left' ? 1 : -1;
+  ctx.textAlign = align;
+  const surname = player.lastName.toUpperCase();
+  fitText(ctx, surname, width, (sz) => `700 ${sz}px ${DISPLAY}`, Math.round(nameSize), 24);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillText(surname, edge, bottom - 40 * k);
+
+  const badgeH = 17 * k;
+  const badgeW = clubBadgeWidth(player.squad, badgeH);
+  const metaY = bottom - 15 * k;
+  drawClubBadge(ctx, player.squad, align === 'left' ? edge : edge - badgeW, metaY - badgeH * 0.82, badgeH);
+  ctx.textAlign = align;
+  ctx.font = `500 ${13 * k}px ${SANS}`;
+  ctx.fillStyle = SOFT;
+  const meta = formatShortClubName(player.squad);
+  ctx.fillText(meta, edge + dir * (badgeW + 7 * k), metaY);
+}
+
+/** The stats people argue about first, then the widest gaps. */
+function pickTapeRows(rows: VsComparisonRow[], count: number, bothGK: boolean): VsComparisonRow[] {
+  const headlineIds = bothGK ? ['saves', 'cleanSheets'] : ['goals', 'assists'];
+  const byGap = [...rows].sort((a, b) => {
+    if (b.relativeGap !== a.relativeGap) return b.relativeGap - a.relativeGap;
+    const maxB = Math.max(Math.abs(b.valB ?? 0), Math.abs(b.valA ?? 0));
+    const maxA = Math.max(Math.abs(a.valB ?? 0), Math.abs(a.valA ?? 0));
+    return maxB - maxA;
+  });
+  const picked: VsComparisonRow[] = [];
+  for (const id of headlineIds) {
+    const hit = rows.find((r) => r.metric.id === id);
+    if (hit && (hit.valA !== null || hit.valB !== null)) picked.push(hit);
+  }
+  // Discipline and oddities only fill a slot when nothing else is left.
+  const lowInterest = new Set([
+    'yellowCards',
+    'secondYellowCards',
+    'redCards',
+    'foulsCommitted',
+    'offsides',
+    'ownGoals',
+    'pkAtt',
+    'pkGoals',
+  ]);
+  for (const pass of [false, true]) {
+    for (const r of byGap) {
+      if (picked.length >= count) break;
+      if (picked.includes(r)) continue;
+      if (!pass && lowInterest.has(r.metric.id)) continue;
+      picked.push(r);
+    }
+  }
+  return picked;
+}
+
+/** Tale of the tape: value, bar, label, bar, value. Bars carry each side's club colour. */
+function drawTape(
+  ctx: CanvasRenderingContext2D,
+  rows: VsComparisonRow[],
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  k: number,
+  colorA: string,
+  colorB: string,
+  compact: boolean
+) {
+  if (rows.length === 0) return;
+  const rowH = h / rows.length;
+  let valSize = Math.min((compact ? 30 : 40) * k, rowH * 0.74);
+  const labelSize = (compact ? 13 : 15) * k;
+  const labelW = (compact ? 150 : 250) * k;
+  // The value column is as wide as the widest figure, so long ones such as
+  // "+0.81" or "16.7%" never run into the bars. Very long figures shrink.
+  const widest = () => {
+    ctx.font = `700 ${valSize}px ${DISPLAY}`;
+    return Math.max(
+      ...rows.flatMap((r) => [ctx.measureText(r.formattedA).width, ctx.measureText(r.formattedB).width])
+    );
+  };
+  const maxValW = w * 0.2;
+  let textW = widest();
+  if (textW > maxValW) {
+    valSize *= maxValW / textW;
+    textW = widest();
+  }
+  const valW = Math.max((compact ? 46 : 64) * k, textW + 14 * k);
+  const barH = Math.max(8, Math.min(14 * k, rowH * 0.24));
+  const cx = x + w / 2;
+  const leftStart = x + valW;
+  const leftEnd = cx - labelW / 2;
+  const rightStart = cx + labelW / 2;
+  const maxBar = Math.max(24, leftEnd - leftStart);
+
+  rows.forEach((row, i) => {
+    const mid = y + i * rowH + rowH / 2;
+    const aWins = row.winner === 'A';
+    const bWins = row.winner === 'B';
+    if (i > 0) {
+      ctx.fillStyle = 'rgba(237, 237, 237, 0.07)';
+      ctx.fillRect(x, Math.round(mid - rowH / 2), w, 1);
+    }
+    ctx.font = `700 ${valSize}px ${DISPLAY}`;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = bWins ? LOSER : COLORS.ink;
+    ctx.fillText(row.formattedA, x, mid + valSize * 0.35);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = aWins ? LOSER : COLORS.ink;
+    ctx.fillText(row.formattedB, x + w, mid + valSize * 0.35);
+
+    ctx.textAlign = 'center';
+    fitText(ctx, row.plainLabel, labelW - 14 * k, (sz) => `500 ${sz}px ${SANS}`, labelSize, 9);
+    ctx.fillStyle = SOFT;
+    ctx.fillText(row.plainLabel, cx, mid + labelSize * 0.36);
+
+    const barY = mid - barH / 2;
+    drawBar(ctx, leftStart, barY, maxBar, barH, COLORS.track);
+    drawBar(ctx, rightStart, barY, maxBar, barH, COLORS.track);
+    const wA = row.widthA > 0 ? Math.max(3, (row.widthA / 100) * maxBar) : 0;
+    const wB = row.widthB > 0 ? Math.max(3, (row.widthB / 100) * maxBar) : 0;
+    drawBar(ctx, leftEnd - wA, barY, wA, barH, colorA, bWins ? 0.35 : 1);
+    drawBar(ctx, rightStart, barY, wB, barH, colorB, aWins ? 0.35 : 1);
+  });
+}
+
+/** The scoreline: winner at full strength, the trailing side dimmed. */
+function drawScoreline(
+  ctx: CanvasRenderingContext2D,
+  winsA: number,
+  winsB: number,
+  cx: number,
+  baseline: number,
+  size: number
+) {
+  ctx.font = `700 ${size}px ${DISPLAY}`;
+  const parts = [String(winsA), ' – ', String(winsB)];
+  const widths = parts.map((p) => ctx.measureText(p).width);
+  const alpha = [winsA < winsB ? 0.4 : 1, 0.35, winsB < winsA ? 0.4 : 1];
+  let x = cx - widths.reduce((a, b) => a + b, 0) / 2;
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#FFFFFF';
+  parts.forEach((part, i) => {
+    ctx.globalAlpha = alpha[i];
+    ctx.fillText(part, x, baseline);
+    x += widths[i];
+  });
+  ctx.globalAlpha = 1;
+}
+
+function renderVsCard(
   ctx: CanvasRenderingContext2D,
   w: number,
-  padX: number,
-  padY: number,
-  kicker: string
+  h: number,
+  format: PosterFormat,
+  payload: VsCardPayload,
+  headshotA: HTMLImageElement | null,
+  headshotB: HTMLImageElement | null
 ) {
-  drawThirdManMark(ctx, padX, padY + 1, 21);
-  drawThirdManWordmark(ctx, padX + 29, padY + 4, 15, COLORS.ink);
+  const { playerA, playerB, rows, mode, linkText } = payload;
+  const land = format === 'land';
+  const k = land ? 1 : 1.3;
+  const pad = land ? 40 : 56;
+  const barH = land ? 60 : 96;
+  const footH = land ? 54 : 84;
+  const modeLabel = mode === 'per90' ? 'Per 90 minutes' : 'Season totals';
 
-  ctx.font = '500 12px "JetBrains Mono", monospace';
-  ctx.fillStyle = COLORS.muted;
-  ctx.textAlign = 'right';
-  ctx.fillText(kicker.toUpperCase(), w - padX, padY + 16);
+  let winsA = 0;
+  let winsB = 0;
+  for (const r of rows) {
+    if (r.winner === 'A') winsA += 1;
+    else if (r.winner === 'B') winsB += 1;
+  }
+  const result = resultHeadline(playerA.lastName, playerB.lastName, winsA, winsB, rows.length);
+  const [fieldA, fieldB] = posterFields(playerA.squad, playerB.squad);
+  const bothGK = playerA.roleGroup === 'GK' && playerB.roleGroup === 'GK';
+  // Bars need to read on black, so a near-black field lends its edge colour instead.
+  const barA = fieldA.fill === '#2A2A2E' ? fieldA.edge : fieldA.fill;
+  const barB = fieldB.fill === '#2A2A2E' ? fieldB.edge : fieldB.fill;
 
-  ctx.strokeStyle = COLORS.hairline;
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(padX, padY + 34);
-  ctx.lineTo(w - padX, padY + 34);
-  ctx.stroke();
+  ctx.fillStyle = COLORS.bg;
+  ctx.fillRect(0, 0, w, h);
+  drawTopBar(ctx, w, pad, barH, k, 'Head to head  ·  2026/27');
+
+  if (land) {
+    const y0 = barH;
+    const y1 = h - footH;
+    const sw = 330;
+    const slant = 26;
+    const plateH = 92;
+    const left: Pt[] = [
+      { x: 0, y: y0 },
+      { x: sw + slant, y: y0 },
+      { x: sw - slant, y: y1 },
+      { x: 0, y: y1 },
+    ];
+    const right: Pt[] = [
+      { x: w - sw + slant, y: y0 },
+      { x: w, y: y0 },
+      { x: w, y: y1 },
+      { x: w - sw - slant, y: y1 },
+    ];
+    drawField(ctx, left, fieldA);
+    drawField(ctx, right, fieldB);
+    const cutH = 400;
+    drawCutout(ctx, headshotA, playerA, sw / 2 - 6, y1 - plateH + 34, cutH, left, fieldA.ink);
+    drawCutout(ctx, headshotB, playerB, w - sw / 2 + 6, y1 - plateH + 34, cutH, right, fieldB.ink);
+
+    // Name plates, clipped to their fields
+    for (const side of ['A', 'B'] as const) {
+      const isA = side === 'A';
+      ctx.save();
+      polygon(ctx, isA ? left : right);
+      ctx.clip();
+      ctx.fillStyle = COLORS.bg;
+      ctx.fillRect(isA ? 0 : w - sw - slant, y1 - plateH, sw + slant, plateH);
+      ctx.restore();
+      drawNamePlate(
+        ctx,
+        isA ? playerA : playerB,
+        isA ? 24 : w - sw + 30,
+        y1,
+        sw - 54,
+        1,
+        isA ? 'left' : 'right',
+        52
+      );
+    }
+
+    const cx = w / 2;
+    const colX = sw + slant + 34;
+    const colW = w - colX * 2;
+    ctx.textAlign = 'center';
+    ctx.font = `500 12px ${SANS}`;
+    ctx.fillStyle = COLORS.muted;
+    ctx.fillText('Stats won', cx, y0 + 34);
+    drawScoreline(ctx, winsA, winsB, cx, y0 + 140, 124);
+
+    ctx.textAlign = 'center';
+    const head = result.headline.toUpperCase();
+    fitText(ctx, head, colW, (sz) => `700 ${sz}px ${DISPLAY}`, 44, 22);
+    ctx.fillStyle = COLORS.signal;
+    ctx.fillText(head, cx, y0 + 192);
+    ctx.font = `500 13px ${SANS}`;
+    ctx.fillStyle = COLORS.muted;
+    ctx.fillText(`${result.detail}  ·  ${modeLabel}`, cx, y0 + 216);
+
+    drawTape(ctx, pickTapeRows(rows, 5, bothGK), colX, y0 + 236, colW, y1 - 12 - (y0 + 236), 1, barA, barB, true);
+  } else {
+    const y0 = barH;
+    const heroH = format === 'story' ? 720 : 500;
+    const y1 = y0 + heroH;
+    const slant = 44;
+    const plateH = 124;
+    const left: Pt[] = [
+      { x: 0, y: y0 },
+      { x: w / 2 + slant, y: y0 },
+      { x: w / 2 - slant, y: y1 },
+      { x: 0, y: y1 },
+    ];
+    const right: Pt[] = [
+      { x: w / 2 + slant, y: y0 },
+      { x: w, y: y0 },
+      { x: w, y: y1 },
+      { x: w / 2 - slant, y: y1 },
+    ];
+    drawField(ctx, left, fieldA);
+    drawField(ctx, right, fieldB);
+    const cutH = Math.min(heroH - plateH + 40 - 18, 600);
+    drawCutout(ctx, headshotA, playerA, w * 0.235, y1 - plateH + 40, cutH, left, fieldA.ink);
+    drawCutout(ctx, headshotB, playerB, w * 0.765, y1 - plateH + 40, cutH, right, fieldB.ink);
+
+    // One black band across the foot of both fields, with the score slab rising from it
+    ctx.fillStyle = COLORS.bg;
+    ctx.fillRect(0, y1 - plateH, w, plateH + 1);
+    const slabW = 330;
+    const slabH = 250;
+    ctx.fillRect(w / 2 - slabW / 2, y1 - slabH, slabW, slabH);
+
+    const sideW = w / 2 - slabW / 2 - pad - 20;
+    drawNamePlate(ctx, playerA, pad, y1 - 6, sideW, k, 'left', 78);
+    drawNamePlate(ctx, playerB, w - pad - sideW, y1 - 6, sideW, k, 'right', 78);
+
+    ctx.textAlign = 'center';
+    ctx.font = `500 ${12 * k}px ${SANS}`;
+    ctx.fillStyle = COLORS.muted;
+    ctx.fillText('Stats won', w / 2, y1 - slabH + 40);
+    drawScoreline(ctx, winsA, winsB, w / 2, y1 - 62, 150);
+    ctx.textAlign = 'center';
+    ctx.font = `500 ${12 * k}px ${SANS}`;
+    ctx.fillStyle = COLORS.muted;
+    ctx.fillText(`of ${rows.length} stats`, w / 2, y1 - 24);
+
+    const head = result.headline.toUpperCase();
+    const headSize = fitText(ctx, head, w - pad * 2, (sz) => `700 ${sz}px ${DISPLAY}`, 104, 44);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = COLORS.signal;
+    const headY = y1 + 44 + headSize * 0.8;
+    ctx.fillText(head, w / 2, headY);
+    ctx.font = `500 ${15 * k}px ${SANS}`;
+    ctx.fillStyle = COLORS.muted;
+    ctx.fillText(`${result.detail}  ·  ${modeLabel}`, w / 2, headY + 40);
+
+    const tapeTop = headY + 76;
+    const tapeBottom = h - footH - 20;
+    const count = Math.max(3, Math.min(format === 'story' ? 9 : 6, Math.floor((tapeBottom - tapeTop) / 62)));
+    drawTape(ctx, pickTapeRows(rows, count, bothGK), pad, tapeTop, w - pad * 2, tapeBottom - tapeTop, k, barA, barB, false);
+  }
+
+  drawFooter(ctx, w, h, pad, footH, k, linkText, 'Who you got?');
 }
 
 function renderProfileCard(
   ctx: CanvasRenderingContext2D,
   w: number,
   h: number,
-  payload: ProfileCardPayload
+  format: PosterFormat,
+  payload: ProfileCardPayload,
+  headshot: HTMLImageElement | null
 ) {
-  const {
-    profile,
-    headlineStats,
-    radarAxes,
-    customHeadline,
-    showGridTexture = true,
-  } = payload;
-  const { player, evaluations, mode, minMinutes, peerCount, roleGroup } = profile;
-  const isPortrait = h > w;
-  const padX = isPortrait ? 60 : 54;
-  const padY = isPortrait ? 48 : 34;
+  const { profile, headlineStats, radarAxes, linkText } = payload;
+  const { player, evaluations, peerCount, roleGroup } = profile;
+  const land = format === 'land';
+  const k = land ? 1 : 1.3;
+  const pad = land ? 40 : 56;
+  const barH = land ? 60 : 96;
+  const footH = land ? 54 : 84;
+  const field = posterField(player.squad);
 
-  // Base matte obsidian background
-  ctx.fillStyle = COLORS.bg;
-  ctx.fillRect(0, 0, w, h);
-
-  if (showGridTexture) {
-    drawSubtleGrid(ctx, w, h);
-  }
-
-  // Outer hairline editorial frame
-  ctx.strokeStyle = COLORS.hairline;
-  ctx.lineWidth = 1;
-  ctx.strokeRect(16.5, 16.5, w - 33, h - 33);
-
-  drawMasthead(
-    ctx,
-    w,
-    padX,
-    padY,
-    customHeadline?.trim() || `PLAYER PROFILE  ·  ${roleGroup} PERCENTILES`
-  );
-
-  // Derive fallback headline stats & radar axes if omitted
-  const defaultRoleThird =
+  const defaultThird =
     roleGroup === 'GK'
       ? { label: 'Saves', value: String(player.metrics['Saves'] ?? 0) }
       : roleGroup === 'DEF' || roleGroup === 'MID'
@@ -271,683 +727,199 @@ function renderProfileCard(
             value: String((player.metrics['TklW'] ?? 0) + (player.metrics['Int'] ?? 0)),
           }
         : { label: 'Shots', value: String(player.metrics['Sh'] ?? 0) };
+  const tiles = (
+    headlineStats ?? [
+      { label: 'Goals', value: String(player.metrics['Gls'] ?? 0) },
+      { label: 'Assists', value: String(player.metrics['Ast'] ?? 0) },
+      defaultThird,
+    ]
+  ).slice(0, 3);
 
-  const cards = headlineStats ?? [
-    { label: 'Goals', value: String(player.metrics['Gls'] ?? 0) },
-    { label: 'Assists', value: String(player.metrics['Ast'] ?? 0) },
-    defaultRoleThird,
-  ];
-
-  const rawAxes =
+  const ranked: Array<{ label: string; pct: number; value: string }> = (
     radarAxes && radarAxes.length >= 3
-      ? radarAxes
-      : (() => {
-          const slice = evaluations.slice(0, 7);
-          const topIds = new Set(
-            [...slice]
-              .filter((e) => e.percentile !== null)
-              .sort((a, b) => (b.percentile ?? 0) - (a.percentile ?? 0))
-              .slice(0, 3)
-              .map((e) => e.metric.id)
-          );
-          return slice.map((e) => ({
-            label: e.metric.label,
-            shortLabel: e.metric.shortLabel,
-            pct: e.percentile,
-            value: e.formattedValue,
-            isTop: topIds.has(e.metric.id),
-          }));
-        })();
+      ? radarAxes.map((a) => ({ label: a.label, pct: a.pct, value: a.value }))
+      : evaluations.map((e) => ({ label: e.metric.label, pct: e.percentile, value: e.formattedValue }))
+  )
+    .filter((a): a is { label: string; pct: number; value: string } => a.pct !== null)
+    .sort((a, b) => b.pct - a.pct);
 
-  // Header Identity Block
-  const headerTop = padY + 62;
-  const maxNameW = isPortrait ? w - padX * 2 : 520;
-
-  if (player.firstName) {
-    ctx.font = '500 17px "JetBrains Mono", monospace';
-    ctx.fillStyle = COLORS.muted;
-    ctx.textAlign = 'left';
-    ctx.fillText(player.firstName, padX, headerTop);
-  }
-
-  const surnameY = player.firstName ? headerTop + 48 : headerTop + 34;
-  fitText(
-    ctx,
-    player.lastName,
-    maxNameW,
-    (sz) => `600 ${sz}px "JetBrains Mono", monospace`,
-    isPortrait ? 60 : 54,
-    30
-  );
-  ctx.fillStyle = COLORS.ink;
-  ctx.textAlign = 'left';
-  ctx.fillText(player.lastName, padX, surnameY);
-
-  // Metadata line + plain playing-time line
-  const metaParts = [
+  const claim = payload.claim ?? buildClaim(evaluations, roleGroup);
+  const kicker = (claim ? claim.kicker : `${tiles[0]?.value ?? ''} ${tiles[0]?.label ?? ''}`).toUpperCase();
+  const claimLine = claim
+    ? claim.line
+    : `in ${player.minutes.toLocaleString('en-US')} minutes for ${formatShortClubName(player.squad)}`;
+  const metaLine = [
     formatShortClubName(player.squad),
     player.league,
-    `${player.rawPos} (${roleGroup})`,
-    player.nationCode,
+    player.rawPos || roleGroup,
     player.age ? `Age ${player.age}` : null,
-  ].filter(Boolean);
+    player.nationCode,
+  ]
+    .filter((t): t is string => Boolean(t))
+    .join('  ·  ');
 
-  ctx.font = '500 14px "JetBrains Mono", monospace';
-  ctx.fillStyle = COLORS.muted;
-  ctx.fillText(metaParts.join('  ·  '), padX, surnameY + 28);
-
-  const playTimeLine = `${player.minutes.toLocaleString('en-US')} min  ·  ${player.nineties.toFixed(1)} full matches  ·  ${player.starts} starts`;
-  ctx.font = '500 13px "JetBrains Mono", monospace';
-  ctx.fillStyle = COLORS.dim;
-  ctx.fillText(playTimeLine, padX, surnameY + 52);
-
-  // Helper to draw the 3 headline strip cards
-  const drawHeadlineCards = (xStart: number, yStart: number, totalW: number, cardH: number) => {
-    const gap = 14;
-    const cardW = (totalW - gap * 2) / 3;
-    cards.slice(0, 3).forEach((card, i) => {
-      const cx = xStart + i * (cardW + gap);
-      ctx.fillStyle = COLORS.surface;
-      ctx.fillRect(cx, yStart, cardW, cardH);
-      ctx.strokeStyle = COLORS.hairline;
-      ctx.lineWidth = 1;
-      ctx.strokeRect(cx + 0.5, yStart + 0.5, cardW - 1, cardH - 1);
-
-      ctx.textAlign = 'left';
-      ctx.font = '500 12px "JetBrains Mono", monospace';
-      ctx.fillStyle = COLORS.muted;
-      ctx.fillText(card.label, cx + 18, yStart + 28);
-
-      ctx.font = '600 34px "JetBrains Mono", monospace';
-      ctx.fillStyle = COLORS.ink;
-      ctx.fillText(card.value, cx + 18, yStart + cardH - 22);
-    });
-  };
-
-  // Helper to draw Shape Profile Radar with Top 3 Strengths highlighted
-  const drawRadarGraphic = (centerX: number, centerY: number, maxR: number) => {
-    const count = rawAxes.length;
-    if (count < 3) return;
-
-    const polar = (idx: number, pct: number) => {
-      const angle = (Math.PI * 2 * idx) / count - Math.PI / 2;
-      const r = (Math.max(4, Math.min(100, pct)) / 100) * maxR;
-      return { x: centerX + r * Math.cos(angle), y: centerY + r * Math.sin(angle), angle };
-    };
-
-    // Concentric rings (50th dashed)
-    [25, 50, 75, 100].forEach((ring) => {
-      ctx.save();
-      ctx.beginPath();
-      for (let i = 0; i < count; i++) {
-        const pt = polar(i, ring);
-        if (i === 0) ctx.moveTo(pt.x, pt.y);
-        else ctx.lineTo(pt.x, pt.y);
-      }
-      ctx.closePath();
-      if (ring === 50) {
-        ctx.strokeStyle = '#3E3E47';
-        ctx.lineWidth = 1.25;
-        ctx.setLineDash([4, 4]);
-      } else {
-        ctx.strokeStyle = COLORS.hairline;
-        ctx.lineWidth = 1;
-      }
-      ctx.stroke();
-      ctx.restore();
-    });
-
-    // Axis spokes
-    rawAxes.forEach((ax, i) => {
-      const outer = polar(i, 100);
-      ctx.beginPath();
-      ctx.moveTo(centerX, centerY);
-      ctx.lineTo(outer.x, outer.y);
-      ctx.strokeStyle = ax.isTop ? 'rgba(245, 213, 0, 0.28)' : COLORS.hairline;
-      ctx.lineWidth = 1;
-      ctx.stroke();
-    });
-
-    // Filled radar polygon
-    ctx.save();
-    ctx.beginPath();
-    rawAxes.forEach((ax, i) => {
-      const pt = polar(i, ax.pct ?? 0);
-      if (i === 0) ctx.moveTo(pt.x, pt.y);
-      else ctx.lineTo(pt.x, pt.y);
-    });
-    ctx.closePath();
-    ctx.fillStyle = 'rgba(245, 213, 0, 0.18)';
-    ctx.fill();
-    ctx.strokeStyle = COLORS.emerald;
-    ctx.lineWidth = 2.2;
-    ctx.stroke();
-    ctx.restore();
-
-    // Vertices + labels
-    rawAxes.forEach((ax, i) => {
-      const pos = polar(i, ax.pct ?? 0);
-      const labelPos = polar(i, 118);
-
-      if (ax.isTop) {
-        ctx.beginPath();
-        ctx.arc(pos.x, pos.y, 9, 0, Math.PI * 2);
-        ctx.strokeStyle = 'rgba(245, 213, 0, 0.4)';
-        ctx.lineWidth = 1.2;
-        ctx.stroke();
-      }
-
-      ctx.beginPath();
-      ctx.arc(pos.x, pos.y, ax.isTop ? 5.5 : 3.2, 0, Math.PI * 2);
-      ctx.fillStyle = COLORS.emerald;
-      ctx.fill();
-      ctx.strokeStyle = COLORS.bg;
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-
-      const cos = Math.cos(labelPos.angle);
-      ctx.textAlign = cos > 0.28 ? 'left' : cos < -0.28 ? 'right' : 'center';
-      ctx.font = `${ax.isTop ? '600' : '500'} 13px "JetBrains Mono", monospace`;
-      ctx.fillStyle = ax.isTop ? COLORS.emerald : COLORS.dim;
-      ctx.fillText(ax.label, labelPos.x, labelPos.y + 4);
-    });
-
-    // 50th ring label
-    ctx.textAlign = 'left';
-    ctx.font = '500 10px "JetBrains Mono", monospace';
-    ctx.fillStyle = COLORS.dim;
-    ctx.fillText('50', centerX + 5, centerY - maxR * 0.5 + 4);
-  };
-
-  if (!isPortrait) {
-    // 16:9 Landscape: Left column = Header + 3 Headline Cards + Top 3 Strengths; Right column = Radar
-    const leftW = 556;
-    const stripTop = surnameY + 86;
-    drawHeadlineCards(padX, stripTop, leftW, 100);
-
-    // Subtle divider + Top 3 highlighted strengths readout below headline cards
-    const strengthsTop = stripTop + 128;
-    ctx.strokeStyle = COLORS.hairline;
-    ctx.beginPath();
-    ctx.moveTo(padX, strengthsTop);
-    ctx.lineTo(padX + leftW, strengthsTop);
-    ctx.stroke();
-
-    ctx.textAlign = 'left';
-    ctx.font = '500 11px "JetBrains Mono", monospace';
-    ctx.fillStyle = COLORS.dim;
-    ctx.fillText(
-      `TOP 3 STRENGTHS  ·  PER-90 PERCENTILES VS ${peerCount} ${roleGroup} PEERS`,
-      padX,
-      strengthsTop + 26
-    );
-
-    const topAxes = rawAxes
-      .filter((a) => a.isTop && a.pct !== null)
-      .sort((a, b) => (b.pct ?? 0) - (a.pct ?? 0));
-
-    topAxes.slice(0, 3).forEach((ax, idx) => {
-      const rowY = strengthsTop + 56 + idx * 42;
-      ctx.textAlign = 'left';
-      ctx.font = '500 15px "JetBrains Mono", monospace';
-      ctx.fillStyle = COLORS.ink;
-      ctx.fillText(ax.label, padX, rowY);
-
-      ctx.textAlign = 'right';
-      ctx.font = '500 14px "JetBrains Mono", monospace';
-      ctx.fillStyle = COLORS.muted;
-      ctx.fillText(ax.value, padX + leftW - 54, rowY);
-
-      ctx.font = '600 16px "JetBrains Mono", monospace';
-      ctx.fillStyle = COLORS.emerald;
-      ctx.fillText(`${ax.pct}`, padX + leftW, rowY);
-    });
-
-    // Right Radar Stage
-    const radarCX = w - padX - 244;
-    const radarCY = h / 2 + 12;
-    drawRadarGraphic(radarCX, radarCY, 148);
-
-    ctx.textAlign = 'center';
-    ctx.font = '500 11px "JetBrains Mono", monospace';
-    ctx.fillStyle = COLORS.dim;
-    ctx.fillText('SHAPE PROFILE  ·  DASHED RING = 50TH PCTL', radarCX, h - 84);
-  } else {
-    // 4:5 Portrait: Header -> 3 Headline Cards -> Prominent Radar -> Top 3 Strengths
-    const fullW = w - padX * 2;
-    const stripTop = surnameY + 84;
-    drawHeadlineCards(padX, stripTop, fullW, 112);
-
-    const dividerY = stripTop + 136;
-    ctx.strokeStyle = COLORS.hairline;
-    ctx.beginPath();
-    ctx.moveTo(padX, dividerY);
-    ctx.lineTo(w - padX, dividerY);
-    ctx.stroke();
-
-    ctx.textAlign = 'left';
-    ctx.font = '500 12px "JetBrains Mono", monospace';
-    ctx.fillStyle = COLORS.dim;
-    ctx.fillText('SHAPE PROFILE  ·  TOP 3 STRENGTHS HIGHLIGHTED', padX, dividerY + 28);
-
-    const radarCX = w / 2;
-    const radarCY = dividerY + 340;
-    drawRadarGraphic(radarCX, radarCY, 232);
-
-    const strengthsTop = dividerY + 670;
-    ctx.strokeStyle = COLORS.hairline;
-    ctx.beginPath();
-    ctx.moveTo(padX, strengthsTop);
-    ctx.lineTo(w - padX, strengthsTop);
-    ctx.stroke();
-
-    const topAxes = rawAxes
-      .filter((a) => a.isTop && a.pct !== null)
-      .sort((a, b) => (b.pct ?? 0) - (a.pct ?? 0));
-
-    topAxes.slice(0, 3).forEach((ax, idx) => {
-      const rowY = strengthsTop + 42 + idx * 48;
-      ctx.textAlign = 'left';
-      ctx.font = '500 16px "JetBrains Mono", monospace';
-      ctx.fillStyle = COLORS.ink;
-      ctx.fillText(ax.label, padX, rowY);
-
-      ctx.textAlign = 'right';
-      ctx.font = '500 15px "JetBrains Mono", monospace';
-      ctx.fillStyle = COLORS.muted;
-      ctx.fillText(ax.value, w - padX - 64, rowY);
-
-      ctx.font = '600 18px "JetBrains Mono", monospace';
-      ctx.fillStyle = COLORS.emerald;
-      ctx.fillText(`${ax.pct}`, w - padX, rowY);
-    });
-  }
-
-  drawFooter(
-    ctx,
-    w,
-    h,
-    padX,
-    mode,
-    minMinutes,
-    `THIRD MAN  ·  ${peerCount} ${roleGroup} PEERS`
-  );
-}
-
-function renderVsCard(
-  ctx: CanvasRenderingContext2D,
-  w: number,
-  h: number,
-  payload: VsCardPayload
-) {
-  const {
-    playerA,
-    playerB,
-    rows,
-    radarAxes = [],
-    mode,
-    customHeadline,
-    showGridTexture = true,
-  } = payload;
-  const isPortrait = h > w;
-  const padX = isPortrait ? 54 : 48;
-  const padY = isPortrait ? 44 : 30;
-
-  // Base matte obsidian background
   ctx.fillStyle = COLORS.bg;
   ctx.fillRect(0, 0, w, h);
+  drawTopBar(ctx, w, pad, barH, k, 'Player profile  ·  2026/27');
 
-  if (showGridTexture) {
-    drawSubtleGrid(ctx, w, h);
-  }
+  const tierFill = (pct: number) =>
+    pct >= 90 ? COLORS.signal : pct >= 50 ? SOFT : pct > 10 ? COLORS.barMuted : COLORS.low;
 
-  // Outer editorial frame
-  ctx.strokeStyle = COLORS.hairline;
-  ctx.lineWidth = 1;
-  ctx.strokeRect(16.5, 16.5, w - 33, h - 33);
-
-  drawMasthead(
-    ctx,
-    w,
-    padX,
-    padY,
-    customHeadline?.trim() || 'VS  ·  HEAD-TO-HEAD COMPARISON'
-  );
-
-  // Player A (Left) vs Player B (Right) Header
-  const headerTop = padY + 56;
-  const centerX = w / 2;
-  const sideMaxW = centerX - padX - 64;
-
-  // First names
-  ctx.font = '500 14px "JetBrains Mono", monospace';
-  ctx.fillStyle = COLORS.muted;
-  ctx.textAlign = 'left';
-  if (playerA.firstName) ctx.fillText(playerA.firstName, padX, headerTop);
-  ctx.textAlign = 'right';
-  if (playerB.firstName) ctx.fillText(playerB.firstName, w - padX, headerTop);
-
-  // Surnames
-  const surnameY = headerTop + 38;
-  fitText(
-    ctx,
-    playerA.lastName,
-    sideMaxW,
-    (sz) => `600 ${sz}px "JetBrains Mono", monospace`,
-    isPortrait ? 44 : 40,
-    24
-  );
-  ctx.fillStyle = COLORS.ink;
-  ctx.textAlign = 'left';
-  ctx.fillText(playerA.lastName, padX, surnameY);
-
-  fitText(
-    ctx,
-    playerB.lastName,
-    sideMaxW,
-    (sz) => `600 ${sz}px "JetBrains Mono", monospace`,
-    isPortrait ? 44 : 40,
-    24
-  );
-  ctx.fillStyle = COLORS.ink;
-  ctx.textAlign = 'right';
-  ctx.fillText(playerB.lastName, w - padX, surnameY);
-
-  // Static centered VS mark
-  ctx.textAlign = 'center';
-  ctx.font = '600 32px "JetBrains Mono", monospace';
-  ctx.fillStyle = '#C8C8CE';
-  ctx.fillText('VS', centerX, surnameY);
-
-  // Metadata lines (Club · Role · Minutes)
-  ctx.font = '500 13px "JetBrains Mono", monospace';
-  ctx.fillStyle = COLORS.muted;
-  ctx.textAlign = 'left';
-  ctx.fillText(
-    `${formatShortClubName(playerA.squad)}  ·  ${playerA.roleGroup}  ·  ${playerA.minutes.toLocaleString('en-US')} min`,
-    padX,
-    surnameY + 23
-  );
-  ctx.textAlign = 'right';
-  ctx.fillText(
-    `${formatShortClubName(playerB.squad)}  ·  ${playerB.roleGroup}  ·  ${playerB.minutes.toLocaleString('en-US')} min`,
-    w - padX,
-    surnameY + 23
-  );
-
-  // Header divider
-  const bodyTop = surnameY + 42;
-  ctx.strokeStyle = COLORS.hairline;
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(padX, bodyTop);
-  ctx.lineTo(w - padX, bodyTop);
-  ctx.stroke();
-
-  // Select the 6 stats with the largest relative gap between the two players
-  const topGapRows = [...rows]
-    .sort((a, b) => {
-      if (b.relativeGap !== a.relativeGap) return b.relativeGap - a.relativeGap;
-      const maxB = Math.max(Math.abs(b.valB ?? 0), Math.abs(b.valA ?? 0));
-      const maxA = Math.max(Math.abs(a.valB ?? 0), Math.abs(a.valA ?? 0));
-      return maxB - maxA;
-    })
-    .slice(0, 6);
-
-  const drawDualRadar = (cx: number, cy: number, maxR: number, legendY: number) => {
-    const count = radarAxes.length;
-    if (count < 3) return;
-
-    const polar = (idx: number, pct: number) => {
-      const angle = (Math.PI * 2 * idx) / count - Math.PI / 2;
-      const r = (Math.max(4, Math.min(100, pct)) / 100) * maxR;
-      return {
-        x: cx + r * Math.cos(angle),
-        y: cy + r * Math.sin(angle),
-        angle,
-      };
-    };
-
-    // Concentric rings
-    [25, 50, 75, 100].forEach((ring) => {
-      ctx.beginPath();
-      for (let i = 0; i < count; i++) {
-        const pt = polar(i, ring);
-        if (i === 0) ctx.moveTo(pt.x, pt.y);
-        else ctx.lineTo(pt.x, pt.y);
-      }
-      ctx.closePath();
-      ctx.save();
-      ctx.strokeStyle = ring === 50 ? '#3E424E' : '#1E2129';
-      ctx.lineWidth = ring === 50 ? 1.15 : 0.85;
-      if (ring === 50) ctx.setLineDash([4, 4]);
-      ctx.stroke();
-      ctx.restore();
-    });
-
-    // Axis spokes
-    for (let i = 0; i < count; i++) {
-      const outer = polar(i, 100);
-      ctx.strokeStyle = '#20232C';
-      ctx.lineWidth = 0.85;
-      ctx.beginPath();
-      ctx.moveTo(cx, cy);
-      ctx.lineTo(outer.x, outer.y);
-      ctx.stroke();
-    }
-
-    // Player B dashed polygon
-    ctx.beginPath();
-    radarAxes.forEach((ax, i) => {
-      const pt = polar(i, ax.pctB ?? 0);
-      if (i === 0) ctx.moveTo(pt.x, pt.y);
-      else ctx.lineTo(pt.x, pt.y);
-    });
-    ctx.closePath();
-    ctx.fillStyle = 'rgba(244, 244, 245, 0.08)';
-    ctx.fill();
-    ctx.save();
-    ctx.strokeStyle = COLORS.ink;
-    ctx.lineWidth = 1.6;
-    ctx.setLineDash([5, 3]);
-    ctx.stroke();
-    ctx.restore();
-
-    // Player A solid emerald polygon
-    ctx.beginPath();
-    radarAxes.forEach((ax, i) => {
-      const pt = polar(i, ax.pctA ?? 0);
-      if (i === 0) ctx.moveTo(pt.x, pt.y);
-      else ctx.lineTo(pt.x, pt.y);
-    });
-    ctx.closePath();
-    ctx.fillStyle = 'rgba(245, 213, 0, 0.18)';
-    ctx.fill();
-    ctx.strokeStyle = COLORS.emerald;
-    ctx.lineWidth = 2;
-    ctx.stroke();
-
-    // Vertices + Plain axis labels pushed clear of outer ring
-    radarAxes.forEach((ax, i) => {
-      const ptB = polar(i, ax.pctB ?? 0);
-      ctx.beginPath();
-      ctx.arc(ptB.x, ptB.y, 2.75, 0, Math.PI * 2);
-      ctx.fillStyle = COLORS.ink;
-      ctx.fill();
-
-      const ptA = polar(i, ax.pctA ?? 0);
-      ctx.beginPath();
-      ctx.arc(ptA.x, ptA.y, 3.25, 0, Math.PI * 2);
-      ctx.fillStyle = COLORS.emerald;
-      ctx.fill();
-
-      const angle = (Math.PI * 2 * i) / count - Math.PI / 2;
-      const labelR = maxR + 18 + 10 * Math.pow(Math.abs(Math.sin(angle)), 2);
-      const lx = cx + labelR * Math.cos(angle);
-      const ly = cy + labelR * Math.sin(angle);
-      const cos = Math.cos(angle);
-      ctx.textAlign = cos > 0.25 ? 'left' : cos < -0.25 ? 'right' : 'center';
-      ctx.font = '500 11px "JetBrains Mono", monospace';
-      ctx.fillStyle = COLORS.muted;
-      ctx.fillText(ax.label, lx, ly + 4);
-    });
-
-    // Player legend below radar
-    ctx.font = '500 11px "JetBrains Mono", monospace';
-    ctx.fillStyle = COLORS.emerald;
-    const legendLeft = `— ${playerA.lastName}`;
-    const legendRight = `-- ${playerB.lastName}`;
-    ctx.textAlign = 'right';
-    ctx.fillText(legendLeft, cx - 12, legendY);
-    ctx.textAlign = 'left';
-    ctx.fillStyle = COLORS.ink;
-    ctx.fillText(legendRight, cx + 12, legendY);
-  };
-
-  const drawStatRowsBlock = (
-    xLeft: number,
-    blockW: number,
-    topY: number,
-    availH: number,
-    displayRows: VsComparisonRow[],
-    centerLabelW: number,
-    valColW: number
-  ) => {
-    const rowH = Math.min(isPortrait ? 66 : 54, Math.floor((availH - 28) / Math.max(displayRows.length, 1)));
-    const blockMidX = xLeft + blockW / 2;
-    const leftTrackEnd = blockMidX - centerLabelW / 2 - 10;
-    const leftTrackStart = xLeft + valColW + 10;
-    const rightTrackStart = blockMidX + centerLabelW / 2 + 10;
-    const rightTrackEnd = xLeft + blockW - valColW - 10;
-    const maxBarW = Math.max(48, leftTrackEnd - leftTrackStart);
-
-    // Header row
-    const legendY = topY + 14;
-    ctx.font = '500 11px "JetBrains Mono", monospace';
-    ctx.fillStyle = COLORS.dim;
-    ctx.textAlign = 'left';
-    ctx.fillText(mode === 'per90' ? 'PER 90' : 'TOTAL', xLeft, legendY);
-    ctx.textAlign = 'center';
-    ctx.fillText('LARGEST GAPS', blockMidX, legendY);
-    ctx.textAlign = 'right';
-    ctx.fillText(mode === 'per90' ? 'PER 90' : 'TOTAL', xLeft + blockW, legendY);
-
-    const startY = legendY + 16;
-    const barH = isPortrait ? 12 : 10;
-
-    displayRows.forEach((row, idx) => {
-      const y = startY + idx * rowH;
-      const midY = y + rowH / 2;
-
-      const aWins = row.winner === 'A';
-      const bWins = row.winner === 'B';
-
-      // Left value (Player A)
+  const drawFigures = (x: number, y: number, fw: number, fh: number, valueSize: number) => {
+    ctx.fillStyle = COLORS.hairline;
+    ctx.fillRect(x, Math.round(y), fw, 1);
+    ctx.fillRect(x, Math.round(y + fh), fw, 1);
+    const tw = fw / Math.max(tiles.length, 1);
+    tiles.forEach((tile, i) => {
+      const tx = x + i * tw;
+      if (i > 0) ctx.fillRect(Math.round(tx), y + 12 * k, 1, fh - 24 * k);
+      const inset = i === 0 ? 0 : 20 * k;
       ctx.textAlign = 'left';
-      ctx.font = `${aWins ? '600' : '500'} 14px "JetBrains Mono", monospace`;
-      ctx.fillStyle = aWins ? COLORS.emerald : COLORS.muted;
-      ctx.fillText(row.formattedA, xLeft, midY + 5);
-
-      // Right value (Player B)
-      ctx.textAlign = 'right';
-      ctx.font = `${bWins ? '600' : '500'} 14px "JetBrains Mono", monospace`;
-      ctx.fillStyle = bWins ? COLORS.emerald : COLORS.muted;
-      ctx.fillText(row.formattedB, xLeft + blockW, midY + 5);
-
-      // Center plain metric label
-      ctx.textAlign = 'center';
-      ctx.font = '500 12px "JetBrains Mono", monospace';
+      ctx.font = `500 ${12.5 * k}px ${SANS}`;
+      ctx.fillStyle = COLORS.muted;
+      ctx.fillText(tile.label, tx + inset, y + 28 * k);
+      ctx.font = `700 ${valueSize}px ${DISPLAY}`;
       ctx.fillStyle = COLORS.ink;
-      ctx.fillText(row.plainLabel, blockMidX, midY + 4);
-
-      // Diverging tracks
-      const trackY = midY - barH / 2 - 1;
-      ctx.fillStyle = COLORS.track;
-      ctx.fillRect(leftTrackStart, trackY, maxBarW, barH);
-      ctx.fillRect(rightTrackStart, trackY, maxBarW, barH);
-
-      const wA = row.widthA > 0 ? Math.max(4, (row.widthA / 100) * maxBarW) : 0;
-      const wB = row.widthB > 0 ? Math.max(4, (row.widthB / 100) * maxBarW) : 0;
-
-      ctx.fillStyle = aWins ? COLORS.emerald : COLORS.barMuted;
-      ctx.fillRect(leftTrackEnd - wA, trackY, wA, barH);
-
-      ctx.fillStyle = bWins ? COLORS.emerald : COLORS.barMuted;
-      ctx.fillRect(rightTrackStart, trackY, wB, barH);
-
-      if (idx < displayRows.length - 1) {
-        ctx.strokeStyle = 'rgba(31, 34, 41, 0.55)';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(xLeft, y + rowH - 1);
-        ctx.lineTo(xLeft + blockW, y + rowH - 1);
-        ctx.stroke();
-      }
+      ctx.fillText(tile.value, tx + inset, y + fh - 16 * k);
+      ctx.fillStyle = COLORS.hairline;
     });
   };
 
-  if (!isPortrait) {
-    // 16:9 Landscape: Left top 6 largest-gap stat rows + Right Dual Profile Overlay Radar
-    const innerW = w - padX * 2;
-    const rowsW = Math.round(innerW * 0.58);
-    const gapW = 32;
-    const radarX = padX + rowsW + gapW;
-    const radarW = innerW - rowsW - gapW;
-    const availH = h - bodyTop - 82;
+  const drawRanks = (x: number, y: number, rw: number, rh: number, count: number) => {
+    const rows = ranked.slice(0, count);
+    if (rows.length === 0) return;
+    ctx.textAlign = 'left';
+    ctx.font = `600 ${15 * k}px ${SANS}`;
+    ctx.fillStyle = COLORS.ink;
+    ctx.fillText('Best rankings', x, y + 16 * k);
+    ctx.textAlign = 'right';
+    ctx.font = `500 ${12 * k}px ${SANS}`;
+    ctx.fillStyle = COLORS.muted;
+    ctx.fillText(`Dashed line = median of ${peerCount} ${roleGroup} peers`, x + rw, y + 16 * k);
 
-    drawStatRowsBlock(padX, rowsW, bodyTop + 12, availH, topGapRows, 166, 62);
+    const top = y + 30 * k;
+    const rowH = (rh - 30 * k) / rows.length;
+    const labelW = (land ? 190 : 250) * k;
+    const pctW = 56 * k;
+    const barX = x + labelW;
+    const barW = rw - labelW - pctW;
+    const bH = Math.max(8, Math.min(12 * k, rowH * 0.26));
+    rows.forEach((row, i) => {
+      const mid = top + i * rowH + rowH / 2;
+      ctx.textAlign = 'left';
+      fitText(ctx, row.label, labelW - 12 * k, (sz) => `500 ${sz}px ${SANS}`, Math.round(14 * k), 10);
+      ctx.fillStyle = SOFT;
+      ctx.fillText(row.label, x, mid + 5 * k);
+      drawBar(ctx, barX, mid - bH / 2, barW, bH, COLORS.track);
+      drawBar(ctx, barX, mid - bH / 2, Math.max(2, (row.pct / 100) * barW), bH, tierFill(row.pct));
+      ctx.textAlign = 'right';
+      ctx.font = `700 ${Math.min(30 * k, rowH * 0.7)}px ${DISPLAY}`;
+      ctx.fillStyle = row.pct >= 90 ? COLORS.signal : row.pct > 10 ? COLORS.ink : COLORS.low;
+      ctx.fillText(String(Math.round(row.pct)), x + rw, mid + 10 * k);
+    });
+    drawHalfwayLine(ctx, barX + barW / 2, top + 4 * k, top + rows.length * rowH - 2 * k);
+  };
 
-    // Subtle vertical divider between bars and radar
-    ctx.strokeStyle = COLORS.hairline;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(padX + rowsW + gapW / 2, bodyTop + 16);
-    ctx.lineTo(padX + rowsW + gapW / 2, h - 78);
-    ctx.stroke();
+  if (land) {
+    const y0 = barH;
+    const y1 = h - footH;
+    const sw = 420;
+    const slant = 26;
+    const plateH = 92;
+    const left: Pt[] = [
+      { x: 0, y: y0 },
+      { x: sw + slant, y: y0 },
+      { x: sw - slant, y: y1 },
+      { x: 0, y: y1 },
+    ];
+    drawField(ctx, left, field);
+    drawCutout(ctx, headshot, player, sw / 2 - 6, y1 - plateH + 36, 420, left, field.ink);
+    ctx.save();
+    polygon(ctx, left);
+    ctx.clip();
+    ctx.fillStyle = COLORS.bg;
+    ctx.fillRect(0, y1 - plateH, sw + slant, plateH);
+    ctx.restore();
+    drawNamePlate(ctx, player, 28, y1, sw - 70, 1, 'left', 58);
 
-    const radarCX = radarX + radarW / 2;
-    const radarCY = bodyTop + availH * 0.45 + 10;
-    drawDualRadar(radarCX, radarCY, 108, h - 92);
+    const x = sw + slant + 40;
+    const cw = w - pad - x;
+    ctx.textAlign = 'left';
+    const kSize = fitText(ctx, kicker, cw, (sz) => `700 ${sz}px ${DISPLAY}`, 128, 48);
+    ctx.fillStyle = COLORS.signal;
+    ctx.fillText(kicker, x, y0 + 26 + kSize * 0.8);
+    const lineY = y0 + 26 + kSize * 0.8 + 38;
+    fitText(ctx, claimLine, cw, (sz) => `600 ${sz}px ${SANS}`, 26, 14);
+    ctx.fillStyle = COLORS.ink;
+    ctx.fillText(claimLine, x, lineY);
+    ctx.font = `500 13px ${SANS}`;
+    ctx.fillStyle = COLORS.muted;
+    ctx.fillText(metaLine, x, lineY + 28);
+
+    const figY = lineY + 48;
+    drawFigures(x, figY, cw, 92, 50);
+    const ranksY = figY + 92 + 26;
+    drawRanks(x, ranksY, cw, y1 - 10 - ranksY, 4);
   } else {
-    // 4:5 Portrait: Dual Profile Overlay Radar on top -> Top 6 largest-gap Stat Rows below
-    const fullW = w - padX * 2;
-    const radarCX = w / 2;
-    const radarCY = bodyTop + 216;
-    drawDualRadar(radarCX, radarCY, 152, bodyTop + 422);
+    const y0 = barH;
+    const heroH = format === 'story' ? 760 : 470;
+    const y1 = y0 + heroH;
+    const full: Pt[] = [
+      { x: 0, y: y0 },
+      { x: w, y: y0 },
+      { x: w, y: y1 },
+      { x: 0, y: y1 },
+    ];
+    drawField(ctx, full, field);
 
-    const midDividerY = bodyTop + 456;
-    ctx.strokeStyle = COLORS.hairline;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(padX, midDividerY);
-    ctx.lineTo(w - padX, midDividerY);
-    ctx.stroke();
+    // The surname fills the field; the player stands in front of it.
+    const surname = player.lastName.toUpperCase();
+    ctx.textAlign = 'left';
+    if (player.firstName) {
+      ctx.font = `600 ${22 * k}px ${SANS}`;
+      ctx.fillStyle = field.ink;
+      ctx.fillText(player.firstName, pad, y0 + 54);
+    }
+    const nameSize = fitText(
+      ctx,
+      surname,
+      w - pad * 2,
+      (sz) => `700 ${sz}px ${DISPLAY}`,
+      Math.round(heroH * 0.6),
+      96
+    );
+    ctx.fillStyle = field.ink;
+    ctx.fillText(surname, pad - nameSize * 0.02, y0 + 70 + nameSize * 0.76);
+    const cutH = Math.min(heroH * 0.74, 600);
+    drawCutout(ctx, headshot, player, w * 0.72, y1, cutH, full, field.ink);
 
-    const availH = h - midDividerY - 84;
-    drawStatRowsBlock(padX, fullW, midDividerY + 16, availH, topGapRows, 200, 76);
+    const badgeH = 26 * k;
+    const badgeW = clubBadgeWidth(player.squad, badgeH);
+    const metaY = y1 + 50;
+    drawClubBadge(ctx, player.squad, pad, metaY - badgeH * 0.8, badgeH);
+    ctx.textAlign = 'left';
+    fitText(ctx, metaLine, w - pad * 2 - badgeW - 14, (sz) => `500 ${sz}px ${SANS}`, Math.round(15 * k), 12);
+    ctx.fillStyle = SOFT;
+    ctx.fillText(metaLine, pad + badgeW + 12, metaY);
+
+    const kSize = fitText(ctx, kicker, w - pad * 2, (sz) => `700 ${sz}px ${DISPLAY}`, 190, 70);
+    ctx.fillStyle = COLORS.signal;
+    const kY = metaY + 34 + kSize * 0.8;
+    ctx.fillText(kicker, pad - kSize * 0.02, kY);
+    fitText(ctx, claimLine, w - pad * 2, (sz) => `600 ${sz}px ${SANS}`, 38, 20);
+    ctx.fillStyle = COLORS.ink;
+    ctx.fillText(claimLine, pad, kY + 52);
+
+    const figY = kY + 86;
+    const figH = 118;
+    drawFigures(pad, figY, w - pad * 2, figH, 62);
+    const ranksY = figY + figH + 34;
+    const ranksBottom = h - footH - 16;
+    const count = Math.max(2, Math.min(format === 'story' ? 6 : 4, Math.floor((ranksBottom - ranksY - 40) / 56)));
+    drawRanks(pad, ranksY, w - pad * 2, ranksBottom - ranksY, count);
   }
 
-  // Clean Footer
-  const footerY = h - 42;
-  ctx.strokeStyle = COLORS.hairline;
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(padX, footerY - 20);
-  ctx.lineTo(w - padX, footerY - 20);
-  ctx.stroke();
-
-  ctx.font = '500 12px "JetBrains Mono", monospace';
-  ctx.fillStyle = COLORS.muted;
-  ctx.textAlign = 'left';
-  ctx.fillText(
-    `2026/27  ·  ${mode === 'per90' ? 'PER 90' : 'SEASON TOTALS'}`,
-    padX,
-    footerY
-  );
-
-  ctx.textAlign = 'right';
-  ctx.fillStyle = COLORS.dim;
-  ctx.fillText('THIRD MAN', w - padX, footerY);
+  drawFooter(ctx, w, h, pad, footH, k, linkText, 'Per-90 rankings among the same position');
 }
 
 export async function renderCardToCanvas(
@@ -955,12 +927,39 @@ export async function renderCardToCanvas(
   payload: ExportCardPayload,
   aspect: CardAspectRatio
 ): Promise<void> {
-  if (typeof document !== 'undefined' && document.fonts?.ready) {
+  if (typeof document !== 'undefined' && document.fonts?.load) {
+    // Canvas text silently falls back if a face was never used in the DOM,
+    // so request every weight the card draws with.
+    await Promise.all(
+      [`700 48px ${DISPLAY}`, `600 48px ${DISPLAY}`, `500 14px ${SANS}`, `600 14px ${SANS}`].map(
+        (face) => document.fonts.load(face).catch(() => undefined)
+      )
+    );
     await document.fonts.ready;
   }
 
+  // Headshots are same-origin files, so drawing them keeps the canvas exportable.
+  const squads =
+    payload.kind === 'profile'
+      ? [payload.profile.player.squad]
+      : [payload.playerA.squad, payload.playerB.squad];
+  cardLogos.clear();
+  await Promise.all(
+    squads.map(async (squad) => {
+      const img = await loadHeadshotImage(getClubLogoUrl(squad));
+      if (img && img.naturalWidth > 0) cardLogos.set(squad, img);
+    })
+  );
+
+  const headshots = await Promise.all(
+    payload.kind === 'profile'
+      ? [loadHeadshotImage(payload.profile.player.headshotUrl)]
+      : [loadHeadshotImage(payload.playerA.headshotUrl), loadHeadshotImage(payload.playerB.headshotUrl)]
+  );
+
   const logicalW = aspect === '16:9' ? 1200 : 1080;
-  const logicalH = aspect === '16:9' ? 675 : 1350;
+  const logicalH = aspect === '16:9' ? 675 : aspect === '4:5' ? 1350 : 1920;
+  const format: PosterFormat = aspect === '16:9' ? 'land' : aspect === '4:5' ? 'port' : 'story';
   const dpr = 2; // 2x high-DPI crispness for X/Twitter uploads
 
   canvas.width = logicalW * dpr;
@@ -973,9 +972,9 @@ export async function renderCardToCanvas(
   ctx.scale(dpr, dpr);
 
   if (payload.kind === 'profile') {
-    renderProfileCard(ctx, logicalW, logicalH, payload);
+    renderProfileCard(ctx, logicalW, logicalH, format, payload, headshots[0] ?? null);
   } else {
-    renderVsCard(ctx, logicalW, logicalH, payload);
+    renderVsCard(ctx, logicalW, logicalH, format, payload, headshots[0] ?? null, headshots[1] ?? null);
   }
 
   ctx.restore();

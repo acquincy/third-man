@@ -1,0 +1,482 @@
+{
+ "alaves": {
+  "file": "alaves.webp",
+  "source": "league",
+  "squad": "Alavés"
+ },
+ "angers": {
+  "file": "angers.webp",
+  "source": "league",
+  "squad": "Angers"
+ },
+ "arsenal": {
+  "file": "arsenal.svg",
+  "source": "league",
+  "squad": "Arsenal"
+ },
+ "aston-villa": {
+  "file": "aston-villa.svg",
+  "source": "league",
+  "squad": "Aston Villa"
+ },
+ "atalanta": {
+  "file": "atalanta.webp",
+  "source": "league",
+  "squad": "Atalanta"
+ },
+ "athletic-club": {
+  "file": "athletic-club.webp",
+  "source": "league",
+  "squad": "Athletic Club"
+ },
+ "atletico-madrid": {
+  "file": "atletico-madrid.webp",
+  "source": "league",
+  "squad": "Atlético Madrid"
+ },
+ "augsburg": {
+  "file": "augsburg.svg",
+  "source": "league",
+  "squad": "Augsburg"
+ },
+ "auxerre": {
+  "file": "auxerre.webp",
+  "source": "league",
+  "squad": "Auxerre"
+ },
+ "barcelona": {
+  "file": "barcelona.webp",
+  "source": "league",
+  "squad": "Barcelona"
+ },
+ "bayern-munich": {
+  "file": "bayern-munich.svg",
+  "source": "league",
+  "squad": "Bayern Munich"
+ },
+ "bologna": {
+  "file": "bologna.webp",
+  "source": "league",
+  "squad": "Bologna"
+ },
+ "bournemouth": {
+  "file": "bournemouth.svg",
+  "source": "league",
+  "squad": "Bournemouth"
+ },
+ "brentford": {
+  "file": "brentford.svg",
+  "source": "league",
+  "squad": "Brentford"
+ },
+ "brest": {
+  "file": "brest.webp",
+  "source": "league",
+  "squad": "Brest"
+ },
+ "brighton": {
+  "file": "brighton.svg",
+  "source": "league",
+  "squad": "Brighton"
+ },
+ "cagliari": {
+  "file": "cagliari.webp",
+  "source": "league",
+  "squad": "Cagliari"
+ },
+ "celta-vigo": {
+  "file": "celta-vigo.webp",
+  "source": "league",
+  "squad": "Celta Vigo"
+ },
+ "chelsea": {
+  "file": "chelsea.svg",
+  "source": "league",
+  "squad": "Chelsea"
+ },
+ "como": {
+  "file": "como.webp",
+  "source": "league",
+  "squad": "Como"
+ },
+ "coventry-city": {
+  "file": "coventry-city.svg",
+  "source": "league",
+  "squad": "Coventry City"
+ },
+ "crystal-palace": {
+  "file": "crystal-palace.svg",
+  "source": "league",
+  "squad": "Crystal Palace"
+ },
+ "dep-a-coruna": {
+  "file": "dep-a-coruna.webp",
+  "source": "league",
+  "squad": "Dep. A Coruña"
+ },
+ "dortmund": {
+  "file": "dortmund.svg",
+  "source": "league",
+  "squad": "Dortmund"
+ },
+ "elche": {
+  "file": "elche.webp",
+  "source": "league",
+  "squad": "Elche"
+ },
+ "elversberg": {
+  "file": "elversberg.svg",
+  "source": "league",
+  "squad": "Elversberg"
+ },
+ "espanyol": {
+  "file": "espanyol.webp",
+  "source": "league",
+  "squad": "Espanyol"
+ },
+ "everton": {
+  "file": "everton.svg",
+  "source": "league",
+  "squad": "Everton"
+ },
+ "fiorentina": {
+  "file": "fiorentina.webp",
+  "source": "league",
+  "squad": "Fiorentina"
+ },
+ "frankfurt": {
+  "file": "frankfurt.svg",
+  "source": "league",
+  "squad": "Frankfurt"
+ },
+ "freiburg": {
+  "file": "freiburg.svg",
+  "source": "league",
+  "squad": "Freiburg"
+ },
+ "frosinone": {
+  "file": "frosinone.webp",
+  "source": "league",
+  "squad": "Frosinone"
+ },
+ "fulham": {
+  "file": "fulham.svg",
+  "source": "league",
+  "squad": "Fulham"
+ },
+ "genoa": {
+  "file": "genoa.webp",
+  "source": "league",
+  "squad": "Genoa"
+ },
+ "getafe": {
+  "file": "getafe.webp",
+  "source": "league",
+  "squad": "Getafe"
+ },
+ "gladbach": {
+  "file": "gladbach.svg",
+  "source": "league",
+  "squad": "Gladbach"
+ },
+ "hamburger-sv": {
+  "file": "hamburger-sv.svg",
+  "source": "league",
+  "squad": "Hamburger SV"
+ },
+ "hoffenheim": {
+  "file": "hoffenheim.svg",
+  "source": "league",
+  "squad": "Hoffenheim"
+ },
+ "hull-city": {
+  "file": "hull-city.svg",
+  "source": "league",
+  "squad": "Hull City"
+ },
+ "inter": {
+  "file": "inter.webp",
+  "source": "league",
+  "squad": "Inter"
+ },
+ "ipswich-town": {
+  "file": "ipswich-town.svg",
+  "source": "league",
+  "squad": "Ipswich Town"
+ },
+ "juventus": {
+  "file": "juventus.webp",
+  "source": "league",
+  "squad": "Juventus"
+ },
+ "koln": {
+  "file": "koln.svg",
+  "source": "league",
+  "squad": "Köln"
+ },
+ "lazio": {
+  "file": "lazio.webp",
+  "source": "league",
+  "squad": "Lazio"
+ },
+ "le-havre": {
+  "file": "le-havre.webp",
+  "source": "league",
+  "squad": "Le Havre"
+ },
+ "le-mans": {
+  "file": "le-mans.webp",
+  "source": "league",
+  "squad": "Le Mans"
+ },
+ "lecce": {
+  "file": "lecce.webp",
+  "source": "league",
+  "squad": "Lecce"
+ },
+ "leeds-united": {
+  "file": "leeds-united.svg",
+  "source": "league",
+  "squad": "Leeds United"
+ },
+ "lens": {
+  "file": "lens.webp",
+  "source": "league",
+  "squad": "Lens"
+ },
+ "levante": {
+  "file": "levante.webp",
+  "source": "league",
+  "squad": "Levante"
+ },
+ "leverkusen": {
+  "file": "leverkusen.svg",
+  "source": "league",
+  "squad": "Leverkusen"
+ },
+ "lille": {
+  "file": "lille.webp",
+  "source": "league",
+  "squad": "Lille"
+ },
+ "liverpool": {
+  "file": "liverpool.svg",
+  "source": "league",
+  "squad": "Liverpool"
+ },
+ "lorient": {
+  "file": "lorient.webp",
+  "source": "league",
+  "squad": "Lorient"
+ },
+ "lyon": {
+  "file": "lyon.webp",
+  "source": "league",
+  "squad": "Lyon"
+ },
+ "mainz-05": {
+  "file": "mainz-05.svg",
+  "source": "league",
+  "squad": "Mainz 05"
+ },
+ "malaga": {
+  "file": "malaga.webp",
+  "source": "league",
+  "squad": "Málaga"
+ },
+ "manchester-city": {
+  "file": "manchester-city.svg",
+  "source": "league",
+  "squad": "Manchester City"
+ },
+ "manchester-utd": {
+  "file": "manchester-utd.svg",
+  "source": "league",
+  "squad": "Manchester Utd"
+ },
+ "marseille": {
+  "file": "marseille.webp",
+  "source": "league",
+  "squad": "Marseille"
+ },
+ "milan": {
+  "file": "milan.webp",
+  "source": "league",
+  "squad": "Milan"
+ },
+ "monaco": {
+  "file": "monaco.webp",
+  "source": "league",
+  "squad": "Monaco"
+ },
+ "monza": {
+  "file": "monza.webp",
+  "source": "league",
+  "squad": "Monza"
+ },
+ "napoli": {
+  "file": "napoli.webp",
+  "source": "league",
+  "squad": "Napoli"
+ },
+ "newcastle": {
+  "file": "newcastle.svg",
+  "source": "league",
+  "squad": "Newcastle"
+ },
+ "nice": {
+  "file": "nice.webp",
+  "source": "league",
+  "squad": "Nice"
+ },
+ "nottingham": {
+  "file": "nottingham.svg",
+  "source": "league",
+  "squad": "Nottingham"
+ },
+ "osasuna": {
+  "file": "osasuna.webp",
+  "source": "league",
+  "squad": "Osasuna"
+ },
+ "paderborn-07": {
+  "file": "paderborn-07.svg",
+  "source": "league",
+  "squad": "Paderborn 07"
+ },
+ "paris-fc": {
+  "file": "paris-fc.webp",
+  "source": "league",
+  "squad": "Paris FC"
+ },
+ "paris-sg": {
+  "file": "paris-sg.webp",
+  "source": "league",
+  "squad": "Paris SG"
+ },
+ "parma": {
+  "file": "parma.webp",
+  "source": "league",
+  "squad": "Parma"
+ },
+ "racing-sant": {
+  "file": "racing-sant.webp",
+  "source": "league",
+  "squad": "Racing Sant"
+ },
+ "rayo-vallecano": {
+  "file": "rayo-vallecano.webp",
+  "source": "league",
+  "squad": "Rayo Vallecano"
+ },
+ "rb-leipzig": {
+  "file": "rb-leipzig.svg",
+  "source": "league",
+  "squad": "RB Leipzig"
+ },
+ "real-betis": {
+  "file": "real-betis.webp",
+  "source": "league",
+  "squad": "Real Betis"
+ },
+ "real-madrid": {
+  "file": "real-madrid.webp",
+  "source": "league",
+  "squad": "Real Madrid"
+ },
+ "real-sociedad": {
+  "file": "real-sociedad.webp",
+  "source": "league",
+  "squad": "Real Sociedad"
+ },
+ "rennes": {
+  "file": "rennes.webp",
+  "source": "league",
+  "squad": "Rennes"
+ },
+ "roma": {
+  "file": "roma.webp",
+  "source": "league",
+  "squad": "Roma"
+ },
+ "sassuolo": {
+  "file": "sassuolo.webp",
+  "source": "league",
+  "squad": "Sassuolo"
+ },
+ "schalke-04": {
+  "file": "schalke-04.svg",
+  "source": "league",
+  "squad": "Schalke 04"
+ },
+ "sevilla": {
+  "file": "sevilla.webp",
+  "source": "league",
+  "squad": "Sevilla"
+ },
+ "strasbourg": {
+  "file": "strasbourg.webp",
+  "source": "league",
+  "squad": "Strasbourg"
+ },
+ "stuttgart": {
+  "file": "stuttgart.svg",
+  "source": "league",
+  "squad": "Stuttgart"
+ },
+ "sunderland": {
+  "file": "sunderland.svg",
+  "source": "league",
+  "squad": "Sunderland"
+ },
+ "torino": {
+  "file": "torino.webp",
+  "source": "league",
+  "squad": "Torino"
+ },
+ "tottenham": {
+  "file": "tottenham.svg",
+  "source": "league",
+  "squad": "Tottenham"
+ },
+ "toulouse": {
+  "file": "toulouse.webp",
+  "source": "league",
+  "squad": "Toulouse"
+ },
+ "troyes": {
+  "file": "troyes.webp",
+  "source": "league",
+  "squad": "Troyes"
+ },
+ "udinese": {
+  "file": "udinese.webp",
+  "source": "league",
+  "squad": "Udinese"
+ },
+ "union-berlin": {
+  "file": "union-berlin.svg",
+  "source": "league",
+  "squad": "Union Berlin"
+ },
+ "valencia": {
+  "file": "valencia.webp",
+  "source": "league",
+  "squad": "Valencia"
+ },
+ "venezia": {
+  "file": "venezia.webp",
+  "source": "league",
+  "squad": "Venezia"
+ },
+ "villarreal": {
+  "file": "villarreal.webp",
+  "source": "league",
+  "squad": "Villarreal"
+ },
+ "werder-bremen": {
+  "file": "werder-bremen.svg",
+  "source": "league",
+  "squad": "Werder Bremen"
+ }
+}

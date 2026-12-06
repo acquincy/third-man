@@ -6,3 +6,11 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Local copy of the pre-FotMob headshots
+scripts/headshots/backup-before-fotmob/
+
+# Local-only: previous FBref export, scheduled-run logs, third-party plugin checkout
+players_data-2026_2027.prev.csv
+logs/
+unslop/

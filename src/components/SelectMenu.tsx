@@ -22,6 +22,8 @@ interface SelectMenuProps<T extends string> {
   ariaLabel: string;
   className?: string;
   align?: 'start' | 'end';
+  /** 'title' renders the trigger as a heading that opens the menu. */
+  variant?: 'field' | 'title';
 }
 
 interface MenuPosition {
@@ -44,6 +46,7 @@ export function SelectMenu<T extends string>({
   ariaLabel,
   className = '',
   align = 'start',
+  variant = 'field',
 }: SelectMenuProps<T>) {
   const id = useId();
   const listboxId = `${id}-listbox`;
@@ -191,13 +194,19 @@ export function SelectMenu<T extends string>({
         aria-label={ariaLabel}
         onClick={() => setOpen((previous) => !previous)}
         onKeyDown={handleTriggerKeyDown}
-        className={`inline-flex w-full items-center justify-between gap-2 h-11 sm:h-9 pl-3 pr-2.5 bg-surface border rounded-lg text-xs font-medium text-ink transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60 ${
-          open ? 'border-line-strong' : 'border-line hover:border-line-hover'
-        }`}
+        className={
+          variant === 'title'
+            ? 'group inline-flex items-center gap-1.5 min-h-11 -ml-1.5 px-1.5 rounded-lg text-title font-medium text-ink hover:bg-raised transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60'
+            : `inline-flex w-full items-center justify-between gap-2 h-11 sm:h-9 pl-3 pr-2.5 bg-surface border rounded-lg text-xs font-medium text-ink transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60 ${
+                open ? 'border-line-strong' : 'border-line hover:border-line-hover'
+              }`
+        }
       >
-        <span className="min-w-0 truncate text-left">{selected?.label ?? ''}</span>
+        <span className={variant === 'title' ? 'whitespace-nowrap text-left' : 'min-w-0 truncate text-left'}>
+          {selected?.label ?? ''}
+        </span>
         <ChevronDown
-          className={`w-3.5 h-3.5 shrink-0 text-ink-3 transition-transform duration-150 ${
+          className={`${variant === 'title' ? 'w-5 h-5' : 'w-3.5 h-3.5'} shrink-0 text-ink-3 transition-transform duration-150 ${
             open ? 'rotate-180' : ''
           }`}
           strokeWidth={1.5}
@@ -247,14 +256,14 @@ export function SelectMenu<T extends string>({
                       {option.label}
                     </span>
                     {option.description && (
-                      <span className="block text-[11px] text-ink-4 leading-snug mt-0.5">
+                      <span className="block text-meta text-ink-4 leading-snug mt-0.5">
                         {option.description}
                       </span>
                     )}
                   </span>
                   {isSelected && (
                     <Check
-                      className="w-3.5 h-3.5 text-signal shrink-0 mt-0.5"
+                      className="w-3.5 h-3.5 text-ink shrink-0 mt-0.5"
                       strokeWidth={2}
                     />
                   )}

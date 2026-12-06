@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { HALFWAY_STROKE } from '../lib/halfway';
 
 export interface RadarAxisPoint {
   id: string;
@@ -165,9 +166,9 @@ export function RadarPlot({
                 key={ring}
                 points={ringPts}
                 fill="none"
-                stroke={ring === 50 ? '#3E3E47' : '#232327'}
-                strokeWidth={ring === 50 ? 1.1 : 0.75}
-                strokeDasharray={ring === 50 ? '3 3' : undefined}
+                stroke="#232327"
+                strokeWidth={0.75}
+                {...(ring === 50 ? HALFWAY_STROKE : {})}
               />
             );
           })}
@@ -194,10 +195,9 @@ export function RadarPlot({
           {polyB && (
             <polygon
               points={polyB}
-              fill="rgba(237, 237, 237, 0.08)"
-              stroke="#EDEDED"
-              strokeWidth="1.5"
-              strokeDasharray="4 2"
+              fill="rgba(90, 184, 255, 0.14)"
+              stroke="#5AB8FF"
+              strokeWidth="1.75"
               strokeLinejoin="round"
             />
           )}
@@ -272,7 +272,7 @@ export function RadarPlot({
                     cx={posB.x}
                     cy={posB.y}
                     r={isHovered ? 3.5 : 2.25}
-                    fill="#EDEDED"
+                    fill="#5AB8FF"
                     stroke="#19191C"
                     strokeWidth="1"
                   />
@@ -305,7 +305,7 @@ export function RadarPlot({
                   textAnchor={textAnchor}
                   dominantBaseline="middle"
                   className={`${
-                    usePlainLabels ? 'text-[11px]' : 'font-mono text-[11px]'
+                    'text-meta'
                   } ${isTop ? 'font-semibold' : 'font-medium'} transition-colors duration-150`}
                   fill={labelFill}
                 >
@@ -326,14 +326,14 @@ export function RadarPlot({
             );
           })}
 
-          {/* Subtle center 50th label */}
+          {/* The halfway line, named once */}
           <text
             x={cx + 4}
             y={cy - maxR * 0.5 + 3}
-            className="font-mono text-[11px]"
+            className="text-meta"
             fill="#86868E"
           >
-            50
+            median
           </text>
         </svg>
       </div>
@@ -348,7 +348,7 @@ export function RadarPlot({
           {interactive && activePoint ? (
             <>
               <span className="text-ink font-medium truncate">{activePoint.label}</span>
-              <div className="flex items-center gap-4 font-mono tabular-nums shrink-0">
+              <div className="flex items-center gap-4 tabular-nums shrink-0">
                 <span className="text-signal">
                   {activePoint.valA} ({activePoint.pctA ?? '—'}p)
                 </span>
@@ -366,7 +366,7 @@ export function RadarPlot({
               }`}
             >
               {interactive && <span>Hover an axis to inspect</span>}
-              <div className="flex items-center gap-3 font-mono text-xs">
+              <div className="flex items-center gap-3 text-xs">
                 {hasTopHighlights ? (
                   <span className="flex items-center gap-1.5 text-signal">
                     <span className="inline-block w-2 h-2 rounded-full bg-signal" />
@@ -375,12 +375,12 @@ export function RadarPlot({
                 ) : (
                   <>
                     <span className="flex items-center gap-1.5 text-signal">
-                      <span className="inline-block w-3 h-[2px] bg-signal" />
+                      <span className="inline-block w-3 h-0.5 bg-signal" />
                       {nameA}
                     </span>
                     {nameB && (
-                      <span className="flex items-center gap-1.5 text-ink">
-                        <span className="inline-block w-3 h-[2px] border-t border-dashed border-ink" />
+                      <span className="flex items-center gap-1.5 text-rival">
+                        <span className="inline-block w-3 h-0.5 bg-rival" />
                         {nameB}
                       </span>
                     )}

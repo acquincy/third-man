@@ -1,4 +1,6 @@
 import { adaptCsvRowsToPlayers, formatShortClubName, parseCsvText } from '../lib/csvAdapter';
+import { setClubLogoUrls } from '../lib/clubLogos';
+import { mediaUrl, supabase } from '../lib/supabase';
 import {
   buildRoleBenchmark,
   computePercentileRank,
@@ -12,6 +14,7 @@ import type {
   ParsedDataset,
   Player,
   PlayerFilterOptions,
+  RawPlayerRow,
   RoleBenchmark,
   RoleGroup,
   StatMode,
@@ -20,6 +23,65 @@ import type {
 const CSV_DATASET_URL = '/assets/aistudio/players_data-2026_2027_8f2702d4.csv';
 const SEASON_LABEL = '2026/27 Season';
 
+const SUPABASE_PAGE_SIZE = 1000;
+
+interface SupabaseRows {
+  headers: string[];
+  rows: RawPlayerRow[];
+  /** Storage path per row (same order as rows), e.g. "headshots/<key>.webp". */
+  headshotPaths: (string | null)[];
+}
+
+/** Reads raw stat rows from Supabase; returns null (so the CSV is used) if unconfigured, empty or failing. */
+async function fetchRowsFromSupabase(): Promise<SupabaseRows | null> {
+  if (!supabase) return null;
+  try {
+    const rows: RawPlayerRow[] = [];
+    const headshotPaths: (string | null)[] = [];
+    for (let from = 0; ; from += SUPABASE_PAGE_SIZE) {
+      const { data, error } = await supabase
+        .from('player_season_stats')
+        .select('raw, headshot_path')
+        .order('rk', { ascending: true })
+        .range(from, from + SUPABASE_PAGE_SIZE - 1);
+      if (error) throw error;
+      for (const r of data) {
+        rows.push(r.raw as RawPlayerRow);
+        headshotPaths.push((r.headshot_path as string | null) ?? null);
+      }
+      if (data.length < SUPABASE_PAGE_SIZE) break;
+    }
+    if (rows.length === 0) return null;
+    const headers = Array.from(new Set(rows.flatMap((r) => Object.keys(r))));
+    await loadClubLogosFromSupabase();
+    return { headers, rows, headshotPaths };
+  } catch (err) {
+    console.warn('Supabase unavailable, falling back to bundled CSV.', err);
+    return null;
+  }
+}
+
+/** Registers Supabase Storage crest URLs, used for clubs without a bundled file. */
+async function loadClubLogosFromSupabase(): Promise<void> {
+  if (!supabase) return;
+  const { data, error } = await supabase.from('clubs').select('slug, logo_path');
+  if (error || !data) return;
+  const urls: Record<string, string> = {};
+  for (const club of data) {
+    const href = mediaUrl(club.logo_path as string | null);
+    if (href) urls[club.slug as string] = href;
+  }
+  setClubLogoUrls(urls);
+}
+
+async function fetchRowsFromCsv(): Promise<{ headers: string[]; rows: RawPlayerRow[] }> {
+  const response = await fetch(CSV_DATASET_URL);
+  if (!response.ok) {
+    throw new Error(`Unable to load season statistics CSV (HTTP ${response.status}).`);
+  }
+  return parseCsvText(await response.text());
+}
+
 let datasetPromise: Promise<ParsedDataset> | null = null;
 const benchmarkCache = new Map<string, RoleBenchmark>();
 
@@ -27,20 +89,22 @@ const benchmarkCache = new Map<string, RoleBenchmark>();
  * Loads and caches the player dataset.
  *
  * // SUPABASE_MIGRATION_BOUNDARY
- * Replace the CSV fetch + parse below with:
- *   const { data, error } = await supabase.from('player_season_stats').select('*');
- * and map rows to the identical `Player` domain model without touching any UI components.
+ * Reads from Supabase (player_season_stats + clubs, images from the "media"
+ * Storage bucket) with the bundled CSV and /public images as the fallback.
  */
 export async function loadDataset(): Promise<ParsedDataset> {
   if (!datasetPromise) {
     datasetPromise = (async () => {
-      const response = await fetch(CSV_DATASET_URL);
-      if (!response.ok) {
-        throw new Error(`Unable to load season statistics CSV (HTTP ${response.status}).`);
-      }
-      const csvText = await response.text();
-      const { headers, rows } = parseCsvText(csvText);
+      const remote = await fetchRowsFromSupabase();
+      const { headers, rows } = remote ?? (await fetchRowsFromCsv());
       const { players, availableColumns } = adaptCsvRowsToPlayers(headers, rows);
+      if (remote) {
+        // Bundled /public files win (same-origin, fast); Storage covers players without one.
+        players.forEach((player, i) => {
+          const href = mediaUrl(remote.headshotPaths[i]);
+          if (href && !player.headshotUrl) player.headshotUrl = href;
+        });
+      }
       const { metrics, metricsById } = registerAvailableMetrics(availableColumns);
 
       return {

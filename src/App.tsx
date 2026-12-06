@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
 import { BottomDockNav } from './components/BottomDockNav';
 import { BrandMark } from './components/BrandMark';
@@ -8,6 +8,14 @@ import { IndexView } from './components/IndexView';
 import { ProfileView } from './components/ProfileView';
 import { VsView } from './components/VsView';
 import type { ExportCardPayload } from './lib/cardRenderer';
+import { buildSuggestedMatchups, type SuggestedMatchup } from './lib/homeMatchups';
+import {
+  buildPlayerLinkIndex,
+  parsePlayerPath,
+  profilePath,
+  vsPath,
+  type PlayerLinkIndex,
+} from './lib/playerLinks';
 import {
   getAvailableMetrics,
   getCuratedMatchups,
@@ -50,10 +58,11 @@ function parseTabFromLocation(): {
   if (path.endsWith('/dossier') || hash === 'dossier' || queryTab === 'dossier') {
     return { tab: 'profile', redirectedFrom: 'dossier' };
   }
-  if (path.endsWith('/vs') || hash === 'vs' || queryTab === 'vs') {
+  const head = path.split('/').filter(Boolean)[0] ?? '';
+  if (head === 'vs' || path.endsWith('/vs') || hash === 'vs' || queryTab === 'vs') {
     return { tab: 'vs', redirectedFrom: null };
   }
-  if (path.endsWith('/profile') || hash === 'profile' || queryTab === 'profile') {
+  if (head === 'profile' || path.endsWith('/profile') || hash === 'profile' || queryTab === 'profile') {
     return { tab: 'profile', redirectedFrom: null };
   }
   return { tab: 'index', redirectedFrom: null };
@@ -135,9 +144,18 @@ export default function App() {
           dataset.players[1] ||
           null;
 
-        setSelectedProfilePlayer(defaultA);
-        setPlayerA(defaultA);
-        setPlayerB(defaultB);
+        // A shared link names its players; they win over the defaults.
+        const index = buildPlayerLinkIndex(dataset.players);
+        const linked = parsePlayerPath(index, window.location.pathname);
+        const linkedA = linked.vsA ?? null;
+        const linkedB =
+          linked.vsB && linkedA && (linked.vsB.roleGroup === 'GK') === (linkedA.roleGroup === 'GK')
+            ? linked.vsB
+            : null;
+
+        setSelectedProfilePlayer(linked.profile ?? defaultA);
+        setPlayerA(linkedA ?? defaultA);
+        setPlayerB(linkedA ? linkedB : defaultB);
       } catch (err) {
         if (!cancelled) {
           setError(err instanceof Error ? err.message : 'Failed to load player statistics dataset.');
@@ -164,12 +182,30 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  const linkIndex = useMemo<PlayerLinkIndex>(() => buildPlayerLinkIndex(allPlayers), [allPlayers]);
+  const linkIndexRef = useRef(linkIndex);
+  linkIndexRef.current = linkIndex;
+
+  const profileLink = selectedProfilePlayer ? profilePath(linkIndex, selectedProfilePlayer) : '/profile';
+  const vsLink = playerA ? vsPath(linkIndex, playerA, playerB) : '/vs';
+
+  // The address always names the player or matchup on screen, so it can be shared as is.
+  useEffect(() => {
+    if (loading || typeof window === 'undefined') return;
+    const target = activeTab === 'profile' ? profileLink : activeTab === 'vs' ? vsLink : null;
+    if (target && window.location.pathname !== target) {
+      window.history.replaceState(null, '', target);
+    }
+  }, [activeTab, profileLink, vsLink, loading]);
+
   // Keep browser URL & document title synced and redirect legacy /dossier and /verdict routes
   const selectTab = useCallback((tab: ActiveTab) => {
     setActiveTab(tab);
     if (typeof window !== 'undefined') {
       const targetPath = TAB_PATH[tab];
-      if (window.location.pathname !== targetPath || window.location.hash || window.location.search) {
+      const current = window.location.pathname;
+      const onTab = tab === 'index' ? current === '/' : current.split('/').filter(Boolean)[0] === tab;
+      if (!onTab || window.location.hash || window.location.search) {
         window.history.pushState(null, '', targetPath);
       }
     }
@@ -189,7 +225,7 @@ export default function App() {
             ? `${playerA.lastName} — VS | Third Man`
             : 'VS | Third Man';
     } else {
-      document.title = "Third Man — Europe's Best Players";
+      document.title = "Third Man — Europe's Best Players, Head to Head";
     }
   }, [activeTab, selectedProfilePlayer, playerA, playerB]);
 
@@ -202,6 +238,12 @@ export default function App() {
         redirectLegacyRoute('profile');
       }
       setActiveTab(parsed.tab);
+      const linked = parsePlayerPath(linkIndexRef.current, window.location.pathname);
+      if (linked.profile) setSelectedProfilePlayer(linked.profile);
+      if (linked.vsA) {
+        setPlayerA(linked.vsA);
+        setPlayerB(linked.vsB ?? null);
+      }
     };
     window.addEventListener('hashchange', handleLocationChange);
     window.addEventListener('popstate', handleLocationChange);
@@ -282,6 +324,18 @@ export default function App() {
     [allPlayers, selectTab]
   );
 
+  // Home suggestions: the leading pair in each position, from the current data.
+  const suggestedMatchups = useMemo(() => buildSuggestedMatchups(allPlayers), [allPlayers]);
+  const handleOpenSuggested = useCallback(
+    (matchup: SuggestedMatchup) => {
+      setPlayerA(matchup.playerA);
+      setPlayerB(matchup.playerB);
+      selectTab('vs');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [selectTab]
+  );
+
   const handleCompareFromProfile = useCallback(
     (player: Player, opponent?: Player) => {
       setPlayerA(player);
@@ -301,21 +355,21 @@ export default function App() {
           {/* Left: Logo + Wordmark lockup */}
           <BrandMark
             onClick={() => selectTab('index')}
-            wordmarkClassName="h-[18px] w-[108px] sm:h-[22px] sm:w-[132px] md:h-[24px] md:w-[144px]"
+            wordmarkClassName="h-[18px] sm:h-[22px] md:h-[24px] w-auto"
           />
 
           {/* Right: Search Trigger (44px icon on mobile, command field from 640px up) */}
           <button
             type="button"
             onClick={() => setSearchOpen(true)}
-            className="group inline-flex items-center justify-center sm:justify-start gap-2 w-11 h-11 sm:w-[212px] md:w-[264px] sm:h-9 pl-0 sm:pl-3 pr-0 sm:pr-2 bg-surface hover:bg-raised border border-line hover:border-line-strong rounded-full text-xs font-medium text-ink transition-colors duration-150 whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
+            className="group inline-flex items-center justify-center sm:justify-start gap-2 w-11 h-11 sm:w-[212px] md:w-[264px] sm:h-9 pl-0 sm:pl-3 pr-0 sm:pr-2 bg-surface hover:bg-raised border border-line hover:border-line-strong rounded-lg text-xs font-medium text-ink transition-colors duration-150 whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
             aria-label="Search players"
           >
             <Search className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-ink-3" strokeWidth={1.5} />
             <span className="hidden sm:inline flex-1 text-left text-ink-3 group-hover:text-ink-2 transition-colors duration-150">
               Search players
             </span>
-            <kbd className="hidden md:inline-flex h-5 items-center rounded border border-line-strong bg-canvas px-1.5 font-mono text-[10px] leading-none text-ink-4">
+            <kbd className="hidden md:inline-flex h-5 items-center rounded border border-line-strong bg-canvas px-1.5 font-mono text-meta leading-none text-ink-4">
               {IS_MAC ? '⌘K' : 'Ctrl K'}
             </kbd>
           </button>
@@ -325,13 +379,30 @@ export default function App() {
       {/* Main Content Container */}
       <main className="flex-1 w-full max-w-[1360px] mx-auto overflow-x-clip pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:px-6 py-5 sm:py-8">
         {loading ? (
-          <div className="space-y-4 py-8">
-            <div className="h-9 w-52 bg-surface border border-line rounded-lg" />
-            <div className="h-96 w-full bg-surface border border-line rounded-2xl" />
+          <div className="py-8" role="status" aria-label="Loading players">
+            <div className="h-9 w-52 bg-surface rounded-lg" />
+            <div className="mt-6 bg-surface border border-line rounded-2xl px-4 sm:px-6 py-4">
+              <div className="h-5 w-64 max-w-full bg-raised rounded" />
+              <ol className="mt-4 space-y-4" aria-hidden="true">
+                {[100, 88, 80, 74, 66, 60, 55, 49, 44, 40].map((pct, i) => (
+                  <li key={i} className="flex items-center gap-3">
+                    <span className="size-8 shrink-0 rounded-full bg-raised" />
+                    <span className="hidden sm:block h-3 w-40 shrink-0 bg-raised rounded" />
+                    <span className="flex-1">
+                      <span
+                        className={`block rounded-sm bg-raised ${i === 0 ? 'h-5' : 'h-3.5'}`}
+                        style={{ width: `${pct}%` }}
+                      />
+                    </span>
+                    <span className="h-4 w-8 shrink-0 bg-raised rounded" />
+                  </li>
+                ))}
+              </ol>
+            </div>
           </div>
         ) : error || !metadata ? (
           <div className="bg-surface border border-line rounded-2xl p-8 text-center max-w-lg mx-auto my-12">
-            <h2 className="font-editorial text-xl text-ink">Dataset Unavailable</h2>
+            <h2 className="text-title font-medium text-ink">Dataset unavailable</h2>
             <p className="text-xs text-ink-3 mt-2">{error || 'Unable to parse season CSV.'}</p>
           </div>
         ) : (
@@ -346,6 +417,8 @@ export default function App() {
                 onRemoveFromTray={handleRemoveFromTray}
                 onClearTray={handleClearTray}
                 onLaunchVs={handleLaunchVsFromTray}
+                suggestedMatchups={suggestedMatchups}
+                onOpenSuggested={handleOpenSuggested}
               />
             )}
 
@@ -358,8 +431,6 @@ export default function App() {
                 hasXA={hasXA}
                 onOpenProfile={handleOpenProfile}
                 onComparePlayer={handleCompareFromProfile}
-                matchups={matchups}
-                onOpenMatchup={handleOpenMatchup}
                 onExportCard={(payload) => setExportPayload(payload)}
               />
             )}
@@ -383,15 +454,20 @@ export default function App() {
 
       {/* Quiet Editorial Footer */}
       <footer className="border-t border-line pt-4 pb-[calc(5.25rem+max(1rem,env(safe-area-inset-bottom)))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:px-6 text-xs text-ink-4">
-        <div className="max-w-[1360px] mx-auto">
-          <span>Third Man · 2026/27 season</span>
+        <div className="max-w-[1360px] mx-auto flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-x-8 gap-y-1.5">
+          <span className="shrink-0">Third Man · 2026/27 season</span>
+          <p className="max-w-[640px] sm:text-right">
+            Club names, crests and kit colours are trademarks of their respective owners. Player
+            photos are from official club websites. Third Man is not affiliated with or endorsed by
+            any club or league.
+          </p>
         </div>
       </footer>
 
       {/* Bottom fade so content passes under the dock instead of colliding with it */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 bottom-0 z-30 h-20 bg-gradient-to-t from-canvas via-canvas/70 to-transparent"
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-30 h-16 bg-gradient-to-t from-canvas/75 via-canvas/25 to-transparent"
       />
 
       {/* Centered Floating Pill Navigation */}
@@ -418,6 +494,13 @@ export default function App() {
         isOpen={exportPayload !== null}
         onClose={() => setExportPayload(null)}
         payload={exportPayload}
+        sharePath={
+          exportPayload?.kind === 'profile'
+            ? profilePath(linkIndex, exportPayload.profile.player)
+            : exportPayload?.kind === 'vs'
+              ? vsPath(linkIndex, exportPayload.playerA, exportPayload.playerB)
+              : '/'
+        }
       />
     </div>
   );

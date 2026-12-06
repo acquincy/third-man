@@ -10,6 +10,34 @@ import type {
 } from '../types/player';
 
 /**
+ * Advanced stats come from FotMob, which is usually a matchday or two ahead of the
+ * FBref export, so their per-90 rates use FotMob's own minutes (FotMobMin) and not
+ * the FBref minutes the rest of the catalog is scaled by.
+ */
+function fotmobMinutes(p: Player): number {
+  return p.metrics['FotMobMin'] ?? p.minutes;
+}
+
+function fotmobPer90(col: string): (p: Player) => number | null {
+  return (p) => fotmobPer90Value(p.metrics[col] ?? null, p);
+}
+
+function fotmobPer90Value(stat: number | null, p: Player): number | null {
+  const minutes = fotmobMinutes(p);
+  if (stat === null || !Number.isFinite(stat) || minutes <= 0) return null;
+  return (stat / minutes) * 90;
+}
+
+/** For stats FotMob only publishes per 90: an approximate season total. */
+function fotmobTotalFromPer90(col: string): (p: Player) => number | null {
+  return (p) => {
+    const rate = p.metrics[col];
+    if (rate === null || rate === undefined) return null;
+    return (rate * fotmobMinutes(p)) / 90;
+  };
+}
+
+/**
  * Master catalog of football metrics.
  * Only metrics whose `requiredColumns` all exist in the attached CSV are registered at runtime.
  */
@@ -132,6 +160,7 @@ const METRIC_CATALOG: MetricDefinition[] = [
     per90Format: 'decimal2',
     totalFormat: 'decimal1',
     extractTotal: (p) => p.metrics['xG'] ?? null,
+    extractPer90: fotmobPer90('xG'),
   },
   {
     id: 'xa',
@@ -145,6 +174,245 @@ const METRIC_CATALOG: MetricDefinition[] = [
     per90Format: 'decimal2',
     totalFormat: 'decimal1',
     extractTotal: (p) => p.metrics['xA'] ?? null,
+    extractPer90: fotmobPer90('xA'),
+  },
+  // FotMob (Opta) advanced stats, merged in by scripts/fotmob/ingest.mjs
+  {
+    id: 'xgot',
+    label: 'Expected Goals on Target (xGOT)',
+    shortLabel: 'xGOT',
+    description: 'Expected goal value of shots after they are struck, on-target shots only',
+    category: 'shooting',
+    requiredColumns: ['xGOT'],
+    supportsPer90: true,
+    isRate: false,
+    per90Format: 'decimal2',
+    totalFormat: 'decimal1',
+    extractTotal: (p) => p.metrics['xGOT'] ?? null,
+    extractPer90: fotmobPer90('xGOT'),
+  },
+  {
+    id: 'bigChancesMissed',
+    label: 'Big Chances Missed',
+    shortLabel: 'BCM',
+    description: 'Clear scoring opportunities not converted',
+    category: 'shooting',
+    requiredColumns: ['BCM'],
+    supportsPer90: true,
+    isRate: false,
+    lowerIsBetter: true,
+    per90Format: 'decimal2',
+    totalFormat: 'integer',
+    extractTotal: (p) => p.metrics['BCM'] ?? null,
+    extractPer90: fotmobPer90('BCM'),
+  },
+  {
+    id: 'touchesInBox',
+    label: 'Touches in Opposition Box',
+    shortLabel: 'Box Tch',
+    description: 'Touches taken inside the opposition penalty area',
+    category: 'attacking',
+    requiredColumns: ['TouchBox'],
+    supportsPer90: true,
+    isRate: false,
+    per90Format: 'decimal2',
+    totalFormat: 'integer',
+    extractTotal: (p) => p.metrics['TouchBox'] ?? null,
+    extractPer90: fotmobPer90('TouchBox'),
+  },
+  {
+    id: 'dribbles',
+    label: 'Successful Dribbles',
+    shortLabel: 'Drib',
+    description: 'Take-ons completed past an opponent',
+    category: 'attacking',
+    requiredColumns: ['Drib/90'],
+    supportsPer90: true,
+    isRate: false,
+    per90Format: 'decimal1',
+    totalFormat: 'integer',
+    extractTotal: fotmobTotalFromPer90('Drib/90'),
+    extractPer90: (p) => p.metrics['Drib/90'] ?? null,
+  },
+  {
+    id: 'dribblePct',
+    label: 'Dribble Success %',
+    shortLabel: 'Drib%',
+    description: 'Share of attempted take-ons completed',
+    category: 'attacking',
+    requiredColumns: ['Drib%'],
+    supportsPer90: false,
+    isRate: true,
+    per90Format: 'percent',
+    totalFormat: 'percent',
+    extractTotal: (p) => p.metrics['Drib%'] ?? null,
+  },
+  {
+    id: 'keyPasses',
+    label: 'Chances Created',
+    shortLabel: 'KP',
+    description: 'Passes leading directly to a shot, assists included',
+    category: 'creation',
+    requiredColumns: ['KP'],
+    supportsPer90: true,
+    isRate: false,
+    per90Format: 'decimal2',
+    totalFormat: 'integer',
+    extractTotal: (p) => p.metrics['KP'] ?? null,
+    extractPer90: fotmobPer90('KP'),
+  },
+  {
+    id: 'bigChancesCreated',
+    label: 'Big Chances Created',
+    shortLabel: 'BCC',
+    description: 'Passes creating a clear scoring opportunity',
+    category: 'creation',
+    requiredColumns: ['BCC'],
+    supportsPer90: true,
+    isRate: false,
+    per90Format: 'decimal2',
+    totalFormat: 'integer',
+    extractTotal: (p) => p.metrics['BCC'] ?? null,
+    extractPer90: fotmobPer90('BCC'),
+  },
+  {
+    id: 'lineBreakingPasses',
+    label: 'Line-Breaking Passes',
+    shortLabel: 'LBP',
+    description: 'Passes that go through or around an opposition line',
+    category: 'creation',
+    requiredColumns: ['LBP'],
+    supportsPer90: true,
+    isRate: false,
+    per90Format: 'decimal2',
+    totalFormat: 'integer',
+    extractTotal: (p) => p.metrics['LBP'] ?? null,
+    extractPer90: fotmobPer90('LBP'),
+  },
+  {
+    id: 'passesCompleted',
+    label: 'Accurate Passes',
+    shortLabel: 'Pass',
+    description: 'Passes that reached a teammate',
+    category: 'creation',
+    requiredColumns: ['PassCmp/90'],
+    supportsPer90: true,
+    isRate: false,
+    per90Format: 'decimal1',
+    totalFormat: 'integer',
+    extractTotal: fotmobTotalFromPer90('PassCmp/90'),
+    extractPer90: (p) => p.metrics['PassCmp/90'] ?? null,
+  },
+  {
+    id: 'passPct',
+    label: 'Pass Accuracy %',
+    shortLabel: 'Pass%',
+    description: 'Share of attempted passes completed',
+    category: 'creation',
+    requiredColumns: ['Pass%'],
+    supportsPer90: false,
+    isRate: true,
+    per90Format: 'percent',
+    totalFormat: 'percent',
+    extractTotal: (p) => p.metrics['Pass%'] ?? null,
+  },
+  {
+    id: 'longBalls',
+    label: 'Accurate Long Balls',
+    shortLabel: 'Long',
+    description: 'Long passes that reached a teammate',
+    category: 'creation',
+    requiredColumns: ['LongCmp/90'],
+    supportsPer90: true,
+    isRate: false,
+    per90Format: 'decimal1',
+    totalFormat: 'integer',
+    extractTotal: fotmobTotalFromPer90('LongCmp/90'),
+    extractPer90: (p) => p.metrics['LongCmp/90'] ?? null,
+  },
+  {
+    id: 'tackles',
+    label: 'Tackles',
+    shortLabel: 'Tkl',
+    description: 'Tackles made, won or not',
+    category: 'defending',
+    requiredColumns: ['Tkl'],
+    supportsPer90: true,
+    isRate: false,
+    per90Format: 'decimal2',
+    totalFormat: 'integer',
+    extractTotal: (p) => p.metrics['Tkl'] ?? null,
+    extractPer90: fotmobPer90('Tkl'),
+  },
+  {
+    id: 'clearances',
+    label: 'Clearances',
+    shortLabel: 'Clr',
+    description: 'Balls cleared from danger',
+    category: 'defending',
+    requiredColumns: ['Clr'],
+    supportsPer90: true,
+    isRate: false,
+    per90Format: 'decimal2',
+    totalFormat: 'integer',
+    extractTotal: (p) => p.metrics['Clr'] ?? null,
+    extractPer90: fotmobPer90('Clr'),
+  },
+  {
+    id: 'blocks',
+    label: 'Blocks',
+    shortLabel: 'Blk',
+    description: 'Shots, passes and crosses blocked',
+    category: 'defending',
+    requiredColumns: ['Blocks'],
+    supportsPer90: true,
+    isRate: false,
+    per90Format: 'decimal2',
+    totalFormat: 'integer',
+    extractTotal: (p) => p.metrics['Blocks'] ?? null,
+    extractPer90: fotmobPer90('Blocks'),
+  },
+  {
+    id: 'recoveries',
+    label: 'Recoveries',
+    shortLabel: 'Rec',
+    description: 'Loose balls won back',
+    category: 'defending',
+    requiredColumns: ['Recov'],
+    supportsPer90: true,
+    isRate: false,
+    per90Format: 'decimal2',
+    totalFormat: 'integer',
+    extractTotal: (p) => p.metrics['Recov'] ?? null,
+    extractPer90: fotmobPer90('Recov'),
+  },
+  {
+    id: 'defensiveActions',
+    label: 'Defensive Actions',
+    shortLabel: 'Def Act',
+    description: 'Tackles, interceptions, clearances, blocks and recoveries combined',
+    category: 'defending',
+    requiredColumns: ['DefAct'],
+    supportsPer90: true,
+    isRate: false,
+    per90Format: 'decimal2',
+    totalFormat: 'integer',
+    extractTotal: (p) => p.metrics['DefAct'] ?? null,
+    extractPer90: fotmobPer90('DefAct'),
+  },
+  {
+    id: 'possWonFinalThird',
+    label: 'Possession Won in Final Third',
+    shortLabel: 'F3 Won',
+    description: 'Times possession was regained in the attacking third',
+    category: 'defending',
+    requiredColumns: ['PossWonF3/90'],
+    supportsPer90: true,
+    isRate: false,
+    per90Format: 'decimal1',
+    totalFormat: 'integer',
+    extractTotal: fotmobTotalFromPer90('PossWonF3/90'),
+    extractPer90: (p) => p.metrics['PossWonF3/90'] ?? null,
   },
   // Shooting
   {
@@ -819,6 +1087,61 @@ const METRIC_CATALOG: MetricDefinition[] = [
     totalFormat: 'integer',
     extractTotal: (p) => p.metrics['unSub'] ?? null,
   },
+  {
+    id: 'goalsPrevented',
+    label: 'Goals Prevented',
+    shortLabel: 'GP',
+    description: 'Expected goals on target faced minus goals conceded',
+    category: 'goalkeeping',
+    requiredColumns: ['PSxG+/-'],
+    supportsPer90: true,
+    isRate: false,
+    per90Format: 'signed2',
+    totalFormat: 'signed2',
+    extractTotal: (p) => p.metrics['PSxG+/-'] ?? null,
+    extractPer90: fotmobPer90('PSxG+/-'),
+  },
+  {
+    id: 'highClaims',
+    label: 'High Claims',
+    shortLabel: 'Claims',
+    description: 'Crosses and high balls caught',
+    category: 'goalkeeping',
+    requiredColumns: ['HighClaims'],
+    supportsPer90: true,
+    isRate: false,
+    per90Format: 'decimal2',
+    totalFormat: 'integer',
+    extractTotal: (p) => p.metrics['HighClaims'] ?? null,
+    extractPer90: fotmobPer90('HighClaims'),
+  },
+  {
+    id: 'sweeperActions',
+    label: 'Sweeper Actions',
+    shortLabel: 'Sweep',
+    description: 'Times the keeper came off the line to clear or intercept',
+    category: 'goalkeeping',
+    requiredColumns: ['Sweeper'],
+    supportsPer90: true,
+    isRate: false,
+    per90Format: 'decimal2',
+    totalFormat: 'integer',
+    extractTotal: (p) => p.metrics['Sweeper'] ?? null,
+    extractPer90: fotmobPer90('Sweeper'),
+  },
+  {
+    id: 'rating',
+    label: 'FotMob Rating',
+    shortLabel: 'Rating',
+    description: 'Average FotMob match rating this season',
+    category: 'impact',
+    requiredColumns: ['Rating'],
+    supportsPer90: false,
+    isRate: true,
+    per90Format: 'decimal2',
+    totalFormat: 'decimal2',
+    extractTotal: (p) => p.metrics['Rating'] ?? null,
+  },
 ];
 
 /**
@@ -1170,8 +1493,13 @@ export function buildNarrativeCallouts(
 ): NarrativeCallout[] {
   const callouts: NarrativeCallout[] = [];
 
-  if (hasXG && player.metrics['Gls'] !== null && player.metrics['xG'] !== null) {
-    const delta = (player.metrics['Gls'] ?? 0) - (player.metrics['xG'] ?? 0);
+  // Goals and assists counted at the same moment as xG/xA when the source provides them,
+  // so a newer xG figure is never compared against an older goal tally.
+  const goalsForDelta = player.metrics['FotMobGls'] ?? player.metrics['Gls'] ?? null;
+  const assistsForDelta = player.metrics['FotMobAst'] ?? player.metrics['Ast'] ?? null;
+
+  if (hasXG && goalsForDelta !== null && (player.metrics['xG'] ?? null) !== null) {
+    const delta = goalsForDelta - (player.metrics['xG'] ?? 0);
     callouts.push({
       label: 'Finishing Delta (G − xG)',
       value: `${delta > 0 ? '+' : ''}${delta.toFixed(2)}`,
@@ -1185,8 +1513,8 @@ export function buildNarrativeCallouts(
     });
   }
 
-  if (hasXA && player.metrics['Ast'] !== null && player.metrics['xA'] !== null) {
-    const delta = (player.metrics['Ast'] ?? 0) - (player.metrics['xA'] ?? 0);
+  if (hasXA && assistsForDelta !== null && (player.metrics['xA'] ?? null) !== null) {
+    const delta = assistsForDelta - (player.metrics['xA'] ?? 0);
     callouts.push({
       label: 'Creation Delta (A − xA)',
       value: `${delta > 0 ? '+' : ''}${delta.toFixed(2)}`,

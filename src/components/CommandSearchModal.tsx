@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Search, X } from 'lucide-react';
 import { formatShortClubName } from '../lib/csvAdapter';
 import type { Player } from '../types/player';
+import { PlayerAvatar } from './PlayerAvatar';
 
 const RECENT_SEARCHES_KEY = 'thirdman_recent_searches_v1';
 const MAX_RECENT_SEARCHES = 8;
@@ -226,7 +227,7 @@ export function CommandSearchModal({
 
   return (
     <div
-      className="fixed inset-x-0 top-0 sm:inset-0 z-50 flex items-stretch sm:items-start justify-center p-0 sm:pt-[10vh] sm:px-4 bg-scrim/85"
+      className="fixed inset-x-0 top-0 sm:inset-0 z-50 flex items-stretch sm:items-start justify-center p-0 sm:pt-[10vh] sm:px-4 bg-scrim/70"
       style={
         mobileViewport
           ? { height: `${mobileViewport.height}px`, top: `${mobileViewport.offsetTop}px` }
@@ -238,7 +239,7 @@ export function CommandSearchModal({
       aria-label="Quick player search"
     >
       <div
-        className="w-full h-full sm:h-auto sm:max-w-2xl bg-surface border-0 sm:border sm:border-line rounded-none sm:rounded-2xl shadow-[0_16px_48px_rgba(0,0,0,0.55)] overflow-hidden flex flex-col"
+        className="w-full h-full sm:h-auto sm:max-w-2xl bg-surface border-0 sm:border sm:border-line rounded-none sm:rounded-[16px] shadow-[0_16px_48px_rgba(0,0,0,0.55)] overflow-hidden flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="shrink-0 flex items-center gap-3 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 sm:px-4 sm:py-3.5 border-b border-line">
@@ -265,12 +266,9 @@ export function CommandSearchModal({
         {!isTyping && (
           <div className="shrink-0 px-4 pt-3 pb-2 border-b border-line-soft flex items-center justify-between gap-3">
             <div>
-              <h2 className="text-[11px] font-medium text-ink-3">
+              <h2 className="text-meta font-medium text-ink-3">
                 {showingRecent ? 'Recent searches' : 'Top players'}
               </h2>
-              {showingRecent && (
-                <p className="text-[11px] text-ink-4 mt-0.5">Saved on this device</p>
-              )}
             </div>
             {showingRecent && (
               <button
@@ -286,7 +284,7 @@ export function CommandSearchModal({
 
         <div className="flex-1 min-h-0 sm:flex-none sm:max-h-[420px] overflow-y-auto overscroll-contain divide-y divide-line-soft pb-[env(safe-area-inset-bottom)] sm:pb-0">
           {isTyping && visiblePlayers.length === 0 ? (
-            <div className="px-5 py-10 text-center text-sm text-ink-3">
+            <div className="px-5 py-10 text-center text-body text-ink-3">
               No players matching “{query}” in the 2026/27 dataset
             </div>
           ) : (
@@ -304,14 +302,17 @@ export function CommandSearchModal({
                   <button
                     type="button"
                     onClick={() => handleSelectPlayer(player)}
-                    className="flex-1 min-w-0 min-h-[56px] sm:min-h-0 py-3 text-left focus:outline-none"
+                    className="flex-1 min-w-0 min-h-[56px] sm:min-h-0 py-3 flex items-center gap-3 text-left focus:outline-none"
                   >
-                    <div className="text-sm font-medium text-ink truncate">
+                    <PlayerAvatar player={player} size={36} />
+                    <span className="min-w-0 flex-1">
+                    <span className="block text-body font-medium text-ink truncate">
                       {player.name}
-                    </div>
-                    <div className="text-xs text-ink-3 truncate mt-0.5">
+                    </span>
+                    <span className="block text-xs text-ink-3 truncate mt-0.5">
                       {formatShortClubName(player.squad)} · {player.league} · {player.roleGroup}
-                    </div>
+                    </span>
+                    </span>
                   </button>
 
                   {showingRecent && (
@@ -332,8 +333,8 @@ export function CommandSearchModal({
 
         {/* Hide keyboard hints on touch devices */}
         <div className="hidden [@media(hover:hover)_and_(pointer:fine)]:flex shrink-0 items-center justify-between px-4 py-3 border-t border-line bg-sunken text-xs text-ink-4">
-          <span>Enter to open Profile</span>
-          <kbd className="font-mono text-[11px] bg-surface border border-line px-1.5 py-0.5 rounded text-ink-3">
+          <span>Enter to open profile</span>
+          <kbd className="font-mono text-meta bg-surface border border-line px-1.5 py-0.5 rounded text-ink-3">
             Esc
           </kbd>
         </div>
