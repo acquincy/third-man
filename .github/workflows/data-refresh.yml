@@ -33,7 +33,8 @@ jobs:
           node-version: 22
           cache: npm
 
-      - run: npm ci
+      # vite 8 declares an optional esbuild peer newer than the one this project pins.
+      - run: npm ci --legacy-peer-deps
 
       - name: Install ffmpeg (headshot conversion)
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
