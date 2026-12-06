@@ -27,10 +27,11 @@ import type {
   RoleGroup,
   StatMode,
 } from '../types/player';
+import { getMinutesBreakdown } from '../lib/minutes';
 import { buildClaim, posterField } from '../lib/poster';
 import { ClubBadge } from './ClubBadge';
 import { PlayerAvatar } from './PlayerAvatar';
-import { CopyLinkButton, PosterCutout } from './Poster';
+import { CopyLinkButton, PosterCrest, PosterCutout } from './Poster';
 import { RadarPlot, type RadarAxisPoint } from './RadarPlot';
 import { VsEmblemIcon } from './VsEmblemIcon';
 
@@ -641,6 +642,7 @@ export function ProfileView({
   );
 
   // The player's best real ranking, as the headline of the page and of the card.
+  const minutes = useMemo(() => getMinutesBreakdown(player), [player]);
   const claim = useMemo(
     () =>
       buildClaim(
@@ -667,10 +669,11 @@ export function ProfileView({
             claim,
           });
         }}
-        className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 h-11 px-5 text-body font-semibold text-signal-ink bg-ink hover:bg-white rounded-lg transition-colors duration-150 whitespace-nowrap disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
+        aria-label="Share card"
+        title="Share card"
+        className="inline-flex items-center justify-center size-11 shrink-0 text-signal-ink bg-ink hover:bg-white rounded-lg transition-colors duration-150 disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
       >
-        <Share className="w-4 h-4" strokeWidth={2} />
-        Share card
+        <Share className="w-[18px] h-[18px]" strokeWidth={2} />
       </button>
 
       <button
@@ -682,7 +685,7 @@ export function ProfileView({
         <span>Compare</span>
       </button>
 
-      <CopyLinkButton className="basis-full sm:basis-auto" />
+      <CopyLinkButton />
     </>
   );
 
@@ -710,9 +713,9 @@ export function ProfileView({
           <div className="order-1 flex flex-col gap-4 min-w-0">
             {/* 1. Player Bio Header: club-colour edge, kit badge, scoreboard name */}
             <div className="relative bg-canvas border border-line rounded-2xl overflow-hidden min-w-0">
-              {/* The poster: surname fills the club colour field, the player stands in front of it */}
+              {/* The poster: surname fills the club colour field and fades out behind the crest; the player stands in front */}
               <div
-                className="relative h-[250px] sm:h-[330px] overflow-hidden [container-type:inline-size]"
+                className="relative isolate h-[250px] sm:h-[330px] overflow-hidden [container-type:inline-size]"
                 style={{ backgroundColor: field.fill, color: field.ink }}
               >
                 {player.firstName && (
@@ -723,6 +726,9 @@ export function ProfileView({
                 <h1
                   className="absolute left-4 sm:left-7 top-10 sm:top-12 font-editorial leading-[0.84] whitespace-nowrap"
                   style={{
+                    // Solid at the left, thinning out as it runs under the crest
+                    maskImage: 'linear-gradient(to right, #000 38%, rgba(0,0,0,0.12) 92%)',
+                    WebkitMaskImage: 'linear-gradient(to right, #000 38%, rgba(0,0,0,0.12) 92%)',
                     fontSize: `min(200px, calc((100cqw - 3.5rem) / ${(
                       Math.max(player.lastName.length, 4) * 0.5
                     ).toFixed(2)}))`,
@@ -730,11 +736,15 @@ export function ProfileView({
                 >
                   {player.lastName}
                 </h1>
+                <PosterCrest
+                  squad={player.squad}
+                  className="absolute bottom-[6%] sm:bottom-[8%] right-[0%] sm:right-[3%] h-[86%] sm:h-[86%] w-auto"
+                />
                 <PosterCutout
                   player={player}
                   ink={field.ink}
                   from="right"
-                  className="absolute bottom-0 right-[3%] sm:right-[6%] h-[70%] sm:h-[84%] w-auto max-w-none"
+                  className="absolute bottom-0 right-[3%] sm:right-[6%] h-[58%] sm:h-[64%] w-auto max-w-none"
                 />
               </div>
 
@@ -754,27 +764,32 @@ export function ProfileView({
                   </span>
                 </div>
 
-                {claim ? (
-                  <div className="mt-4 sm:mt-5">
-                    <p className="font-editorial text-hero sm:text-score leading-[0.86] text-signal">
-                      {claim.kicker}
-                    </p>
-                    <p className="mt-2 text-lead sm:text-title font-semibold text-ink">
-                      {claim.line}
-                    </p>
+                {/* Availability: games, and minutes out of those the club has played */}
+                <div className="mt-4 sm:mt-5 flex flex-col sm:flex-row items-start sm:items-end gap-3 sm:gap-10 min-w-0 font-editorial leading-[0.86] tabular-nums whitespace-nowrap">
+                  <div className="shrink-0 flex items-baseline gap-2">
+                    <span className="text-hero sm:text-score text-signal">{player.matchesPlayed}</span>
+                    <span className="text-title sm:text-figure text-ink-4 uppercase">
+                      {player.matchesPlayed === 1 ? 'Game' : 'Games'}
+                    </span>
                   </div>
-                ) : (
-                  <p className="mt-4 text-lead font-semibold text-ink">
-                    {player.minutes.toLocaleString('en-US')} minutes for{' '}
-                    {formatShortClubName(player.squad)} this season
-                  </p>
-                )}
-
-                <p className="text-xs text-ink-4 tabular-nums mt-2.5">
-                  {player.matchesPlayed} {player.matchesPlayed === 1 ? 'match' : 'matches'} played ·{' '}
-                  {player.starts} {player.starts === 1 ? 'start' : 'starts'} ·{' '}
-                  {player.minutes.toLocaleString('en-US')} min
-                </p>
+                  <div className="min-w-0">
+                    <div className="flex items-baseline gap-2">
+                      <span className="text-hero sm:text-score text-signal">
+                        {player.minutes.toLocaleString('en-US')}
+                      </span>
+                      <span className="text-title sm:text-figure text-ink-4 uppercase">
+                        / {minutes.totalPossible.toLocaleString('en-US')} Minutes
+                      </span>
+                    </div>
+                    <div
+                      role="img"
+                      aria-label={`${player.minutes.toLocaleString('en-US')} of ${minutes.totalPossible.toLocaleString('en-US')} possible minutes`}
+                      className="mt-2.5 h-1.5 bg-raised rounded-full overflow-hidden"
+                    >
+                      <div className="h-full bg-signal rounded-full" style={{ width: `${minutes.fillPct}%` }} />
+                    </div>
+                  </div>
+                </div>
 
                 <div className="mt-4 sm:mt-5 flex flex-wrap items-center gap-2">{heroActions}</div>
               </div>

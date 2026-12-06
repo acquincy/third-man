@@ -8,7 +8,7 @@
  *   { "<name-slug>--<squad-slug>": { "url": "...", "referer": "..."? } }
  *
  * Output:
- *   public/headshots/<key>.webp   (max 320px tall, alpha kept)
+ *   public/headshots/<key>.webp   (max 320px tall, alpha kept, WebP q92)
  *   src/data/headshots.json       (sorted list of keys that have a file)
  *
  * Committed manifests live in scripts/headshots/manifests (rebuild with that dir);
@@ -31,6 +31,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const OUT_DIR = path.join(ROOT, 'public/headshots');
 const INDEX_FILE = path.join(ROOT, 'src/data/headshots.json');
 const MAX_HEIGHT = 320;
+const WEBP_QUALITY = '92';
 const CONCURRENCY = 6;
 const UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
@@ -75,7 +76,7 @@ function ffmpeg(input, output) {
         '-i', input,
         '-frames:v', '1',
         '-vf', `scale=-2:'min(${MAX_HEIGHT},ih)':flags=lanczos,format=yuva420p`,
-        '-c:v', 'libwebp', '-quality', '80', '-compression_level', '6',
+        '-c:v', 'libwebp', '-preset', 'picture', '-quality', WEBP_QUALITY, '-compression_level', '6',
         output,
       ],
       { stdio: ['ignore', 'ignore', 'pipe'] }
@@ -86,14 +87,16 @@ function ffmpeg(input, output) {
   });
 }
 
-async function processEntry({ key, url, referer, primary }) {
-  const out = path.join(OUT_DIR, `${key}.webp`);
-  // A file with no record predates built.json and came from a league or club manifest.
-  const madeFrom = built[key] ?? (primary ? null : url);
-  if (!force && fs.existsSync(out) && madeFrom === url) {
-    built[key] = url;
-    return 'skipped';
-  }
+/**
+ * FotMob serves each photo at 192px (`<id>.png`) and 256px (`<id>_large.png`);
+ * the larger one is tried first.
+ */
+function candidateUrls(url) {
+  const m = url.match(/^(https:\/\/images\.fotmob\.com\/image_resources\/playerimages\/\d+)\.png$/);
+  return m ? [`${m[1]}_large.png`, url] : [url];
+}
+
+async function download(url, referer) {
   const headers = { 'User-Agent': UA, Accept: 'image/avif,image/webp,image/png,image/*;q=0.8' };
   if (referer) headers.Referer = referer;
   const res = await fetch(url, { headers, redirect: 'follow' });
@@ -103,6 +106,35 @@ async function processEntry({ key, url, referer, primary }) {
   if (!res.ok || !looksBinary) throw new Error(`HTTP ${res.status} ${type}`);
   const buf = Buffer.from(await res.arrayBuffer());
   if (buf.length < 500) throw new Error(`tiny body (${buf.length} bytes)`);
+  return buf;
+}
+
+async function processEntry({ key, url, referer, primary }) {
+  const out = path.join(OUT_DIR, `${key}.webp`);
+  const candidates = candidateUrls(url);
+  // A file with no record predates built.json and came from a league or club manifest.
+  const madeFrom = built[key] ?? (primary ? null : url);
+  if (!force && fs.existsSync(out) && madeFrom === candidates[0]) {
+    built[key] = madeFrom;
+    return 'skipped';
+  }
+  let buf = null;
+  let usedUrl = null;
+  let lastErr = null;
+  for (const candidate of candidates) {
+    try {
+      buf = await download(candidate, referer);
+      usedUrl = candidate;
+      break;
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+  if (!buf) throw lastErr;
+  if (!force && fs.existsSync(out) && madeFrom === usedUrl) {
+    built[key] = usedUrl;
+    return 'skipped';
+  }
   const raw = path.join(tmpDir, key);
   fs.writeFileSync(raw, buf);
   const err = await ffmpeg(raw, out);
@@ -112,7 +144,7 @@ async function processEntry({ key, url, referer, primary }) {
     delete built[key];
     throw new Error(`ffmpeg: ${err.split('\n')[0]}`);
   }
-  built[key] = url;
+  built[key] = usedUrl;
   return 'written';
 }
 
