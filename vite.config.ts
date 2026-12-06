@@ -6,6 +6,8 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
+    // GitHub Pages serves the site from /<repo>/; the deploy workflow passes that in.
+    base: process.env.BASE_PATH || '/',
     plugins: [
       react(),
       tailwindcss(),
@@ -24,6 +26,12 @@ export default defineConfig(() => {
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
+          }
+          // GitHub Pages serves 404.html for unknown paths, so deep links like
+          // /profile/<player> load the app, which then reads the address.
+          const indexHtml = path.resolve(distDir, 'index.html');
+          if (fs.existsSync(indexHtml)) {
+            fs.copyFileSync(indexHtml, path.resolve(distDir, '404.html'));
           }
         },
       },

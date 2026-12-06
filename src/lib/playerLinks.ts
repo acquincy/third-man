@@ -1,4 +1,5 @@
 import type { Player } from '../types/player';
+import { withBase } from './base';
 
 /**
  * Shareable addresses: /profile/<player> and /vs/<a>-vs-<b>.
@@ -83,10 +84,10 @@ export function parsePlayerPath(index: PlayerLinkIndex, pathname: string): Parse
 
 /** Absolute address for sharing, or the bare path during server rendering. */
 export function absoluteUrl(path: string): string {
-  return typeof window === 'undefined' ? path : `${window.location.origin}${path}`;
+  return typeof window === 'undefined' ? path : `${window.location.origin}${withBase(path)}`;
 }
 
 /** Address as printed on a card: host and path, no scheme. */
 export function displayUrl(path: string): string {
-  return typeof window === 'undefined' ? path : `${window.location.host}${path}`;
+  return typeof window === 'undefined' ? path : `${window.location.host}${withBase(path)}`;
 }

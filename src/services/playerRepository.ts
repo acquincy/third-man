@@ -1,3 +1,4 @@
+import { withBase } from '../lib/base';
 import { adaptCsvRowsToPlayers, formatShortClubName, parseCsvText } from '../lib/csvAdapter';
 import { setClubLogoUrls } from '../lib/clubLogos';
 import { mediaUrl, supabase } from '../lib/supabase';
@@ -20,7 +21,7 @@ import type {
   StatMode,
 } from '../types/player';
 
-const CSV_DATASET_URL = '/assets/aistudio/players_data-2026_2027_8f2702d4.csv';
+const CSV_DATASET_URL = withBase('/assets/aistudio/players_data-2026_2027_8f2702d4.csv');
 const SEASON_LABEL = '2026/27 Season';
 
 const SUPABASE_PAGE_SIZE = 1000;

@@ -16,6 +16,7 @@ import {
   vsPath,
   type PlayerLinkIndex,
 } from './lib/playerLinks';
+import { appPathname, withBase } from './lib/base';
 import {
   getAvailableMetrics,
   getCuratedMatchups,
@@ -47,7 +48,7 @@ function parseTabFromLocation(): {
   if (typeof window === 'undefined') {
     return { tab: 'index', redirectedFrom: null };
   }
-  const path = window.location.pathname.toLowerCase().replace(/\/+$/, '');
+  const path = appPathname().toLowerCase().replace(/\/+$/, '');
   const hash = window.location.hash.toLowerCase().replace(/^#\/?/, '');
   const params = new URLSearchParams(window.location.search);
   const queryTab = (params.get('tab') || params.get('view') || '').toLowerCase();
@@ -71,7 +72,7 @@ function parseTabFromLocation(): {
 function redirectLegacyRoute(targetTab: 'profile' | 'vs') {
   if (typeof window === 'undefined') return;
   const url = new URL(window.location.href);
-  url.pathname = TAB_PATH[targetTab];
+  url.pathname = withBase(TAB_PATH[targetTab]);
   url.searchParams.delete('tab');
   url.searchParams.delete('view');
   url.hash = '';
@@ -146,7 +147,7 @@ export default function App() {
 
         // A shared link names its players; they win over the defaults.
         const index = buildPlayerLinkIndex(dataset.players);
-        const linked = parsePlayerPath(index, window.location.pathname);
+        const linked = parsePlayerPath(index, appPathname());
         const linkedA = linked.vsA ?? null;
         const linkedB =
           linked.vsB && linkedA && (linked.vsB.roleGroup === 'GK') === (linkedA.roleGroup === 'GK')
@@ -193,8 +194,8 @@ export default function App() {
   useEffect(() => {
     if (loading || typeof window === 'undefined') return;
     const target = activeTab === 'profile' ? profileLink : activeTab === 'vs' ? vsLink : null;
-    if (target && window.location.pathname !== target) {
-      window.history.replaceState(null, '', target);
+    if (target && appPathname() !== target) {
+      window.history.replaceState(null, '', withBase(target));
     }
   }, [activeTab, profileLink, vsLink, loading]);
 
@@ -203,10 +204,10 @@ export default function App() {
     setActiveTab(tab);
     if (typeof window !== 'undefined') {
       const targetPath = TAB_PATH[tab];
-      const current = window.location.pathname;
+      const current = appPathname();
       const onTab = tab === 'index' ? current === '/' : current.split('/').filter(Boolean)[0] === tab;
       if (!onTab || window.location.hash || window.location.search) {
-        window.history.pushState(null, '', targetPath);
+        window.history.pushState(null, '', withBase(targetPath));
       }
     }
   }, []);
@@ -238,7 +239,7 @@ export default function App() {
         redirectLegacyRoute('profile');
       }
       setActiveTab(parsed.tab);
-      const linked = parsePlayerPath(linkIndexRef.current, window.location.pathname);
+      const linked = parsePlayerPath(linkIndexRef.current, appPathname());
       if (linked.profile) setSelectedProfilePlayer(linked.profile);
       if (linked.vsA) {
         setPlayerA(linked.vsA);
