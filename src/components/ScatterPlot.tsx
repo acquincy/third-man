@@ -313,7 +313,10 @@ export function ScatterPlot({
       const w = el.clientWidth;
       if (!w) return;
       const isMob = w < 640;
-      const h = isMob ? 360 : Math.min(520, Math.max(420, Math.round(w * 0.45)));
+      // Phones get a near-square plot: the dots need the height more than the page does.
+      const h = isMob
+        ? Math.min(460, Math.max(360, Math.round(w * 1.2)))
+        : Math.min(520, Math.max(420, Math.round(w * 0.45)));
       setSize((prev) => (prev.width === w && prev.height === h ? prev : { width: w, height: h }));
     };
 
@@ -337,7 +340,7 @@ export function ScatterPlot({
   const hasSearch = trimmedQuery.length > 0;
 
   const margin = isMobile
-    ? { top: 40, right: 16, bottom: 46, left: 36 }
+    ? { top: 46, right: 12, bottom: 64, left: 34 }
     : { top: 48, right: 32, bottom: 54, left: 48 };
 
   const plotW = Math.max(120, size.width - margin.left - margin.right);
@@ -535,7 +538,7 @@ export function ScatterPlot({
     const results: PlacedLabel[] = [];
 
     // Reserve the four corner captions so player names never land on them.
-    if (config.quadrants) {
+    if (config.quadrants && !isMobile) {
       const capW = (text: string) => text.length * (isMobile ? 7 : 8.4) + 10;
       const right = margin.left + plotW;
       const bottom = margin.top + plotH;
@@ -547,7 +550,12 @@ export function ScatterPlot({
       );
     }
 
-    const charW = isMobile ? 6.2 : 6.8;
+    // A name must not sit on top of another named player's dot.
+    for (const pt of candidates) {
+      boxes.push({ left: pt.cx - 6, right: pt.cx + 6, top: pt.cy - 6, bottom: pt.cy + 6 });
+    }
+
+    const charW = isMobile ? 6.3 : 6.8;
     const labelH = 14;
 
     const offsets = [
@@ -736,13 +744,21 @@ export function ScatterPlot({
   const xSpan = Math.max(1, xDomainMax - xDomainMin);
   const ySpan = Math.max(1, yDomainMax - yDomainMin);
 
+  // One step down from the meta size so names and ticks fit a phone-width plot.
+  const smallText = isMobile ? { fontSize: 11 } : undefined;
+  const tapped =
+    isMobile && lastTappedPlayer && points.some((p) => p.player.id === lastTappedPlayer.id)
+      ? lastTappedPlayer
+      : null;
+
   return (
     <div className="bg-surface border border-line rounded-2xl overflow-hidden">
       {/* Chart header: the title switches the chart, the ? explains it, search highlights a player */}
       <div className="px-4 sm:px-6 py-3 border-b border-line flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div ref={helpRef} className="relative flex items-center gap-1 min-w-0">
-          <h3 className="shrink-0">
+          <h3 className="min-w-0">
             <SelectMenu
+              className="min-w-0"
               value={preset}
               options={PRESET_OPTIONS}
               onChange={onPresetChange}
@@ -892,10 +908,11 @@ export function ScatterPlot({
                     />
                   )}
                   <text
-                    x={margin.left - 10}
+                    x={margin.left - (isMobile ? 7 : 10)}
                     y={y + 4}
                     textAnchor="end"
                     className="text-meta font-medium tabular-nums"
+                    style={smallText}
                     fill="#9898A0"
                   >
                     {config.yIsPercent ? `${tick}%` : tick.toLocaleString('en-US')}
@@ -919,8 +936,9 @@ export function ScatterPlot({
                   />
                   <text
                     x={x}
-                    y={margin.top + plotH + 20}
+                    y={margin.top + plotH + (isMobile ? 18 : 20)}
                     textAnchor="middle"
+                    style={smallText}
                     className="text-meta font-medium tabular-nums"
                     fill="#9898A0"
                   >
@@ -954,6 +972,7 @@ export function ScatterPlot({
                 y2={midY}
                 {...HALFWAY_STROKE}
               />
+              {!isMobile && (
               <text
                 x={midX + 6}
                 y={margin.top + plotH - 8}
@@ -962,6 +981,8 @@ export function ScatterPlot({
               >
                 median
               </text>
+              )}
+              {!isMobile && (
               <text
                 x={margin.left + plotW - 4}
                 y={midY - 6}
@@ -971,6 +992,7 @@ export function ScatterPlot({
               >
                 median
               </text>
+              )}
             </g>
 
             {/* Quadrant labels */}
@@ -983,12 +1005,29 @@ export function ScatterPlot({
                   return (
                     <text
                       key={key}
-                      x={isRight ? margin.left + plotW - 12 : margin.left + 12}
-                      y={isBottom ? margin.top + plotH - 26 : margin.top + 22}
+                      x={
+                        isMobile
+                          ? isRight
+                            ? margin.left + plotW
+                            : margin.left
+                          : isRight
+                            ? margin.left + plotW - 12
+                            : margin.left + 12
+                      }
+                      y={
+                        isMobile
+                          ? isBottom
+                            ? margin.top + plotH + 37
+                            : margin.top - 9
+                          : isBottom
+                            ? margin.top + plotH - 26
+                            : margin.top + 22
+                      }
                       textAnchor={isRight ? 'end' : 'start'}
                       className={`font-medium ${isMobile ? 'text-meta' : 'text-body'}`}
+                      style={smallText}
                       fill={isBest ? '#F5D500' : '#EDEDED'}
-                      fillOpacity={isBest ? 0.9 : 0.34}
+                      fillOpacity={isBest ? 0.9 : isMobile ? 0.5 : 0.34}
                     >
                       {config.quadrants?.[key]}
                     </text>
@@ -1000,14 +1039,19 @@ export function ScatterPlot({
             {/* Axis titles: horizontal, with direction arrows */}
             <text
               x={margin.left + plotW}
-              y={size.height - 10}
+              y={size.height - (isMobile ? 8 : 10)}
               textAnchor="end"
               className="label-quiet"
               fill="#C8C8CE"
             >
               {config.xLabel} →
             </text>
-            <text x={margin.left - (isMobile ? 26 : 34)} y={margin.top - 20} className="label-quiet" fill="#C8C8CE">
+            <text
+              x={isMobile ? 4 : margin.left - 34}
+              y={isMobile ? 15 : margin.top - 20}
+              className="label-quiet"
+              fill="#C8C8CE"
+            >
               ↑ {config.yLabel}
             </text>
 
@@ -1042,7 +1086,17 @@ export function ScatterPlot({
               const dimmed = hasSearch && !pt.isSearchMatch && !pt.isSelected && !isHovered;
               const isNamed = labelledIds.has(pt.player.id);
               const radius =
-                pt.isSelected || pt.isSearchMatch || isHovered ? 6.5 : isNamed ? 6 : 4;
+                pt.isSelected || pt.isSearchMatch || isHovered
+                  ? isMobile
+                    ? 6
+                    : 6.5
+                  : isNamed
+                    ? isMobile
+                      ? 5
+                      : 6
+                    : isMobile
+                      ? 3
+                      : 4;
 
               // Named players carry the story; the rest of the field recedes.
               const fillOpacity = dimmed
@@ -1093,7 +1147,7 @@ export function ScatterPlot({
                     fill={`url(#${plotClipId}-drop)`}
                     fillOpacity={fillOpacity}
                     stroke="#0E0E11"
-                    strokeWidth={isNamed ? 2 : 1}
+                    strokeWidth={isNamed ? (isMobile ? 1.5 : 2) : isMobile ? 0.75 : 1}
                   />
                   {isNamed && (
                     <ellipse
@@ -1118,6 +1172,7 @@ export function ScatterPlot({
                   y={lbl.y}
                   textAnchor={lbl.anchor}
                   className="text-meta font-semibold"
+                  style={smallText}
                   fill={
                     lbl.priority === 'selected'
                       ? '#F5D500'
@@ -1187,24 +1242,42 @@ export function ScatterPlot({
         )}
       </div>
 
-      {/* Footer Hint + Mobile Last-Tapped Summary */}
-      <div className="px-4 sm:px-6 py-3 border-t border-line-soft flex flex-wrap items-center justify-between gap-2 text-xs text-ink-4">
-        <span className="inline-flex items-center gap-1.5">
-          <Info className="w-3.5 h-3.5 text-ink-4 shrink-0" strokeWidth={1.5} />
+      {/* Footer: on phones the last tapped player gets a proper readout, since there is no hover */}
+      {tapped ? (
+        <div className="px-4 py-3 border-t border-line-soft flex items-center gap-3">
+          <PlayerAvatar player={tapped} size={36} ringColor={DOT_YELLOW} />
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-medium text-ink truncate">{tapped.name}</div>
+            <div className="text-meta text-ink-3 truncate">
+              {formatShortClubName(tapped.squad)} ·{' '}
+              {selectedIds.has(tapped.id) ? 'Added to compare' : 'Removed from compare'}
+            </div>
+          </div>
+          <dl className="flex shrink-0 gap-4 text-right tabular-nums">
+            <div>
+              <dt className="text-meta text-ink-4">{config.xShort}</dt>
+              <dd className="text-xs font-medium text-ink">
+                {formatStatVal(config.getX(tapped) ?? 0)}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-meta text-ink-4">{config.yShort}</dt>
+              <dd className="text-xs font-medium text-ink">
+                {formatStatVal(config.getY(tapped) ?? 0, config.yIsPercent)}
+              </dd>
+            </div>
+          </dl>
+        </div>
+      ) : (
+        <div className="px-4 sm:px-6 py-3 border-t border-line-soft flex items-start gap-1.5 text-xs text-ink-4">
+          <Info className="w-3.5 h-3.5 mt-px text-ink-4 shrink-0" strokeWidth={1.5} />
           <span>
             {isMobile
-              ? 'Tap any dot to add to compare tray · Top 5 labeled'
-              : 'Click any dot to add to compare tray · Top 10 labeled'}
+              ? 'Tap a dot to add that player to compare. Dashed lines mark the median.'
+              : `Click any dot to add to compare tray · Top ${maxAutoLabels} labeled`}
           </span>
-        </span>
-        {lastTappedPlayer && isMobile && (
-          <span className="text-meta text-ink tabular-nums truncate">
-            {lastTappedPlayer.lastName} ({formatShortClubName(lastTappedPlayer.squad)}) ·{' '}
-            {config.xShort} {formatStatVal(config.getX(lastTappedPlayer) ?? 0)} · {config.yShort}{' '}
-            {formatStatVal(config.getY(lastTappedPlayer) ?? 0, config.yIsPercent)}
-          </span>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

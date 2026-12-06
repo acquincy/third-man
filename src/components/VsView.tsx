@@ -18,9 +18,10 @@ import type {
   RoleGroup,
   StatMode,
 } from '../types/player';
+import { getMinutesBreakdown } from '../lib/minutes';
 import { ClubBadge } from './ClubBadge';
 import { PlayerAvatar } from './PlayerAvatar';
-import { CopyLinkButton, PosterCutout, useCountUp } from './Poster';
+import { CopyLinkButton, PosterCrest, PosterCutout, useCountUp } from './Poster';
 import { RadarPlot, type RadarAxisPoint } from './RadarPlot';
 
 interface VsViewProps {
@@ -195,23 +196,6 @@ function getOffPitchMinutes(player: Player): number {
   const minPct = player.metrics['Min%'];
   if (minPct === null || minPct === undefined || minPct <= 0 || minPct >= 100) return 0;
   return player.minutes * (100 / minPct - 1);
-}
-
-function getMinutesBreakdown(player: Player): { totalPossible: number; fillPct: number } {
-  const minPct = player.metrics['Min%'];
-  if (minPct !== null && minPct !== undefined && Number.isFinite(minPct) && minPct > 0) {
-    const derivedTeamMinutes =
-      player.minutes > 0
-        ? Math.max(player.minutes, Math.round(player.minutes / (minPct / 100) / 90) * 90)
-        : Math.max(0, player.matchesPlayed * 90);
-    return {
-      totalPossible: derivedTeamMinutes,
-      fillPct: Math.min(100, Math.max(0, minPct)),
-    };
-  }
-  const fallbackTotal = Math.max(player.minutes, player.matchesPlayed * 90);
-  const fillPct = fallbackTotal > 0 ? Math.min(100, (player.minutes / fallbackTotal) * 100) : 0;
-  return { totalPossible: fallbackTotal, fillPct };
 }
 
 function VsMatchupView({
@@ -491,17 +475,21 @@ function VsMatchupView({
     <section aria-label="VS Head-to-Head Comparison" className="space-y-6 min-w-0">
       {/* The poster: two club colour fields, two cut-outs, the scoreline between them */}
       <div className="relative bg-canvas border border-line rounded-2xl min-w-0">
-        <div className="relative h-[300px] min-[430px]:h-[330px] sm:h-[400px] lg:h-[460px] overflow-hidden rounded-t-2xl">
+        <div className="relative h-[300px] min-[430px]:h-[330px] sm:h-[400px] lg:h-[460px] overflow-hidden rounded-t-2xl [container-type:inline-size]">
           <div
             aria-hidden="true"
             className="absolute inset-y-0 left-0 w-[calc(50%+20px)] sm:w-[calc(50%+36px)] [clip-path:polygon(0_0,100%_0,calc(100%-40px)_100%,0_100%)] sm:[clip-path:polygon(0_0,100%_0,calc(100%-72px)_100%,0_100%)]"
             style={{ backgroundColor: fieldA.fill }}
           >
+            <PosterCrest
+              squad={playerA.squad}
+              className="absolute bottom-[14%] sm:bottom-[11%] left-[31%] sm:left-[42%] -translate-x-1/2 h-[70%] sm:h-[86%] w-auto"
+            />
             <PosterCutout
               player={playerA}
               ink={fieldA.ink}
               from="left"
-              className="absolute bottom-[52px] sm:bottom-[64px] left-[42%] -translate-x-1/2 h-[60%] min-[430px]:h-[64%] sm:h-[84%] w-auto max-w-none"
+              className="absolute bottom-[52px] sm:bottom-[64px] left-[31%] sm:left-[42%] -translate-x-1/2 h-[52%] min-[430px]:h-[54%] sm:h-[60%] lg:h-[58%] w-auto max-w-none"
             />
           </div>
           <div
@@ -509,15 +497,34 @@ function VsMatchupView({
             className="absolute inset-y-0 right-0 w-[calc(50%+20px)] sm:w-[calc(50%+36px)] [clip-path:polygon(40px_0,100%_0,100%_100%,0_100%)] sm:[clip-path:polygon(72px_0,100%_0,100%_100%,0_100%)]"
             style={{ backgroundColor: fieldB.fill }}
           >
+            <PosterCrest
+              squad={playerB.squad}
+              className="absolute bottom-[14%] sm:bottom-[11%] left-[69%] sm:left-[58%] -translate-x-1/2 h-[70%] sm:h-[86%] w-auto"
+            />
             <PosterCutout
               player={playerB}
               ink={fieldB.ink}
               from="right"
-              className="absolute bottom-[52px] sm:bottom-[64px] left-[58%] -translate-x-1/2 h-[60%] min-[430px]:h-[64%] sm:h-[84%] w-auto max-w-none"
+              className="absolute bottom-[52px] sm:bottom-[64px] left-[69%] sm:left-[58%] -translate-x-1/2 h-[52%] min-[430px]:h-[54%] sm:h-[60%] lg:h-[58%] w-auto max-w-none"
             />
           </div>
 
-          {/* Black band with the names; the score slab rises out of it */}
+          {/* The score: one number on each club field, either side of the seam.
+              The seam itself is the divider, so the numbers lean with it and
+              take the colour that reads on their own field. A rim in the field's
+              colour keeps the digits clear where a crest runs behind them. */}
+          <div
+            role="img"
+            aria-label={`Stats won out of ${rows.length}: ${playerA.lastName} ${tally.a}, ${playerB.lastName} ${tally.b}`}
+            className="absolute left-1/2 ml-[5px] sm:ml-[9px] top-[calc(50%-38px)] sm:top-[calc(50%-50px)] -translate-x-1/2 -translate-y-1/2 grid grid-cols-2 gap-x-[0.36em] skew-x-[-8deg] select-none pointer-events-none font-score leading-none"
+            // Sized from the poster's own width, so it fits a phone, a tablet or a wide screen alike
+            style={{ fontSize: 'clamp(3.25rem, 15cqw, 9.5rem)' }}
+          >
+            <span className="text-right" style={{ color: fieldA.ink, WebkitTextStroke: `0.11em ${fieldA.fill}`, paintOrder: 'stroke fill' }}>{shownA}</span>
+            <span className="text-left" style={{ color: fieldB.ink, WebkitTextStroke: `0.11em ${fieldB.fill}`, paintOrder: 'stroke fill' }}>{shownB}</span>
+          </div>
+
+          {/* Black band with the names */}
           <div className="absolute inset-x-0 bottom-0 h-[76px] sm:h-[100px] bg-canvas" />
           <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 px-3 sm:px-6 pb-2.5 sm:pb-4">
             <button
@@ -533,28 +540,8 @@ function VsMatchupView({
                 <span aria-hidden="true" className="size-2 shrink-0 bg-signal" />
                 <ClubBadge squad={playerA.squad} size={14} />
                 <span className="truncate text-ink-2">{formatShortClubName(playerA.squad)}</span>
-                <span className="hidden md:inline tabular-nums whitespace-nowrap">
-                  · {playerA.minutes.toLocaleString('en-US')} min
-                </span>
               </span>
             </button>
-
-            <div className="shrink-0 -mb-2.5 sm:-mb-4 px-3 sm:px-7 pt-2.5 sm:pt-4 pb-2.5 sm:pb-4 bg-canvas text-center">
-              <span className="block label-quiet text-ink-4 whitespace-nowrap">Stats won</span>
-              <div
-                aria-label={`${playerA.lastName} leads ${tally.a} stats, ${playerB.lastName} leads ${tally.b}`}
-                className="font-editorial text-name min-[430px]:text-hero lg:text-score leading-[0.9] flex items-center justify-center gap-1.5 sm:gap-3 select-none tabular-nums text-white"
-              >
-                <span className={tally.a >= tally.b ? '' : 'opacity-40'}>{shownA}</span>
-                <span aria-hidden="true" className="text-ink-4 text-[0.55em]">
-                  –
-                </span>
-                <span className={tally.b >= tally.a ? '' : 'opacity-40'}>{shownB}</span>
-              </div>
-              <span className="block text-meta text-ink-4 mt-0.5 whitespace-nowrap tabular-nums">
-                of {rows.length} stats
-              </span>
-            </div>
 
             <button
               type="button"
@@ -566,9 +553,6 @@ function VsMatchupView({
                 {playerB.lastName}
               </span>
               <span className="mt-1 sm:mt-1.5 flex items-center justify-end gap-1.5 text-meta sm:text-xs text-ink-3 min-w-0">
-                <span className="hidden md:inline tabular-nums whitespace-nowrap">
-                  {playerB.minutes.toLocaleString('en-US')} min ·
-                </span>
                 <span className="truncate text-ink-2">{formatShortClubName(playerB.squad)}</span>
                 <ClubBadge squad={playerB.squad} size={14} />
                 <span aria-hidden="true" className="size-2 shrink-0 bg-rival" />
@@ -578,7 +562,7 @@ function VsMatchupView({
         </div>
 
         {/* Player pickers sit on the fields, outside the clipped area so their menus can open */}
-        <div className="absolute top-2.5 sm:top-3 left-2.5 sm:left-3 z-10 rounded-lg bg-canvas px-2.5">
+        <div className="absolute top-2.5 sm:top-3 left-2.5 sm:left-3 z-10">
           <PlayerCombobox
             ariaLabel="Select first player"
             selected={playerA}
@@ -589,7 +573,7 @@ function VsMatchupView({
             align="left"
           />
         </div>
-        <div className="absolute top-2.5 sm:top-3 right-2.5 sm:right-3 z-10 rounded-lg bg-canvas px-2.5">
+        <div className="absolute top-2.5 sm:top-3 right-2.5 sm:right-3 z-10">
           <PlayerCombobox
             ariaLabel="Select second player"
             selected={playerB}
@@ -607,20 +591,18 @@ function VsMatchupView({
             <p className="font-editorial text-figure min-[430px]:text-name leading-[0.95] text-signal">
               {result.headline}
             </p>
-            <p className="mt-1.5 text-body text-ink-3 tabular-nums">
-              {result.detail} · {mode === 'per90' ? 'per 90 minutes' : 'season totals'}
-            </p>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center justify-center gap-2 shrink-0">
             <button
               type="button"
               onClick={openShare}
-              className="flex-1 md:flex-initial inline-flex items-center justify-center gap-2 h-11 px-5 text-body font-semibold text-signal-ink bg-ink hover:bg-white rounded-lg transition-colors duration-150 whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
+              aria-label="Share this result"
+              title="Share this result"
+              className="inline-flex items-center justify-center size-11 shrink-0 text-signal-ink bg-ink hover:bg-white rounded-lg transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
             >
-              <Share className="w-4 h-4" strokeWidth={2} />
-              Share this result
+              <Share className="w-[18px] h-[18px]" strokeWidth={2} />
             </button>
-            <CopyLinkButton className="flex-1 md:flex-initial" />
+            <CopyLinkButton />
           </div>
         </div>
 
@@ -1170,10 +1152,10 @@ function PlayerCombobox({
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className={`h-11 sm:h-8 flex items-center gap-1.5 rounded-lg text-xs transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60 ${
+        className={`h-11 sm:h-8 flex items-center gap-1.5 text-xs transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60 ${
           selected
-            ? `text-ink-3 hover:text-ink ${align === 'right' ? 'ml-auto' : ''}`
-            : 'w-full justify-between px-3 bg-sunken border border-dashed border-line-strong hover:border-line-hover text-ink-3'
+            ? `pl-3 pr-2.5 rounded-full bg-black/60 backdrop-blur-md ring-1 ring-inset ring-white/15 text-white/90 hover:bg-black/75 hover:text-white hover:ring-white/30 ${align === 'right' ? 'ml-auto' : ''}`
+            : 'w-full justify-between px-3 rounded-lg bg-sunken border border-dashed border-line-strong hover:border-line-hover text-ink-3'
         }`}
         aria-expanded={open}
         aria-label={ariaLabel}
@@ -1181,7 +1163,7 @@ function PlayerCombobox({
         <span className="font-medium truncate min-w-0 text-left">
           {selected ? 'Change player' : placeholder}
         </span>
-        <ChevronDown className="w-4 h-4 shrink-0" strokeWidth={1.5} />
+        <ChevronDown className={`w-3.5 h-3.5 shrink-0 transition-transform duration-150 ${open ? 'rotate-180' : ''}`} strokeWidth={1.75} />
       </button>
 
       {open && (

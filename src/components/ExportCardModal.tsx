@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Check, Copy, Download, Link2, X } from 'lucide-react';
+import { Check, Copy, Download, Link2, MoreHorizontal, X } from 'lucide-react';
 import {
   renderCardToCanvas,
   type CardAspectRatio,
@@ -18,91 +18,86 @@ interface ExportCardModalProps {
 
 const FORMATS: Array<{ id: CardAspectRatio; label: string; hint: string; size: string }> = [
   { id: '16:9', label: 'Wide', hint: 'X, link posts', size: '2400 × 1350 px' },
-  { id: '4:5', label: 'Feed', hint: 'Instagram, Facebook', size: '2160 × 2700 px' },
-  { id: '9:16', label: 'Story', hint: 'Stories, Status, TikTok', size: '2160 × 3840 px' },
+  { id: '4:5', label: 'Feed', hint: 'Facebook, WhatsApp', size: '2160 × 2700 px' },
+  { id: '9:16', label: 'Story', hint: 'Stories, WhatsApp Status', size: '2160 × 3840 px' },
 ];
 
-type SocialId = 'x' | 'instagram' | 'facebook' | 'tiktok' | 'whatsapp';
+type SocialId = 'x' | 'whatsapp' | 'facebook';
 
 interface SocialTarget {
   id: SocialId;
   label: string;
-  /** Where the user finishes the post once the image is on their clipboard. */
-  composeUrl: (text: string) => string;
-  icon: ReactNode;
+  /** Opens the signed-in app (universal link on phones, compose page on desktop). */
+  href: (caption: string, url: string) => string;
+  glyph: ReactNode;
 }
-
-const iconProps = {
-  width: 20,
-  height: 20,
-  viewBox: '0 0 24 24',
-  'aria-hidden': true,
-} as const;
 
 const SOCIAL_TARGETS: SocialTarget[] = [
   {
     id: 'x',
     label: 'X',
-    composeUrl: (text) => `https://x.com/intent/post?text=${encodeURIComponent(text)}`,
-    icon: (
-      <svg {...iconProps} fill="currentColor">
+    href: (caption, url) =>
+      `https://x.com/intent/post?text=${encodeURIComponent(caption)}&url=${encodeURIComponent(url)}`,
+    glyph: (
+      <svg viewBox="0 0 24 24" className="w-[40%] h-[40%]" fill="currentColor" aria-hidden="true">
         <path d="M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.638 7.584H.474l8.6-9.83L0 1.154h7.594l5.243 6.932ZM17.61 20.644h2.039L6.486 3.24H4.298Z" />
-      </svg>
-    ),
-  },
-  {
-    id: 'instagram',
-    label: 'Instagram',
-    composeUrl: () => 'https://www.instagram.com/',
-    icon: (
-      <svg {...iconProps} fill="none" stroke="currentColor" strokeWidth="1.9">
-        <rect x="3" y="3" width="18" height="18" rx="5" />
-        <circle cx="12" cy="12" r="4.2" />
-        <circle cx="17.4" cy="6.6" r="0.9" fill="currentColor" stroke="none" />
-      </svg>
-    ),
-  },
-  {
-    id: 'facebook',
-    label: 'Facebook',
-    composeUrl: () => 'https://www.facebook.com/',
-    icon: (
-      <svg {...iconProps} fill="currentColor">
-        <path d="M13.6 22v-8.1h2.7l.4-3.2h-3.1V8.7c0-.9.3-1.6 1.6-1.6h1.7V4.3c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3v2.3H7.5v3.2h2.7V22h3.4Z" />
-      </svg>
-    ),
-  },
-  {
-    id: 'tiktok',
-    label: 'TikTok',
-    composeUrl: () => 'https://www.tiktok.com/upload',
-    icon: (
-      <svg {...iconProps} fill="currentColor">
-        <path d="M14 3v11.3a3.2 3.2 0 1 1-3.2-3.2c.3 0 .5 0 .8.1V8.1a6.2 6.2 0 1 0 5.4 6.2V8.8a6.6 6.6 0 0 0 3.6 1.1V6.9A3.9 3.9 0 0 1 16.9 3H14Z" />
       </svg>
     ),
   },
   {
     id: 'whatsapp',
     label: 'WhatsApp',
-    composeUrl: (text) => `https://wa.me/?text=${encodeURIComponent(text)}`,
-    icon: (
-      <svg {...iconProps}>
-        <path
-          d="M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3Z"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.9"
-          strokeLinejoin="round"
-        />
-        <path
-          d="M8.9 8.3c-.4 2.9 3.3 6.9 6.5 6.7l1-1.4-2-1.2-.8.8c-1.2-.5-2.3-1.6-2.8-2.8l.8-.8-1.2-2-1.5.7Z"
-          fill="currentColor"
-        />
+    href: (caption, url) => `https://wa.me/?text=${encodeURIComponent(`${caption} ${url}`)}`,
+    glyph: (
+      <svg viewBox="0 0 24 24" className="w-[46%] h-[46%]" fill="currentColor" aria-hidden="true">
+        <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413Z" />
+      </svg>
+    ),
+  },
+  {
+    id: 'facebook',
+    label: 'Facebook',
+    href: (_caption, url) => `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`,
+    glyph: (
+      <svg viewBox="0 0 24 24" className="w-[46%] h-[46%]" fill="currentColor" aria-hidden="true">
+        <path d="M13.6 22v-8.1h2.7l.4-3.2h-3.1V8.7c0-.9.3-1.6 1.6-1.6h1.7V4.3c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3v2.3H7.5v3.2h2.7V22h3.4Z" />
       </svg>
     ),
   },
 ];
+
+const GITHUB_REPO = 'https://github.com/acquincy/third-man';
+
+/** Every share tile is the same quiet disc as the dialog's other controls; yellow only on hover. */
+const TILE =
+  'relative w-12 h-12 shrink-0 rounded-full inline-flex items-center justify-center bg-sunken text-ink-2 border border-line hover:text-signal hover:border-signal/50 hover:bg-raised transition-colors duration-150 active:scale-95 disabled:opacity-40 disabled:pointer-events-none focus:outline-none focus-visible:ring-2 focus-visible:ring-signal focus-visible:ring-offset-2 focus-visible:ring-offset-surface';
+
+interface DeviceCaps {
+  /** Phone or tablet: the system share sheet is how images reach other apps. */
+  shareSheet: boolean;
+  /** iPhone / iPad: downloads go to Files, so saving to Photos needs the sheet. */
+  ios: boolean;
+}
+
+function detectCaps(): DeviceCaps {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') {
+    return { shareSheet: false, ios: false };
+  }
+  const ios =
+    /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const touch = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+  let files = false;
+  try {
+    files =
+      typeof navigator.share === 'function' &&
+      typeof navigator.canShare === 'function' &&
+      navigator.canShare({ files: [new File([''], 'probe.png', { type: 'image/png' })] });
+  } catch {
+    files = false;
+  }
+  return { shareSheet: files && (touch || ios), ios: ios && files };
+}
 
 export function ExportCardModal({ isOpen, onClose, payload, sharePath }: ExportCardModalProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -110,38 +105,81 @@ export function ExportCardModal({ isOpen, onClose, payload, sharePath }: ExportC
   const [aspect, setAspect] = useState<CardAspectRatio>(() =>
     typeof window !== 'undefined' && window.innerWidth < 640 ? '4:5' : '16:9'
   );
-  const [linkCopied, setLinkCopied] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const [downloaded, setDownloaded] = useState(false);
+  const [caps] = useState<DeviceCaps>(detectCaps);
+  // The finished PNG is kept ready so every tap can act inside the user's
+  // gesture; iOS blocks app links and the share sheet after an async wait.
+  const [image, setImage] = useState<{ file: File; url: string } | null>(null);
   const [rendering, setRendering] = useState(false);
-  const [shareNote, setShareNote] = useState<string | null>(null);
+  const [done, setDone] = useState<'link' | 'image' | 'saved' | null>(null);
+  const [note, setNote] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!isOpen || !payload) return;
-    setCopied(false);
-    setDownloaded(false);
-    setShareNote(null);
-    setLinkCopied(false);
+    if (!isOpen) return;
+    setDone(null);
+    setNote(null);
   }, [isOpen, payload]);
+
+  const fileName = (() => {
+    if (!payload) return 'third-man.png';
+    const slug = (s: string) => s.toLowerCase().replace(/\s+/g, '-');
+    const base =
+      payload.kind === 'profile'
+        ? `third-man-${slug(payload.profile.player.lastName)}`
+        : `third-man-${slug(payload.playerA.lastName)}-vs-${slug(payload.playerB.lastName)}`;
+    return `${base}-${aspect === '16:9' ? 'wide' : aspect === '4:5' ? 'feed' : 'story'}.png`;
+  })();
 
   useEffect(() => {
     if (!isOpen || !payload || !canvasRef.current) return;
+    const canvas = canvasRef.current;
     let cancelled = false;
     setRendering(true);
 
-    const mergedPayload: ExportCardPayload = {
-      ...payload,
-      linkText: displayUrl(sharePath),
-    };
-
-    renderCardToCanvas(canvasRef.current, mergedPayload, aspect).finally(() => {
-      if (!cancelled) setRendering(false);
-    });
+    renderCardToCanvas(canvas, { ...payload, linkText: displayUrl(sharePath) }, aspect)
+      .then(
+        () =>
+          new Promise<Blob | null>((resolve) => canvas.toBlob((b) => resolve(b), 'image/png', 1.0))
+      )
+      .then((blob) => {
+        if (cancelled || !blob) return;
+        const file = new File([blob], fileName, { type: 'image/png' });
+        setImage((prev) => {
+          if (prev) URL.revokeObjectURL(prev.url);
+          return { file, url: URL.createObjectURL(blob) };
+        });
+      })
+      .catch(() => {
+        // keep the previous image; the buttons stay usable with it
+      })
+      .finally(() => {
+        if (!cancelled) setRendering(false);
+      });
 
     return () => {
       cancelled = true;
     };
+    // fileName follows payload + aspect
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, payload, aspect, sharePath]);
+
+  // Release the PNG when the dialog closes.
+  useEffect(() => {
+    if (isOpen) return;
+    setImage((prev) => {
+      if (prev) URL.revokeObjectURL(prev.url);
+      return null;
+    });
+  }, [isOpen]);
+
+  // The page behind must not scroll while the dialog is up.
+  useEffect(() => {
+    if (!isOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -152,23 +190,24 @@ export function ExportCardModal({ isOpen, onClose, payload, sharePath }: ExportC
     return () => window.removeEventListener('keydown', handleEsc);
   }, [isOpen, onClose]);
 
+  useEffect(() => {
+    if (!done) return;
+    const t = setTimeout(() => setDone(null), 2200);
+    return () => clearTimeout(t);
+  }, [done]);
+
   if (!isOpen || !payload) return null;
 
-  const fileSlug =
-    payload.kind === 'profile'
-      ? `third-man-${payload.profile.player.lastName.toLowerCase().replace(/\s+/g, '-')}-profile`
-      : `third-man-${payload.playerA.lastName.toLowerCase().replace(/\s+/g, '-')}-vs-${payload.playerB.lastName.toLowerCase().replace(/\s+/g, '-')}`;
-  const fileName = `${fileSlug}-${aspect === '16:9' ? 'wide' : aspect === '4:5' ? 'feed' : 'story'}.png`;
   const shareUrl = absoluteUrl(sharePath);
 
-  // The post text is the result and the way back, not a credit line.
-  const shareText = (() => {
+  // The post text is the result, not a credit line; the link travels separately.
+  const caption = (() => {
     if (payload.kind === 'profile') {
       const { player, evaluations, roleGroup } = payload.profile;
       const claim = payload.claim ?? buildClaim(evaluations, roleGroup);
       return claim
-        ? `${player.name}: ${claim.kicker.toLowerCase()} ${claim.line} this season. ${shareUrl}`
-        : `${player.name}'s 2026/27 season in numbers. ${shareUrl}`;
+        ? `${player.name}: ${claim.kicker.toLowerCase()} ${claim.line} this season.`
+        : `${player.name}'s 2026/27 season in numbers.`;
     }
     let a = 0;
     let b = 0;
@@ -177,140 +216,128 @@ export function ExportCardModal({ isOpen, onClose, payload, sharePath }: ExportC
       else if (r.winner === 'B') b += 1;
     }
     const result = resultHeadline(payload.playerA.lastName, payload.playerB.lastName, a, b, payload.rows.length);
-    return `${payload.playerA.name} vs ${payload.playerB.name}: ${result.headline}, ${Math.max(a, b)}–${Math.min(a, b)} on stats. Who you got? ${shareUrl}`;
+    return `${payload.playerA.name} vs ${payload.playerB.name}: ${result.headline}, ${Math.max(a, b)}–${Math.min(a, b)} on stats. Who you got?`;
   })();
 
-  const handleCopyLink = async () => {
-    try {
-      await navigator.clipboard.writeText(shareUrl);
-      setLinkCopied(true);
-      setTimeout(() => setLinkCopied(false), 2200);
-    } catch {
-      setShareNote(shareUrl);
+  /** Synchronous so it keeps the tap's permission; resolves true if it landed. */
+  const copyImage = (): Promise<boolean> => {
+    if (!image || !navigator.clipboard || typeof ClipboardItem === 'undefined') {
+      return Promise.resolve(false);
     }
+    return navigator.clipboard
+      .write([new ClipboardItem({ 'image/png': image.file })])
+      .then(() => true)
+      .catch(() => false);
   };
 
-  const getBlob = () =>
-    new Promise<Blob | null>((resolve) => {
-      const canvas = canvasRef.current;
-      if (!canvas) return resolve(null);
-      canvas.toBlob((b) => resolve(b), 'image/png', 1.0);
-    });
-
-  const handleDownload = () => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
+  const download = () => {
+    if (!image) return;
     const link = document.createElement('a');
+    link.href = image.url;
     link.download = fileName;
-    link.href = canvas.toDataURL('image/png', 1.0);
+    document.body.appendChild(link);
     link.click();
-    setDownloaded(true);
-    setTimeout(() => setDownloaded(false), 2200);
+    link.remove();
   };
 
-  /** True when the image reached the clipboard; false when it was downloaded instead. */
-  const copyImage = async (): Promise<boolean> => {
-    try {
-      const blob = await getBlob();
-      if (blob && navigator.clipboard && 'ClipboardItem' in window) {
-        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-        return true;
-      }
-    } catch {
-      // fall through to download
-    }
-    handleDownload();
-    return false;
-  };
-
-  const handleCopyImage = async () => {
-    if (await copyImage()) {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2200);
-    }
-  };
-
-  /**
-   * No social network accepts an image from a plain web link, so sharing is
-   * two honest steps: on phones hand the PNG to the system share sheet; on
-   * desktop put it on the clipboard and open the network ready to paste.
-   */
-  const handleShare = async (target: SocialTarget) => {
-    const blob = await getBlob();
-    if (blob && typeof navigator.share === 'function' && typeof navigator.canShare === 'function') {
-      const file = new File([blob], fileName, { type: 'image/png' });
-      if (navigator.canShare({ files: [file] })) {
-        try {
-          await navigator.share({ files: [file], text: shareText, url: shareUrl });
-          setShareNote(`Pick ${target.label} in the share sheet to post it.`);
-        } catch {
-          // user closed the sheet
-        }
-        return;
-      }
-    }
-
-    const onClipboard = await copyImage();
-    window.open(target.composeUrl(shareText), '_blank', 'noopener,noreferrer');
-    setShareNote(
-      onClipboard
-        ? `Image copied. Paste it into your ${target.label} post.`
-        : `Image downloaded. Attach it to your ${target.label} post.`
+  const openSheet = (data: ShareData) =>
+    navigator.share(data).then(
+      () => true,
+      () => false // closed without picking
     );
+
+  const handleCopyLink = () => {
+    navigator.clipboard
+      ?.writeText(shareUrl)
+      .then(() => setDone('link'))
+      .catch(() => setNote(shareUrl));
   };
+
+  const handleCopyImage = () => {
+    copyImage().then((ok) => (ok ? setDone('image') : setNote('Copy is blocked here. Save the image instead.')));
+  };
+
+  /** iPhone: the sheet's "Save Image" puts it in Photos. Elsewhere: a normal download. */
+  const handleSave = () => {
+    if (!image) return;
+    if (caps.ios) {
+      openSheet({ files: [image.file] }).then((ok) => ok && setDone('saved'));
+      return;
+    }
+    download();
+    setDone('saved');
+  };
+
+  const handleMore = () => {
+    if (!image) return;
+    openSheet({ files: [image.file], text: `${caption} ${shareUrl}` });
+  };
+
+  /** Link networks: the anchor opens the signed-in app; the image rides along on the clipboard. */
+  const handleLinkTarget = (target: SocialTarget) => {
+    copyImage().then((ok) => {
+      if (ok) setNote(`Image copied. Paste it into your ${target.label} post.`);
+    });
+  };
+
+  const ready = image !== null;
+  const format = FORMATS.find((f) => f.id === aspect);
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-scrim/70"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-6 bg-scrim/70"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-label="Share stat card"
+      aria-label="Share"
     >
       <div
-        className="w-full max-w-5xl max-h-[92dvh] bg-surface border border-line rounded-[16px] shadow-[0_16px_48px_rgba(0,0,0,0.55)] flex flex-col overflow-hidden"
+        className="w-full max-w-5xl max-h-[88dvh] sm:max-h-[92dvh] bg-surface border border-line border-b-0 sm:border-b rounded-t-[20px] sm:rounded-[16px] shadow-[0_16px_48px_rgba(0,0,0,0.55)] flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Modal Header */}
-        <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-line">
-          <div className="min-w-0 pr-2">
-            <h2 className="text-title font-medium text-ink">Share graphic</h2>
-            <p className="text-xs text-ink-3 mt-0.5">2× resolution · 2026/27 season</p>
-          </div>
+        {/* Header */}
+        <div className="shrink-0 flex items-center justify-between pl-4 pr-3 sm:px-6 py-2.5 sm:py-3.5 border-b border-line">
+          <h2 className="text-title font-medium text-ink">Share</h2>
           <button
             type="button"
             onClick={onClose}
-            className="w-11 h-11 sm:w-auto sm:h-auto inline-flex items-center justify-center p-2 text-ink-3 hover:text-ink rounded-lg transition-colors duration-150 shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
-            aria-label="Close share dialog"
+            className="w-11 h-11 sm:w-9 sm:h-9 inline-flex items-center justify-center bg-raised sm:bg-transparent border border-line sm:border-transparent text-ink sm:text-ink-3 hover:text-ink hover:bg-raised rounded-full sm:rounded-lg transition-colors duration-150 shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
+            aria-label="Close"
           >
-            <X className="w-4 h-4" strokeWidth={1.5} />
+            <X className="w-5 h-5 sm:w-4 sm:h-4" strokeWidth={1.5} />
           </button>
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto grid grid-cols-1 lg:grid-cols-12">
-          {/* Canvas Preview Stage */}
-          <div className="lg:col-span-8 p-4 sm:p-6 bg-sunken flex flex-col items-center justify-center gap-3 border-b lg:border-b-0 lg:border-r border-line min-h-[240px] sm:min-h-[360px]">
-            <div className="relative w-full flex items-center justify-center">
-              <canvas
-                ref={canvasRef}
-                className={`border border-line rounded-lg transition-opacity duration-150 ${
-                  rendering ? 'opacity-60' : 'opacity-100'
-                } ${
-                  aspect === '16:9'
-                    ? 'w-full max-w-[660px] h-auto'
-                    : 'max-h-[420px] sm:h-[520px] w-auto max-w-full'
-                }`}
-              />
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain grid grid-cols-1 lg:grid-cols-12">
+          {/* Preview */}
+          <div className="lg:col-span-8 p-3 sm:p-6 bg-sunken flex items-center justify-center border-b lg:border-b-0 lg:border-r border-line sm:min-h-[360px]">
+            <div
+              style={{ aspectRatio: aspect === '16:9' ? '16 / 9' : aspect === '4:5' ? '4 / 5' : '9 / 16' }}
+              className={`relative max-w-full ${
+                aspect === '16:9' ? 'w-full max-w-[660px]' : 'h-[min(36dvh,300px)] sm:h-[520px]'
+              }`}
+            >
+              {/* Drawn off-screen; the preview is a real image so press-and-hold saves it too. */}
+              <canvas ref={canvasRef} className="hidden" aria-hidden="true" />
+              {image ? (
+                <img
+                  src={image.url}
+                  alt="Share card preview"
+                  className={`block w-full h-full object-contain border border-line rounded-lg transition-opacity duration-150 ${
+                    rendering ? 'opacity-60' : 'opacity-100'
+                  }`}
+                />
+              ) : (
+                <div className="w-full h-full rounded-lg border border-line bg-raised animate-pulse" />
+              )}
             </div>
-
           </div>
 
-          {/* Controls Panel */}
-          <div className="lg:col-span-4 p-4 sm:p-6 flex flex-col justify-between gap-6 bg-surface">
-            <div className="space-y-6">
+          {/* Controls */}
+          <div className="lg:col-span-4 p-4 sm:p-6 pb-[max(1rem,env(safe-area-inset-bottom))] flex flex-col justify-center gap-5 sm:gap-6 bg-surface">
+            <div className="space-y-5 sm:space-y-6">
               <div>
-                <span className="block text-xs font-medium text-ink-3 mb-2">Format</span>
                 <div className="grid grid-cols-3 gap-1 p-1 bg-sunken border border-line rounded-lg">
                   {FORMATS.map((f) => (
                     <button
@@ -318,7 +345,7 @@ export function ExportCardModal({ isOpen, onClose, payload, sharePath }: ExportC
                       type="button"
                       onClick={() => setAspect(f.id)}
                       aria-pressed={aspect === f.id}
-                      className={`min-h-[44px] sm:min-h-0 px-2 py-2 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap ${
+                      className={`min-h-[40px] sm:min-h-0 px-2 py-2 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap ${
                         aspect === f.id ? 'bg-raised text-ink' : 'text-ink-3 hover:text-ink'
                       }`}
                     >
@@ -326,85 +353,95 @@ export function ExportCardModal({ isOpen, onClose, payload, sharePath }: ExportC
                     </button>
                   ))}
                 </div>
-                <p className="text-xs text-ink-4 mt-2 tabular-nums">
-                  {FORMATS.find((f) => f.id === aspect)?.hint} · {FORMATS.find((f) => f.id === aspect)?.size}
-                </p>
               </div>
 
               <div>
-                <span className="block text-xs font-medium text-ink-3 mb-2">Share to</span>
-                <div className="grid grid-cols-5 gap-1.5">
+                <div className="flex flex-wrap items-center justify-center gap-3">
                   {SOCIAL_TARGETS.map((target) => (
-                    <button
+                    <a
                       key={target.id}
-                      type="button"
-                      onClick={() => handleShare(target)}
+                      href={target.href(caption, shareUrl)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => handleLinkTarget(target)}
                       aria-label={`Share to ${target.label}`}
-                      title={`Share to ${target.label}`}
-                      className="flex flex-col items-center justify-center gap-1.5 h-16 rounded-lg bg-sunken border border-line text-ink-2 hover:text-signal hover:border-signal/50 transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
+                      title={target.label}
+                      className={TILE}
                     >
-                      {target.icon}
-                      <span className="text-meta font-medium leading-none">{target.label}</span>
-                    </button>
+                      {target.glyph}
+                    </a>
                   ))}
+                  <a
+                    href={GITHUB_REPO}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="Third Man on GitHub"
+                    title="GitHub"
+                    className={TILE}
+                  >
+                    <svg viewBox="0 0 24 24" className="w-[48%] h-[48%]" fill="currentColor" aria-hidden="true">
+                      <path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" />
+                    </svg>
+                  </a>
+                  {caps.shareSheet && (
+                    <button
+                      type="button"
+                      disabled={!ready}
+                      onClick={handleMore}
+                      aria-label="More sharing options"
+                      title="More"
+                      className={TILE}
+                    >
+                      <MoreHorizontal className="w-[46%] h-[46%]" strokeWidth={2} />
+                    </button>
+                  )}
                 </div>
-                <p role="status" className="text-xs text-ink-3 mt-2 min-h-[2rem] leading-snug">
-                  {shareNote ?? 'Copies the image, then opens the app with the link in the post.'}
+                <div className="mt-4 flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={!ready}
+                    onClick={handleSave}
+                    className="flex-1 min-w-0 inline-flex items-center justify-center gap-2 h-11 px-4 bg-ink hover:bg-white disabled:opacity-50 text-signal-ink text-body font-semibold rounded-lg transition-colors duration-150 whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
+                  >
+                    {done === 'saved' ? (
+                      <Check className="w-[18px] h-[18px]" strokeWidth={2} />
+                    ) : (
+                      <Download className="w-[18px] h-[18px]" strokeWidth={2} />
+                    )}
+                    {done === 'saved' ? 'Saved' : caps.ios ? 'Save to Photos' : 'Save image'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleCopyLink}
+                    aria-label="Copy link"
+                    title={done === 'link' ? 'Link copied' : `Copy link · ${displayUrl(sharePath)}`}
+                    className="inline-flex items-center justify-center size-11 shrink-0 bg-surface hover:bg-raised disabled:opacity-50 text-ink border border-line-strong hover:border-line-hover rounded-lg transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
+                  >
+                    {done === 'link' ? (
+                      <Check className="w-[18px] h-[18px] text-signal" strokeWidth={2} />
+                    ) : (
+                      <Link2 className="w-[18px] h-[18px]" strokeWidth={1.75} />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!ready}
+                    onClick={handleCopyImage}
+                    aria-label="Copy image"
+                    title={done === 'image' ? 'Image copied' : 'Copy image'}
+                    className="inline-flex items-center justify-center size-11 shrink-0 bg-surface hover:bg-raised disabled:opacity-50 text-ink border border-line-strong hover:border-line-hover rounded-lg transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
+                  >
+                    {done === 'image' ? (
+                      <Check className="w-[18px] h-[18px] text-signal" strokeWidth={2} />
+                    ) : (
+                      <Copy className="w-[18px] h-[18px]" strokeWidth={1.75} />
+                    )}
+                  </button>
+                </div>
+                <p role="status" aria-live="polite" className="text-xs text-ink-3 mt-2 leading-snug text-center empty:hidden">
+                  {note}
                 </p>
               </div>
-            </div>
-
-            <div className="space-y-2.5 pt-4 border-t border-line">
-              <button
-                type="button"
-                onClick={handleCopyLink}
-                title={shareUrl}
-                className="w-full flex items-center gap-2 h-11 sm:h-10 px-3 bg-sunken hover:bg-raised text-ink border border-line text-xs rounded-lg transition-colors duration-150 min-w-0"
-              >
-                {linkCopied ? (
-                  <Check className="w-4 h-4 shrink-0" strokeWidth={1.5} />
-                ) : (
-                  <Link2 className="w-4 h-4 shrink-0 text-ink-3" strokeWidth={1.5} />
-                )}
-                <span className="truncate text-ink-2 flex-1 text-left">
-                  {linkCopied ? 'Link copied' : displayUrl(sharePath)}
-                </span>
-                {!linkCopied && <span className="font-medium shrink-0">Copy link</span>}
-              </button>
-              <button
-                type="button"
-                onClick={handleDownload}
-                className="w-full flex items-center justify-center gap-2 h-11 sm:h-10 px-4 bg-ink hover:bg-white text-signal-ink text-xs font-medium rounded-lg transition-colors duration-150 whitespace-nowrap"
-              >
-                {downloaded ? (
-                  <>
-                    <Check className="w-4 h-4" strokeWidth={1.5} />
-                    Saved PNG
-                  </>
-                ) : (
-                  <>
-                    <Download className="w-4 h-4" strokeWidth={1.5} />
-                    Download PNG
-                  </>
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={handleCopyImage}
-                className="w-full flex items-center justify-center gap-2 h-11 sm:h-10 px-4 bg-raised hover:bg-hover text-ink border border-line text-xs font-medium rounded-lg transition-colors duration-150 whitespace-nowrap"
-              >
-                {copied ? (
-                  <>
-                    <Check className="w-4 h-4 text-ink" strokeWidth={1.5} />
-                    Image copied
-                  </>
-                ) : (
-                  <>
-                    <Copy className="w-4 h-4 text-ink-3" strokeWidth={1.5} />
-                    Copy image
-                  </>
-                )}
-              </button>
             </div>
           </div>
         </div>

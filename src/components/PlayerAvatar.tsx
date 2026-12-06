@@ -49,7 +49,6 @@ export function PlayerAvatar({ player, size = 32, ringColor, className = '' }: P
           draggable={false}
           onError={() => setFailed(true)}
           className="absolute inset-0 h-full w-full object-cover object-top"
-          style={{ transform: 'scale(1.06)', transformOrigin: '50% 0%' }}
         />
       ) : (
         <span

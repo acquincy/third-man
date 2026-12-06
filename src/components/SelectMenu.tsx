@@ -196,13 +196,13 @@ export function SelectMenu<T extends string>({
         onKeyDown={handleTriggerKeyDown}
         className={
           variant === 'title'
-            ? 'group inline-flex items-center gap-1.5 min-h-11 -ml-1.5 px-1.5 rounded-lg text-title font-medium text-ink hover:bg-raised transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60'
+            ? 'group inline-flex max-w-[calc(100%+0.375rem)] items-center gap-1.5 min-h-11 -ml-1.5 px-1.5 rounded-lg text-title font-medium text-ink hover:bg-raised transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60'
             : `inline-flex w-full items-center justify-between gap-2 h-11 sm:h-9 pl-3 pr-2.5 bg-surface border rounded-lg text-xs font-medium text-ink transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60 ${
                 open ? 'border-line-strong' : 'border-line hover:border-line-hover'
               }`
         }
       >
-        <span className={variant === 'title' ? 'whitespace-nowrap text-left' : 'min-w-0 truncate text-left'}>
+        <span className={variant === 'title' ? 'min-w-0 truncate text-left' : 'min-w-0 truncate text-left'}>
           {selected?.label ?? ''}
         </span>
         <ChevronDown

@@ -15,6 +15,7 @@ import {
 } from './poster';
 import { formatShortClubName } from './csvAdapter';
 import { getClubLogoUrl } from './clubLogos';
+import { measureCrestBounds } from './crestBounds';
 import { loadHeadshotImage } from './headshots';
 import { formatMetricValue, getMetricValue } from './statsEngine';
 import {
@@ -313,6 +314,34 @@ function drawCutout(
   ctx.save();
   polygon(ctx, clip);
   ctx.clip();
+  // FotMob photos are square head-and-shoulders crops, not full cut-outs;
+  // drawn at full height they read as a giant face.
+  if (img && img.naturalWidth > 0 && img.naturalWidth / img.naturalHeight > 0.85) height *= 0.7;
+  // Club crest in its own colours behind the player; the head covers its lower half.
+  const crest = cardLogos.get(player.squad);
+  if (crest && crest.naturalWidth > 0) {
+    const size = height * 1.25;
+    // Zoom past the file's own padding so every crest's badge is the same size.
+    const b = measureCrestBounds(crest);
+    const k = size / Math.max(b.w, b.h);
+    const cw = k; // the logo is fitted into a unit square, then scaled by k
+    const ch = k;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.35)';
+    ctx.shadowBlur = 18;
+    ctx.shadowOffsetY = 6;
+    const midY = bottom - height * 0.72;
+    const nw = crest.naturalWidth;
+    const nh = crest.naturalHeight;
+    const fit = Math.min(cw / nw, ch / nh);
+    const dw = nw * fit;
+    const dh = nh * fit;
+    // Place the fitted unit square so the visible badge centre lands on (cx, midY).
+    const sqX = cx - (b.x + b.w / 2) * cw;
+    const sqY = midY - (b.y + b.h / 2) * ch;
+    ctx.drawImage(crest, sqX + (cw - dw) / 2, sqY + (ch - dh) / 2, dw, dh);
+    ctx.restore();
+  }
   if (img && img.naturalWidth > 0) {
     const scale = height / img.naturalHeight;
     const iw = img.naturalWidth * scale;
@@ -515,28 +544,43 @@ function drawTape(
   });
 }
 
-/** The scoreline: winner at full strength, the trailing side dimmed. */
-function drawScoreline(
+/**
+ * The scoreline: one number on each club field, either
+ * side of the seam, leaning with it. The seam is the divider, and each number
+ * takes the colour that reads on its own field.
+ */
+function drawSeamScore(
   ctx: CanvasRenderingContext2D,
   winsA: number,
   winsB: number,
-  cx: number,
+  seamX: number,
   baseline: number,
-  size: number
+  size: number,
+  lean: number,
+  inkA: string,
+  inkB: string,
+  fillA: string,
+  fillB: string
 ) {
-  ctx.font = `700 ${size}px ${DISPLAY}`;
-  const parts = [String(winsA), ' – ', String(winsB)];
-  const widths = parts.map((p) => ctx.measureText(p).width);
-  const alpha = [winsA < winsB ? 0.4 : 1, 0.35, winsB < winsA ? 0.4 : 1];
-  let x = cx - widths.reduce((a, b) => a + b, 0) / 2;
+  const gap = size * 0.2;
+  ctx.save();
+  // Shear about the middle of the digits so they run parallel to the seam.
+  ctx.transform(1, 0, -lean, 1, lean * (baseline - size * 0.36), 0);
+  ctx.font = `800 ${size}px ${DISPLAY}`;
+  // A rim in the field's own colour keeps each digit clear of a crest behind it.
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = size * 0.11;
+  ctx.textAlign = 'right';
+  ctx.strokeStyle = fillA;
+  ctx.strokeText(String(winsA), seamX - gap, baseline);
+  ctx.fillStyle = inkA;
+  ctx.fillText(String(winsA), seamX - gap, baseline);
   ctx.textAlign = 'left';
-  ctx.fillStyle = '#FFFFFF';
-  parts.forEach((part, i) => {
-    ctx.globalAlpha = alpha[i];
-    ctx.fillText(part, x, baseline);
-    x += widths[i];
-  });
-  ctx.globalAlpha = 1;
+  ctx.strokeStyle = fillB;
+  ctx.strokeText(String(winsB), seamX + gap, baseline);
+  ctx.fillStyle = inkB;
+  ctx.fillText(String(winsB), seamX + gap, baseline);
+  ctx.restore();
 }
 
 function renderVsCard(
@@ -591,6 +635,30 @@ function renderVsCard(
       { x: w, y: y1 },
       { x: w - sw - slant, y: y1 },
     ];
+    // The two fields also run across the top and meet at a seam, so the score
+    // sits on club colour here exactly as it does on the page.
+    const bandH = 150;
+    const bandLean = 13;
+    drawField(
+      ctx,
+      [
+        { x: 0, y: y0 },
+        { x: w / 2 + bandLean, y: y0 },
+        { x: w / 2 - bandLean, y: y0 + bandH },
+        { x: 0, y: y0 + bandH },
+      ],
+      fieldA
+    );
+    drawField(
+      ctx,
+      [
+        { x: w / 2 + bandLean, y: y0 },
+        { x: w, y: y0 },
+        { x: w, y: y0 + bandH },
+        { x: w / 2 - bandLean, y: y0 + bandH },
+      ],
+      fieldB
+    );
     drawField(ctx, left, fieldA);
     drawField(ctx, right, fieldB);
     const cutH = 400;
@@ -621,22 +689,31 @@ function renderVsCard(
     const cx = w / 2;
     const colX = sw + slant + 34;
     const colW = w - colX * 2;
-    ctx.textAlign = 'center';
-    ctx.font = `500 12px ${SANS}`;
-    ctx.fillStyle = COLORS.muted;
-    ctx.fillText('Stats won', cx, y0 + 34);
-    drawScoreline(ctx, winsA, winsB, cx, y0 + 140, 124);
+    const scoreSize = 128;
+    drawSeamScore(
+      ctx,
+      winsA,
+      winsB,
+      cx,
+      y0 + bandH / 2 + scoreSize * 0.36,
+      scoreSize,
+      (2 * bandLean) / bandH,
+      fieldA.ink,
+      fieldB.ink,
+      fieldA.fill,
+      fieldB.fill
+    );
 
     ctx.textAlign = 'center';
     const head = result.headline.toUpperCase();
     fitText(ctx, head, colW, (sz) => `700 ${sz}px ${DISPLAY}`, 44, 22);
     ctx.fillStyle = COLORS.signal;
-    ctx.fillText(head, cx, y0 + 192);
+    ctx.fillText(head, cx, y0 + bandH + 50);
     ctx.font = `500 13px ${SANS}`;
     ctx.fillStyle = COLORS.muted;
-    ctx.fillText(`${result.detail}  ·  ${modeLabel}`, cx, y0 + 216);
+    ctx.fillText(`${result.detail}  ·  ${modeLabel}`, cx, y0 + bandH + 74);
 
-    drawTape(ctx, pickTapeRows(rows, 5, bothGK), colX, y0 + 236, colW, y1 - 12 - (y0 + 236), 1, barA, barB, true);
+    drawTape(ctx, pickTapeRows(rows, 5, bothGK), colX, y0 + bandH + 92, colW, y1 - 12 - (y0 + bandH + 92), 1, barA, barB, true);
   } else {
     const y0 = barH;
     const heroH = format === 'story' ? 720 : 500;
@@ -661,26 +738,20 @@ function renderVsCard(
     drawCutout(ctx, headshotA, playerA, w * 0.235, y1 - plateH + 40, cutH, left, fieldA.ink);
     drawCutout(ctx, headshotB, playerB, w * 0.765, y1 - plateH + 40, cutH, right, fieldB.ink);
 
-    // One black band across the foot of both fields, with the score slab rising from it
+    // One black band across the foot of both fields
     ctx.fillStyle = COLORS.bg;
     ctx.fillRect(0, y1 - plateH, w, plateH + 1);
-    const slabW = 330;
-    const slabH = 250;
-    ctx.fillRect(w / 2 - slabW / 2, y1 - slabH, slabW, slabH);
 
-    const sideW = w / 2 - slabW / 2 - pad - 20;
+    const sideW = w / 2 - pad - 30;
     drawNamePlate(ctx, playerA, pad, y1 - 6, sideW, k, 'left', 78);
     drawNamePlate(ctx, playerB, w - pad - sideW, y1 - 6, sideW, k, 'right', 78);
 
-    ctx.textAlign = 'center';
-    ctx.font = `500 ${12 * k}px ${SANS}`;
-    ctx.fillStyle = COLORS.muted;
-    ctx.fillText('Stats won', w / 2, y1 - slabH + 40);
-    drawScoreline(ctx, winsA, winsB, w / 2, y1 - 62, 150);
-    ctx.textAlign = 'center';
-    ctx.font = `500 ${12 * k}px ${SANS}`;
-    ctx.fillStyle = COLORS.muted;
-    ctx.fillText(`of ${rows.length} stats`, w / 2, y1 - 24);
+    // The score sits on the fields, split by the seam between them
+    const scoreSize = format === 'story' ? 220 : 168;
+    const scoreBase = y0 + (heroH - plateH) * 0.42 + scoreSize * 0.36;
+    const scoreMid = scoreBase - scoreSize * 0.36;
+    const seamX = w / 2 + slant * (1 - (2 * (scoreMid - y0)) / heroH);
+    drawSeamScore(ctx, winsA, winsB, seamX, scoreBase, scoreSize, (2 * slant) / heroH, fieldA.ink, fieldB.ink, fieldA.fill, fieldB.fill);
 
     const head = result.headline.toUpperCase();
     const headSize = fitText(ctx, head, w - pad * 2, (sz) => `700 ${sz}px ${DISPLAY}`, 104, 44);
@@ -931,7 +1002,7 @@ export async function renderCardToCanvas(
     // Canvas text silently falls back if a face was never used in the DOM,
     // so request every weight the card draws with.
     await Promise.all(
-      [`700 48px ${DISPLAY}`, `600 48px ${DISPLAY}`, `500 14px ${SANS}`, `600 14px ${SANS}`].map(
+      [`800 48px ${DISPLAY}`, `700 48px ${DISPLAY}`, `600 48px ${DISPLAY}`, `500 14px ${SANS}`, `600 14px ${SANS}`].map(
         (face) => document.fonts.load(face).catch(() => undefined)
       )
     );

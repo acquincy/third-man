@@ -3,7 +3,7 @@ import { formatShortClubName } from '../lib/csvAdapter';
 import type { SuggestedMatchup } from '../lib/homeMatchups';
 import { posterFields, posterSurname } from '../lib/poster';
 import { ClubBadge } from './ClubBadge';
-import { PosterCutout } from './Poster';
+import { PosterCrest, PosterCutout } from './Poster';
 import { VsEmblemIcon } from './VsEmblemIcon';
 
 interface MatchupTeaserProps {
@@ -21,47 +21,62 @@ type SlideMotion = 'in' | 'out' | 'still';
 
 /**
  * One poster: two club colour fields, two cut-outs, the names on a black band.
- * Each player enters and leaves by their own side of the poster.
+ * Each player arrives from their own side of the poster.
  */
 function Slide({ matchup, motion }: { matchup: SuggestedMatchup; motion: SlideMotion }) {
   const { playerA, playerB } = matchup;
   const [fieldA, fieldB] = posterFields(playerA.squad, playerB.squad);
-  const left = motion === 'in' ? 'side-left-in' : motion === 'out' ? 'side-left-out' : '';
-  const right = motion === 'in' ? 'side-right-in' : motion === 'out' ? 'side-right-out' : '';
+  // Only the arriving pair moves: each half slides in from its own edge and
+  // covers the outgoing pair, which stays still underneath.
+  const left = motion === 'in' ? 'side-left-in' : '';
+  const right = motion === 'in' ? 'side-right-in' : '';
   return (
     <span aria-hidden="true" className="absolute inset-0 block">
       <span
         className={`absolute inset-y-0 left-0 w-[calc(50%+20px)] sm:w-[calc(50%+36px)] ${CLIP_A} ${left}`}
         style={{ backgroundColor: fieldA.fill }}
       >
+        <PosterCrest
+          squad={playerA.squad}
+          className="absolute bottom-[16%] sm:bottom-[12%] left-[38%] sm:left-[34%] -translate-x-1/2 h-[80%] sm:h-[84%] w-auto"
+        />
         <PosterCutout
           player={playerA}
           ink={fieldA.ink}
           from="left"
-          className="absolute bottom-[44px] sm:bottom-[56px] left-[38%] sm:left-[34%] -translate-x-1/2 h-[66%] sm:h-[84%] w-auto max-w-none"
+          animate={false}
+          className="absolute bottom-[44px] sm:bottom-[56px] left-[38%] sm:left-[34%] -translate-x-1/2 h-[56%] sm:h-[62%] w-auto max-w-none"
         />
       </span>
       <span
         className={`absolute inset-y-0 right-0 w-[calc(50%+20px)] sm:w-[calc(50%+36px)] ${CLIP_B} ${right}`}
         style={{ backgroundColor: fieldB.fill }}
       >
+        <PosterCrest
+          squad={playerB.squad}
+          className="absolute bottom-[16%] sm:bottom-[12%] left-[62%] sm:left-[66%] -translate-x-1/2 h-[80%] sm:h-[84%] w-auto"
+        />
         <PosterCutout
           player={playerB}
           ink={fieldB.ink}
           from="right"
-          className="absolute bottom-[44px] sm:bottom-[56px] left-[62%] sm:left-[66%] -translate-x-1/2 h-[66%] sm:h-[84%] w-auto max-w-none"
+          animate={false}
+          className="absolute bottom-[44px] sm:bottom-[56px] left-[62%] sm:left-[66%] -translate-x-1/2 h-[56%] sm:h-[62%] w-auto max-w-none"
         />
       </span>
 
-      <span className="absolute inset-x-0 bottom-0 h-[64px] sm:h-[84px] bg-canvas" />
+      {/* The name band, in two unclipped pieces that overlap in the middle (no
+          seam) and travel with their own player. */}
+      <span className={`absolute bottom-0 left-0 w-[calc(50%+24px)] h-[64px] sm:h-[84px] bg-canvas ${left}`} />
+      <span className={`absolute bottom-0 right-0 w-[calc(50%+24px)] h-[64px] sm:h-[84px] bg-canvas ${right}`} />
       <span
         className={`absolute bottom-0 left-0 w-[46%] pl-3 sm:pl-6 pb-2.5 sm:pb-4 ${left}`}
       >
         <span className="block font-editorial text-title min-[430px]:text-figure sm:text-name leading-[0.9] text-white truncate">
           {posterSurname(playerA)}
         </span>
-        <span className="mt-1 flex items-center gap-1.5 text-meta text-ink-2 min-w-0">
-          <ClubBadge squad={playerA.squad} size={14} />
+        <span className="mt-1.5 flex items-center gap-2 text-xs font-medium text-ink-2 min-w-0">
+          <ClubBadge squad={playerA.squad} size={20} />
           <span className="truncate">{formatShortClubName(playerA.squad)}</span>
         </span>
       </span>
@@ -71,9 +86,9 @@ function Slide({ matchup, motion }: { matchup: SuggestedMatchup; motion: SlideMo
         <span className="block font-editorial text-title min-[430px]:text-figure sm:text-name leading-[0.9] text-white truncate">
           {posterSurname(playerB)}
         </span>
-        <span className="mt-1 flex items-center justify-end gap-1.5 text-meta text-ink-2 min-w-0">
+        <span className="mt-1.5 flex items-center justify-end gap-2 text-xs font-medium text-ink-2 min-w-0">
           <span className="truncate">{formatShortClubName(playerB.squad)}</span>
-          <ClubBadge squad={playerB.squad} size={14} />
+          <ClubBadge squad={playerB.squad} size={20} />
         </span>
       </span>
     </span>
@@ -82,8 +97,8 @@ function Slide({ matchup, motion }: { matchup: SuggestedMatchup; motion: SlideMo
 
 /**
  * Suggested matchups on the home page: the leading pair in each position,
- * one poster at a time. Every five seconds each player leaves by their own
- * side and the next pair comes in the same way; the VS mark in the middle
+ * one poster at a time. Every five seconds the next pair slides in, each
+ * player from their own side, over the previous one; the VS mark in the middle
  * stays put and flares each time the pair changes.
  */
 export function MatchupTeaser({ matchups, onOpen }: MatchupTeaserProps) {
@@ -122,7 +137,7 @@ export function MatchupTeaser({ matchups, onOpen }: MatchupTeaserProps) {
 
   useEffect(() => {
     if (leaving === null) return;
-    const timer = window.setTimeout(() => setLeaving(null), 720);
+    const timer = window.setTimeout(() => setLeaving(null), 600);
     return () => window.clearTimeout(timer);
   }, [leaving, index]);
 
@@ -131,6 +146,7 @@ export function MatchupTeaser({ matchups, onOpen }: MatchupTeaserProps) {
   const previous = leaving !== null ? matchups[leaving] : null;
 
   return (
+    <div className="relative">
     <div
       className="relative h-[230px] sm:h-[300px] overflow-hidden rounded-2xl border border-line bg-canvas"
       onMouseEnter={() => setPaused(true)}
@@ -144,26 +160,29 @@ export function MatchupTeaser({ matchups, onOpen }: MatchupTeaserProps) {
         aria-label={`${current.label}: ${current.playerA.name} or ${current.playerB.name}? See who wins`}
         className="group absolute inset-0 block w-full text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-signal/70"
       >
-        {previous && <Slide key={`out-${previous.id}`} matchup={previous} motion="out" />}
-        <Slide key={`in-${current.id}`} matchup={current} motion={previous ? 'in' : 'still'} />
+        {previous && <Slide key={previous.id} matchup={previous} motion="out" />}
+        <Slide key={current.id} matchup={current} motion={previous ? 'in' : 'still'} />
 
         {/* The VS mark sits on the seam and stays still while the players change */}
-        <span className="absolute left-1/2 top-[calc(50%-32px)] sm:top-[calc(50%-42px)] -translate-x-1/2 -translate-y-1/2 flex items-center justify-center size-[72px] sm:size-[104px] rounded-full bg-canvas text-signal transition-transform duration-150 group-hover:scale-105">
+        <span className="absolute left-1/2 top-[calc(50%-32px)] sm:top-[calc(50%-42px)] -translate-x-1/2 -translate-y-1/2 flex items-center justify-center size-[88px] sm:size-[136px] rounded-full bg-canvas text-signal transition-transform duration-150 group-hover:scale-105">
           <VsEmblemIcon
             key={`vs-${current.id}`}
             width={88}
             height={51}
-            className="vs-glow w-[46px] sm:w-[68px] h-auto"
+            className="vs-glow w-[58px] sm:w-[92px] h-auto"
           />
         </span>
       </button>
+    </div>
 
-      {/* Where we are in the five suggestions */}
+      {/* Where we are in the five suggestions: under the poster on phones, inside it on larger screens */}
       {count > 1 && (
         <div
           role="tablist"
           aria-label="Suggested matchups"
-          className="absolute top-2.5 right-2.5 sm:top-3 sm:right-3 flex items-center gap-0.5 rounded-full border border-white/15 bg-black/35 backdrop-blur-md px-1.5"
+          onMouseEnter={() => setPaused(true)}
+          onMouseLeave={() => setPaused(false)}
+          className="mt-3 mx-auto w-fit sm:mt-0 sm:absolute sm:bottom-5 sm:left-1/2 sm:-translate-x-1/2 flex items-center gap-1 rounded-full border border-line-strong bg-raised px-2"
         >
           {matchups.map((m, i) => (
             <button
@@ -174,18 +193,18 @@ export function MatchupTeaser({ matchups, onOpen }: MatchupTeaserProps) {
               aria-label={`${m.label}: ${posterSurname(m.playerA)} vs ${posterSurname(m.playerB)}`}
               title={`${posterSurname(m.playerA)} vs ${posterSurname(m.playerB)}`}
               onClick={() => goTo(i)}
-              className="group/dot flex items-center justify-center min-w-5 px-1 h-7 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/70 rounded-full"
+              className="group/dot flex items-center justify-center min-w-6 px-1 h-9 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/70 rounded-full"
             >
               <span
-                className={`block h-1.5 rounded-full overflow-hidden transition-all duration-300 ${
-                  i === index ? 'w-6 bg-white/30' : 'w-1.5 bg-white/45 group-hover/dot:bg-white/80'
+                className={`block h-2 rounded-full overflow-hidden transition-all duration-300 ${
+                  i === index ? 'w-12 sm:w-16 bg-white/25' : 'w-2 bg-white/40 group-hover/dot:bg-white/80'
                 }`}
               >
                 {/* Fills over the five seconds this matchup stays up; restarts after a pause */}
                 {i === index && !paused && (
                   <span
                     key={`fill-${index}`}
-                    className="dot-fill block h-full w-full origin-left rounded-full bg-white"
+                    className="dot-fill block h-full w-full origin-left rounded-full bg-signal"
                     style={{ animationDuration: `${SLIDE_MS}ms` }}
                   />
                 )}
