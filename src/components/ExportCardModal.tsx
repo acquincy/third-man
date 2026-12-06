@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { Check, Copy, Download, Link2, MoreHorizontal, X } from 'lucide-react';
 import {
   renderCardToCanvas,
@@ -215,8 +215,9 @@ export function ExportCardModal({ isOpen, onClose, payload, sharePath }: ExportC
       if (r.winner === 'A') a += 1;
       else if (r.winner === 'B') b += 1;
     }
-    const result = resultHeadline(payload.playerA.lastName, payload.playerB.lastName, a, b, payload.rows.length);
-    return `${payload.playerA.name} vs ${payload.playerB.name}: ${result.headline}, ${Math.max(a, b)}–${Math.min(a, b)} on stats. Who you got?`;
+    // The card carries the score; the post only names the winner.
+    if (a === b) return `${payload.playerA.name} vs ${payload.playerB.name}: dead level`;
+    return resultHeadline(payload.playerA.name, payload.playerB.name, a, b, payload.rows.length).headline;
   })();
 
   /** Synchronous so it keeps the tap's permission; resolves true if it landed. */
@@ -273,10 +274,21 @@ export function ExportCardModal({ isOpen, onClose, payload, sharePath }: ExportC
     openSheet({ files: [image.file], text: `${caption} ${shareUrl}` });
   };
 
-  /** Link networks: the anchor opens the signed-in app; the image rides along on the clipboard. */
-  const handleLinkTarget = (target: SocialTarget) => {
+  /**
+   * No network accepts an image through its compose link. On phones the system
+   * sheet hands X the picture, the line and the link already attached; on a
+   * desktop the picture rides along on the clipboard, one paste from the post.
+   */
+  const handleLinkTarget = (target: SocialTarget, event: MouseEvent<HTMLAnchorElement>) => {
+    if (target.id === 'x' && caps.shareSheet && image) {
+      event.preventDefault();
+      setNote('Pick X in the list: the image, the line and the link are attached.');
+      openSheet({ files: [image.file], text: `${caption} ${shareUrl}` });
+      return;
+    }
+    const pasteKey = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘V' : 'Ctrl+V';
     copyImage().then((ok) => {
-      if (ok) setNote(`Image copied. Paste it into your ${target.label} post.`);
+      if (ok) setNote(`Image copied. Press ${pasteKey} in your ${target.label} post to attach it.`);
     });
   };
 
@@ -363,7 +375,7 @@ export function ExportCardModal({ isOpen, onClose, payload, sharePath }: ExportC
                       href={target.href(caption, shareUrl)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      onClick={() => handleLinkTarget(target)}
+                      onClick={(event) => handleLinkTarget(target, event)}
                       aria-label={`Share to ${target.label}`}
                       title={target.label}
                       className={TILE}

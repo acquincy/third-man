@@ -14,6 +14,8 @@ import {
   parsePlayerPath,
   profilePath,
   vsPath,
+  shortProfilePath,
+  shortVsPath,
   type PlayerLinkIndex,
 } from './lib/playerLinks';
 import { appPathname, withBase } from './lib/base';
@@ -497,9 +499,9 @@ export default function App() {
         payload={exportPayload}
         sharePath={
           exportPayload?.kind === 'profile'
-            ? profilePath(linkIndex, exportPayload.profile.player)
+            ? shortProfilePath(linkIndex, exportPayload.profile.player)
             : exportPayload?.kind === 'vs'
-              ? vsPath(linkIndex, exportPayload.playerA, exportPayload.playerB)
+              ? shortVsPath(linkIndex, exportPayload.playerA, exportPayload.playerB)
               : '/'
         }
       />
