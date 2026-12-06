@@ -1,4 +1,5 @@
 import available from '../data/headshots.json';
+import { withBase } from './base';
 
 /**
  * Player headshots live in /public/headshots as `<name-slug>--<squad-slug>.webp`.
@@ -23,7 +24,7 @@ export function headshotKey(name: string, squad: string): string {
 
 export function getHeadshotUrl(name: string, squad: string): string | null {
   const key = headshotKey(name, squad);
-  return AVAILABLE.has(key) ? `/headshots/${key}.webp` : null;
+  return AVAILABLE.has(key) ? withBase(`/headshots/${key}.webp`) : null;
 }
 
 const imageCache = new Map<string, Promise<HTMLImageElement | null>>();

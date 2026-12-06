@@ -1,4 +1,5 @@
 import local from '../data/clubLogos.json';
+import { withBase } from './base';
 
 /**
  * Club crests live in /public/logos; `src/data/clubLogos.json` maps a squad slug
@@ -20,7 +21,7 @@ export function clubSlug(squad: string): string {
 export function getClubLogoUrl(squad: string): string | null {
   const slug = clubSlug(squad || '');
   const hit = LOCAL[slug];
-  if (hit) return `/logos/${hit.file}`;
+  if (hit) return withBase(`/logos/${hit.file}`);
   return remote[slug] ?? null;
 }
 
