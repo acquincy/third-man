@@ -18,6 +18,8 @@ function slugify(input: string): string {
 
 export interface PlayerLinkIndex {
   slugOf: (player: Player) => string;
+  /** Surname alone when it points at one player ("mbappe"); the full slug otherwise. */
+  shortSlugOf: (player: Player) => string;
   bySlug: (slug: string) => Player | null;
 }
 
@@ -40,9 +42,25 @@ export function buildPlayerLinkIndex(players: Player[]): PlayerLinkIndex {
       bySlugMap.set(slug, p);
     });
   }
+  // Short links: a surname stands for the player with the most minutes under
+  // it, unless it is already somebody's full slug. A surname holding "-vs-"
+  // could not be split back out of a matchup address, so it keeps the full slug.
+  const shortById = new Map<string, string>();
+  const byShortMap = new Map<string, Player>();
+  for (const p of [...players].sort((a, b) => b.minutes - a.minutes)) {
+    const short = slugify(p.lastName);
+    if (!short || short.includes('-vs-') || bySlugMap.has(short) || byShortMap.has(short)) continue;
+    byShortMap.set(short, p);
+    shortById.set(p.id, short);
+  }
+  const slugOf = (player: Player) => byId.get(player.id) ?? slugify(player.name);
   return {
-    slugOf: (player) => byId.get(player.id) ?? slugify(player.name),
-    bySlug: (slug) => bySlugMap.get(slug.toLowerCase()) ?? null,
+    slugOf,
+    shortSlugOf: (player) => shortById.get(player.id) ?? slugOf(player),
+    bySlug: (slug) => {
+      const key = slug.toLowerCase();
+      return bySlugMap.get(key) ?? byShortMap.get(key) ?? null;
+    },
   };
 }
 
@@ -52,6 +70,15 @@ export function profilePath(index: PlayerLinkIndex, player: Player): string {
 
 export function vsPath(index: PlayerLinkIndex, a: Player, b: Player | null): string {
   return b ? `/vs/${index.slugOf(a)}-vs-${index.slugOf(b)}` : `/vs/${index.slugOf(a)}`;
+}
+
+/** The same pages under their shortest address, for posts: /vs/mbappe-vs-malen. */
+export function shortProfilePath(index: PlayerLinkIndex, player: Player): string {
+  return `/profile/${index.shortSlugOf(player)}`;
+}
+
+export function shortVsPath(index: PlayerLinkIndex, a: Player, b: Player | null): string {
+  return b ? `/vs/${index.shortSlugOf(a)}-vs-${index.shortSlugOf(b)}` : `/vs/${index.shortSlugOf(a)}`;
 }
 
 export interface ParsedPlayerPath {
