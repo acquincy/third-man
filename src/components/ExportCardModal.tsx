@@ -115,7 +115,8 @@ export function ExportCardModal({ isOpen, onClose, payload, sharePath }: ExportC
   const [done, setDone] = useState<'link' | 'image' | 'saved' | null>(null);
   const [note, setNote] = useState<string | null>(null);
   // Set when the browser blocked the compose tab; the next tap opens it plainly.
-  const popupBlocked = useRef(false);
+  // Holds the card whose compose tab was blocked; only that card skips the copy next tap.
+  const popupBlocked = useRef<string | null>(null);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -293,21 +294,23 @@ export function ExportCardModal({ isOpen, onClose, payload, sharePath }: ExportC
 
     if (caps.shareSheet) {
       event.preventDefault();
-      // Facebook's app drops shared text, so the line also waits on the clipboard.
-      // writeText does not use up the tap, so the sheet can still open after it.
-      if (target.id === 'facebook') navigator.clipboard?.writeText(text).catch(() => {});
-      setNote(
-        target.id === 'facebook'
-          ? 'Pick Facebook in the list. The image is attached; the caption is copied, paste it in.'
-          : `Pick ${target.label} in the list: the image, the line and the link are attached.`
-      );
+      // The sheet goes first: it needs the tap, and some browsers let only one call use it.
       openSheet({ files: [image.file], text });
+      if (target.id === 'facebook') {
+        // Facebook's app drops shared text; offer the line on the clipboard as a bonus.
+        navigator.clipboard
+          ?.writeText(text)
+          .then(() => setNote('Pick Facebook in the list. The image is attached; the caption is copied, paste it in.'))
+          .catch(() => setNote('Pick Facebook in the list. The image is attached; add your caption in the post.'));
+      } else {
+        setNote(`Pick ${target.label} in the list: the image, the line and the link are attached.`);
+      }
       return;
     }
 
-    // Image already copied on the blocked try: let the link open in this tap.
-    if (popupBlocked.current) {
-      popupBlocked.current = false;
+    // This card was already copied on the blocked try: let the link open in this tap.
+    if (popupBlocked.current === image.url) {
+      popupBlocked.current = null;
       return;
     }
 
@@ -319,7 +322,7 @@ export function ExportCardModal({ isOpen, onClose, payload, sharePath }: ExportC
       if (!ok) download();
       const win = window.open(href, '_blank');
       if (win) win.opener = null;
-      else popupBlocked.current = true;
+      else popupBlocked.current = image.url;
       const attach = ok
         ? `Image copied. Press ${pasteKey} in the ${target.label} post to attach it.`
         : `Image saved to your downloads. Attach it to the ${target.label} post.`;

@@ -115,8 +115,21 @@ await context.route(`${site.origin}/**`, async (route) => {
   const u = new URL(route.request().url());
   u.protocol = local.protocol;
   u.host = local.host;
-  const response = await route.fetch({ url: u.toString() });
-  await route.fulfill({ response });
+  // A dropped connection must fail one request, not crash the whole run.
+  // The local server drops the odd connection under load: retry before giving up,
+  // or the card would be drawn without that crest or headshot.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const response = await route.fetch({ url: u.toString() });
+      await route.fulfill({ response });
+      return;
+    } catch (err) {
+      if (attempt < 3) continue;
+      console.warn(`request failed: ${u.pathname}: ${err.message.split('\n')[0]}`);
+      await route.abort().catch(() => {});
+      return;
+    }
+  }
 });
 
 async function openApp() {
@@ -174,10 +187,21 @@ console.log(`Link previews: ${jobs.matchups.length} matchups, ${Math.min(limit, 
 
 /** Opens one page in the running app, presses Share, returns the card and its post line. */
 async function capture(page, job) {
-  await page.evaluate((href) => {
-    window.history.pushState(null, '', href);
-    window.dispatchEvent(new PopStateEvent('popstate'));
-  }, `${basePath.replace(/\/$/, '')}${job.paths[0]}`);
+  const go = (href) =>
+    page.evaluate((h) => {
+      window.history.pushState(null, '', h);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    }, href);
+  // Through the index first, so the profile / VS view unmounts and its peer
+  // data is loaded afresh: a view kept mounted holds the previous player's
+  // benchmark (and Share stays enabled) until its effects catch up.
+  await go(basePath);
+  await page.waitForFunction(
+    () => !document.querySelector('button[aria-label="Share card"], button[aria-label="Share this result"]'),
+    null,
+    { timeout: 30_000 }
+  );
+  await go(`${basePath.replace(/\/$/, '')}${job.paths[0]}`);
 
   const expectTitle = job.kind === 'profile' ? `${job.name} — Profile` : `${job.name} — VS`;
   await page.waitForFunction((t) => document.title.startsWith(t), expectTitle, { timeout: 30_000 });
@@ -217,9 +241,11 @@ async function capture(page, job) {
 
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'detached', timeout: 10_000 });
-  // A card drawn from the previous page's data would name someone else.
+  // The post line comes from the card's own data, so it must name this page's
+  // player (a matchup line names only the winner). The title is no check:
+  // it was waited on above.
   const named = job.kind === 'profile' ? [job.name] : job.name.split(' vs ');
-  if (!named.some((n) => result.text.includes(n) || result.title.includes(n))) {
+  if (!result.text || !named.some((n) => result.text.includes(n))) {
     throw new Error(`card text "${result.text}" does not match ${job.name}`);
   }
   return result;
@@ -241,7 +267,7 @@ async function worker(page) {
       if (job.kind === 'vs' && !fallbackImage) fallbackImage = image;
       const description =
         job.kind === 'vs'
-          ? `${text}. See every stat, head to head.`
+          ? `${text || job.name}. See every stat, head to head.`
           : text || `${job.name}'s 2026/27 season in numbers.`;
       for (const p of job.paths) {
         writePage(p, pageHtml({ title, description, image, url: `${siteUrl}${p}` }));
