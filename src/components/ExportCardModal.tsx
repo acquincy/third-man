@@ -75,13 +75,15 @@ const TILE =
 interface DeviceCaps {
   /** Phone or tablet: the system share sheet is how images reach other apps. */
   shareSheet: boolean;
+  /** The OS share dialog takes files here (phones, Windows Chrome/Edge, macOS Safari). */
+  fileShare: boolean;
   /** iPhone / iPad: downloads go to Files, so saving to Photos needs the sheet. */
   ios: boolean;
 }
 
 function detectCaps(): DeviceCaps {
   if (typeof window === 'undefined' || typeof navigator === 'undefined') {
-    return { shareSheet: false, ios: false };
+    return { shareSheet: false, fileShare: false, ios: false };
   }
   const ios =
     /iPad|iPhone|iPod/.test(navigator.userAgent) ||
@@ -96,7 +98,7 @@ function detectCaps(): DeviceCaps {
   } catch {
     files = false;
   }
-  return { shareSheet: files && (touch || ios), ios: ios && files };
+  return { shareSheet: files && (touch || ios), fileShare: files, ios: ios && files };
 }
 
 export function ExportCardModal({ isOpen, onClose, payload, sharePath }: ExportCardModalProps) {
@@ -112,6 +114,8 @@ export function ExportCardModal({ isOpen, onClose, payload, sharePath }: ExportC
   const [rendering, setRendering] = useState(false);
   const [done, setDone] = useState<'link' | 'image' | 'saved' | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  // Set when the browser blocked the compose tab; the next tap opens it plainly.
+  const popupBlocked = useRef(false);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -275,20 +279,51 @@ export function ExportCardModal({ isOpen, onClose, payload, sharePath }: ExportC
   };
 
   /**
-   * No network accepts an image through its compose link. On phones the system
-   * sheet hands X the picture, the line and the link already attached; on a
-   * desktop the picture rides along on the clipboard, one paste from the post.
+   * No network accepts an image through its compose link, and a web page
+   * cannot hand a file to one named app. So:
+   * - Phones: the system sheet carries the picture, the line and the link to
+   *   the app the user taps (X, WhatsApp, Facebook all accept image + text).
+   * - Desktop: the picture goes on the clipboard first, then the compose page
+   *   (or desktop app) opens, one paste from a finished post. Where the
+   *   clipboard refuses images the picture is downloaded instead.
    */
   const handleLinkTarget = (target: SocialTarget, event: MouseEvent<HTMLAnchorElement>) => {
-    if (target.id === 'x' && caps.shareSheet && image) {
+    if (!image) return; // still rendering: plain link
+    const text = `${caption} ${shareUrl}`;
+
+    if (caps.shareSheet) {
       event.preventDefault();
-      setNote('Pick X in the list: the image, the line and the link are attached.');
-      openSheet({ files: [image.file], text: `${caption} ${shareUrl}` });
+      // Facebook's app drops shared text, so the line also waits on the clipboard.
+      // writeText does not use up the tap, so the sheet can still open after it.
+      if (target.id === 'facebook') navigator.clipboard?.writeText(text).catch(() => {});
+      setNote(
+        target.id === 'facebook'
+          ? 'Pick Facebook in the list. The image is attached; the caption is copied, paste it in.'
+          : `Pick ${target.label} in the list: the image, the line and the link are attached.`
+      );
+      openSheet({ files: [image.file], text });
       return;
     }
-    const pasteKey = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘V' : 'Ctrl+V';
+
+    // Image already copied on the blocked try: let the link open in this tap.
+    if (popupBlocked.current) {
+      popupBlocked.current = false;
+      return;
+    }
+
+    // Desktop: copy before the new tab takes focus, or the browser refuses the write.
+    event.preventDefault();
+    const href = target.href(caption, shareUrl);
+    const pasteKey = /Mac/.test(navigator.platform) ? '⌘V' : 'Ctrl+V';
     copyImage().then((ok) => {
-      if (ok) setNote(`Image copied. Press ${pasteKey} in your ${target.label} post to attach it.`);
+      if (!ok) download();
+      const win = window.open(href, '_blank');
+      if (win) win.opener = null;
+      else popupBlocked.current = true;
+      const attach = ok
+        ? `Image copied. Press ${pasteKey} in the ${target.label} post to attach it.`
+        : `Image saved to your downloads. Attach it to the ${target.label} post.`;
+      setNote(win ? attach : `${attach} Your browser blocked the new tab; allow pop-ups or tap ${target.label} again.`);
     });
   };
 
@@ -395,7 +430,7 @@ export function ExportCardModal({ isOpen, onClose, payload, sharePath }: ExportC
                       <path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" />
                     </svg>
                   </a>
-                  {caps.shareSheet && (
+                  {caps.fileShare && (
                     <button
                       type="button"
                       disabled={!ready}
