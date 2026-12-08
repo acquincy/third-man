@@ -393,12 +393,18 @@ export function seasonStartOf(player: Player): string {
 /**
  * Players for the home page. With no league picked that is the big five (default views);
  * picking a league or the Champions League gives everybody's numbers in that competition.
+ * `scope` switches the numbers: 'ucl' is everybody's Champions League line, 'all' the
+ * all-competitions totals of the chosen league's players (the big five with none picked).
  */
 export function getPlayers(filters: PlayerFilterOptions = {}): Player[] {
-  const { roleGroup = 'ALL', league = 'ALL', squad = 'ALL', searchQuery = '' } = filters;
+  const { roleGroup = 'ALL', league = 'ALL', squad = 'ALL', searchQuery = '', scope = 'league' } = filters;
   const q = searchQuery.trim().toLowerCase();
   let base: Player[];
-  if (league === 'ALL') {
+  if (scope === 'ucl') {
+    base = viewsOf('ucl');
+  } else if (scope === 'all') {
+    base = viewsOf('all').filter((p) => (league === 'ALL' ? p.leagueTier === 'big5' : p.league === league));
+  } else if (league === 'ALL') {
     base = loaded().players.filter((p) => p.leagueTier === 'big5');
   } else {
     const comp = compKeyForLeagueName(league);

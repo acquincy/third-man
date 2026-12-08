@@ -215,9 +215,9 @@ export function ExportCardModal({ isOpen, onClose, payload, sharePath }: ExportC
         ? `${player.name}: ${claim.kicker.toLowerCase()} ${claim.line} this season.`
         : `${player.name}'s 2026/27 season in numbers.`;
     }
-    // The card carries the score; the post only names the result.
+    // The card carries the score; the post names the result and says why.
     const { verdict } = payload;
-    return `${payload.playerA.name} vs ${payload.playerB.name}: ${verdict.headline.toLowerCase()}`;
+    return `${payload.playerA.name} vs ${payload.playerB.name}: ${verdict.headline.toLowerCase()}. ${verdict.line}`;
   })();
 
   /** Synchronous so it keeps the tap's permission; resolves true if it landed. */

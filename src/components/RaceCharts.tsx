@@ -2,12 +2,13 @@ import { Fragment, useMemo, useState } from 'react';
 import { ChartScatter, Check, Plus } from 'lucide-react';
 import { median } from '../lib/halfway';
 import { formatShortClubName } from '../lib/clubs';
-import { npGoals, npShots } from '../lib/stats';
-import type { Player } from '../types/player';
+import { metricValue } from '../lib/metrics';
+import { metric, npGoals, npShots, npxg } from '../lib/stats';
+import type { Player, ScopeKind } from '../types/player';
 import { ClubBadge } from './ClubBadge';
 import { PlayerAvatar } from './PlayerAvatar';
 
-export type RaceChartId = 'ga' | 'rate' | 'clinical' | 'u21' | 'winners' | 'keepers';
+export type RaceChartId = 'npg' | 'xa' | 'npxg' | 'prevented' | 'winners' | 'u21' | 'ga';
 export type HomeChartTab = RaceChartId | 'scatter';
 
 interface RaceRow {
@@ -38,28 +39,34 @@ interface RaceChartDef {
 const TOP_N = 10;
 const outfield = (players: Player[]) => players.filter((p) => p.roleGroup !== 'GK');
 const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
+const one = (n: number) => n.toFixed(1);
+const signed = (n: number) => `${n > 0 ? '+' : ''}${n.toFixed(1)}`;
+const plural = (n: number, word: string) => `${fmt(n)} ${word}${n === 1 ? '' : 's'}`;
 
 function rank(rows: RaceRow[]): RaceRow[] {
-  return rows
-    .sort((a, b) => {
-      if (b.total !== a.total) return b.total - a.total;
-      if (b.parts[0] !== a.parts[0]) return b.parts[0] - a.parts[0];
-      return a.player.minutes - b.player.minutes;
-    });
+  return rows.sort((a, b) => {
+    if (b.total !== a.total) return b.total - a.total;
+    if (b.parts[0] !== a.parts[0]) return b.parts[0] - a.parts[0];
+    return a.player.minutes - b.player.minutes;
+  });
 }
 
+/**
+ * Goals and assists, stacked. Penalties are left out where the competition's numbers say how
+ * many there were; all-competitions totals do not, so there every goal counts.
+ */
 function goalsAndAssists(players: Player[]): RaceRow[] {
   return rank(
     outfield(players)
       .map((player) => {
-        const g = player.line.goals;
+        const g = npGoals(player.line) ?? player.line.goals;
         const a = player.line.assists;
         return {
           player,
           total: g + a,
           parts: [g, a],
           valueText: fmt(g + a),
-          detail: `${fmt(g)} ${g === 1 ? 'goal' : 'goals'} · ${fmt(a)} ${a === 1 ? 'assist' : 'assists'}`,
+          detail: `${plural(g, 'goal')} · ${plural(a, 'assist')}`,
           stats: [
             { label: 'Gls', value: fmt(g) },
             { label: 'Ast', value: fmt(a) },
@@ -71,89 +78,190 @@ function goalsAndAssists(players: Player[]): RaceRow[] {
   );
 }
 
-function gapSentence(rows: RaceRow[], lead: string): string {
-  const [first, second] = rows;
-  if (!first) return '';
-  if (!second) return `${first.player.name} ${lead}.`;
-  const gap = Math.round(first.total - second.total);
-  if (gap <= 0) return `${first.player.name} ${lead}, level with ${second.player.name}.`;
-  return `${first.player.name} ${lead}, ${gap} more than ${second.player.name}.`;
-}
+const TKL_INT_PADJ = metric('tklIntPadj');
 
 export const RACE_CHARTS: Record<RaceChartId, RaceChartDef> = {
-  ga: {
-    id: 'ga',
-    tab: 'Goals + assists',
-    title: 'Goals + assists',
-    question: 'Who is directly producing the most goals?',
-    legend: ['Goals', 'Assists'],
-    build: goalsAndAssists,
-    headline: (rows) =>
-      rows[0] ? gapSentence(rows, `has ${rows[0].valueText} goals and assists`) : '',
-  },
-  rate: {
-    id: 'rate',
-    tab: 'Deadliest',
-    title: 'Minutes per goal',
-    question: 'Who scores most often for the time they get on the pitch?',
-    qualifier: 'Players with 4+ goals. Longer bar = scores more often.',
+  npg: {
+    id: 'npg',
+    tab: 'Goals',
+    title: 'Non-penalty goals',
+    question: 'Who scores the most without the help of the penalty spot?',
     build: (players) =>
       rank(
         outfield(players)
-          .filter((p) => p.line.goals >= 4 && p.minutes >= 360)
           .map((player) => {
-            const g = player.line.goals;
-            const per90 = (g / player.minutes) * 90;
+            const g = npGoals(player.line);
+            if (g === null || g <= 0) return null;
+            const x = npxg(player.line);
+            const pens = player.line.penGoals ?? 0;
             return {
               player,
-              total: per90,
-              parts: [per90],
-              valueText: `${Math.round(player.minutes / g)} min`,
-              detail: `${fmt(g)} goals in ${fmt(player.minutes)} minutes`,
+              total: g,
+              parts: [g],
+              valueText: fmt(g),
+              detail: pens > 0 ? `${plural(player.line.goals, 'goal')}, ${fmt(pens)} from the spot` : plural(g, 'goal'),
               stats: [
-                { label: 'Gls', value: fmt(g) },
+                { label: 'npG', value: fmt(g) },
+                { label: 'npxG', value: x !== null ? one(x) : '–' },
                 { label: 'Min', value: fmt(player.minutes) },
-                { label: 'Min/goal', value: String(Math.round(player.minutes / g)) },
               ],
             };
           })
+          .filter((r): r is RaceRow => r !== null)
+      ),
+    headline: (rows) => {
+      const [first, second] = rows;
+      if (!first) return '';
+      if (!second) return `${first.player.name} has ${first.valueText} non-penalty goals.`;
+      const gap = Math.round(first.total - second.total);
+      return gap > 0
+        ? `${first.player.name} has ${first.valueText} non-penalty goals, ${gap} more than ${second.player.name}.`
+        : `${first.player.name} and ${second.player.name} are level on ${first.valueText} non-penalty goals.`;
+    },
+  },
+  xa: {
+    id: 'xa',
+    tab: 'Creators',
+    title: 'Expected assists',
+    question: 'Whose passes should have led to the most goals?',
+    qualifier: 'Expected assists (xA) counts the quality of the chances a player sets up, whether or not they are scored.',
+    build: (players) =>
+      rank(
+        outfield(players)
+          .map((player) => {
+            const xa = player.line.xa;
+            if (xa === null || xa <= 0) return null;
+            return {
+              player,
+              total: xa,
+              parts: [xa],
+              valueText: one(xa),
+              detail: `${plural(player.line.assists, 'assist')} from ${one(xa)} expected`,
+              stats: [
+                { label: 'xA', value: one(xa) },
+                { label: 'Ast', value: fmt(player.line.assists) },
+                { label: 'Min', value: fmt(player.minutes) },
+              ],
+            };
+          })
+          .filter((r): r is RaceRow => r !== null)
       ),
     headline: (rows) =>
       rows[0]
-        ? `${rows[0].player.name} scores a goal every ${rows[0].valueText.replace(' min', '')} minutes, the fastest rate here.`
+        ? `${rows[0].player.name} has set up chances worth ${rows[0].valueText} goals, and has ${plural(rows[0].player.line.assists, 'assist')} to show for it.`
         : '',
   },
-  clinical: {
-    id: 'clinical',
-    tab: 'Most clinical',
-    title: 'Shots turned into goals',
-    question: 'Who needs the fewest shots to score?',
-    qualifier: 'Players with 15+ shots and 3+ goals. Penalties are left out of both.',
+  npxg: {
+    id: 'npxg',
+    tab: 'Chances',
+    title: 'Non-penalty expected goals',
+    question: 'Who gets on the end of the best chances?',
+    qualifier: 'Expected goals (xG) adds up how likely each shot was to go in. Penalties are left out.',
     build: (players) =>
       rank(
         outfield(players)
-          .filter((p) => (npShots(p.line) ?? 0) >= 15 && (npGoals(p.line) ?? 0) >= 3)
           .map((player) => {
-            const g = npGoals(player.line) ?? 0;
-            const sh = npShots(player.line) ?? 0;
-            const pct = (g / sh) * 100;
+            const x = npxg(player.line);
+            if (x === null || x <= 0) return null;
+            const g = npGoals(player.line);
+            const shots = npShots(player.line);
             return {
               player,
-              total: pct,
-              parts: [pct],
-              valueText: `${Math.round(pct)}%`,
-              detail: `${fmt(g)} goals from ${fmt(sh)} shots`,
+              total: x,
+              parts: [x],
+              valueText: one(x),
+              detail: g !== null ? `${plural(g, 'non-penalty goal')} from ${one(x)} expected` : `${one(x)} expected goals`,
               stats: [
-                { label: 'Gls', value: fmt(g) },
-                { label: 'Sh', value: fmt(sh) },
-                { label: 'Conv', value: `${Math.round(pct)}%` },
+                { label: 'npxG', value: one(x) },
+                { label: 'npG', value: g !== null ? fmt(g) : '–' },
+                { label: 'Sh', value: shots !== null ? fmt(shots) : '–' },
               ],
             };
           })
+          .filter((r): r is RaceRow => r !== null)
+      ),
+    headline: (rows) => {
+      const first = rows[0];
+      if (!first) return '';
+      const g = npGoals(first.player.line);
+      return g !== null
+        ? `${first.player.name} has had chances worth ${first.valueText} goals and scored ${fmt(g)} of them.`
+        : `${first.player.name} has had chances worth ${first.valueText} goals.`;
+    },
+  },
+  prevented: {
+    id: 'prevented',
+    tab: 'Shot-stoppers',
+    title: 'Goals prevented',
+    question: 'Which goalkeeper has saved the most goals a keeper would normally concede?',
+    qualifier:
+      'Goalkeepers only. Goals prevented compares goals conceded with the quality of the shots on target faced.',
+    build: (players) =>
+      rank(
+        players
+          .filter((p) => p.roleGroup === 'GK')
+          .map((player) => {
+            const gp = player.line.goalsPrevented;
+            if (gp === null || gp <= 0) return null;
+            const savePct = player.line.savePct;
+            const conceded = player.line.goalsConceded;
+            return {
+              player,
+              total: gp,
+              parts: [gp],
+              valueText: signed(gp),
+              detail:
+                savePct !== null
+                  ? `Saves ${Math.round(savePct)}% of shots on target${conceded !== null ? ` · ${fmt(conceded)} conceded` : ''}`
+                  : `${signed(gp)} goals prevented`,
+              stats: [
+                { label: 'Prevented', value: signed(gp) },
+                { label: 'Save%', value: savePct !== null ? `${Math.round(savePct)}%` : '–' },
+                { label: 'Conceded', value: conceded !== null ? fmt(conceded) : '–' },
+              ],
+            };
+          })
+          .filter((r): r is RaceRow => r !== null)
       ),
     headline: (rows) =>
       rows[0]
-        ? `${rows[0].player.name} turns ${rows[0].valueText} of shots into goals (${rows[0].detail}).`
+        ? `${rows[0].player.name} has conceded ${one(rows[0].total)} fewer goals than the shots faced were worth.`
+        : '',
+  },
+  winners: {
+    id: 'winners',
+    tab: 'Ball-winners',
+    title: 'Tackles + interceptions per 90',
+    question: 'Who wins the ball back most often, allowing for how much their team has it?',
+    qualifier:
+      'Per 90 minutes, adjusted for team possession: a side that rarely has the ball gives its players more tackles to make. Players over the minutes bar only.',
+    build: (players) =>
+      rank(
+        outfield(players)
+          .filter((p) => p.qualified)
+          .map((player) => {
+            const v = metricValue(player, TKL_INT_PADJ, 'per90');
+            if (v === null || v <= 0) return null;
+            const t = player.line.tackles ?? 0;
+            const i = player.line.interceptions ?? 0;
+            return {
+              player,
+              total: v,
+              parts: [v],
+              valueText: v.toFixed(2),
+              detail: `${plural(t, 'tackle')} · ${plural(i, 'interception')} in ${fmt(player.minutes)} minutes`,
+              stats: [
+                { label: 'Tkl', value: fmt(t) },
+                { label: 'Int', value: fmt(i) },
+                { label: 'Min', value: fmt(player.minutes) },
+              ],
+            };
+          })
+          .filter((r): r is RaceRow => r !== null)
+      ),
+    headline: (rows) =>
+      rows[0]
+        ? `${rows[0].player.name} makes ${rows[0].valueText} possession-adjusted tackles and interceptions every 90 minutes.`
         : '',
   },
   u21: {
@@ -162,7 +270,7 @@ export const RACE_CHARTS: Record<RaceChartId, RaceChartDef> = {
     title: 'Best 21 and under',
     question: 'Which young players are already delivering goals and assists?',
     legend: ['Goals', 'Assists'],
-    qualifier: 'Aged 21 or younger.',
+    qualifier: 'Aged 21 or younger. Penalties are left out of the goals where the competition records them.',
     build: (players) => goalsAndAssists(players.filter((p) => p.age !== null && p.age <= 21)),
     headline: (rows) =>
       rows[0]
@@ -171,101 +279,51 @@ export const RACE_CHARTS: Record<RaceChartId, RaceChartDef> = {
           } leads the youngsters with ${rows[0].valueText} goals and assists.`
         : '',
   },
-  winners: {
-    id: 'winners',
-    tab: 'Ball winners',
-    title: 'Tackles + interceptions',
-    question: 'Who wins the ball back the most?',
-    legend: ['Tackles', 'Interceptions'],
-    build: (players) =>
-      rank(
-        outfield(players)
-          .map((player) => {
-            const t = player.line.tackles ?? 0;
-            const i = player.line.interceptions ?? 0;
-            return {
-              player,
-              total: t + i,
-              parts: [t, i],
-              valueText: fmt(t + i),
-              detail: `${fmt(t)} tackles · ${fmt(i)} interceptions`,
-              stats: [
-                { label: 'Tkl', value: fmt(t) },
-                { label: 'Int', value: fmt(i) },
-                { label: 'Min', value: fmt(player.minutes) },
-              ],
-            };
-          })
-          .filter((r) => r.total > 0)
-      ),
-    headline: (rows) =>
-      rows[0] ? `${rows[0].player.name} has won the ball back ${rows[0].valueText} times.` : '',
-  },
-  keepers: {
-    id: 'keepers',
-    tab: 'Shot stoppers',
-    title: 'Clean sheets',
-    question: 'Which goalkeeper shuts teams out most often?',
-    qualifier: 'Goalkeepers only. Ties split by save percentage.',
-    build: (players) =>
-      players
-        .filter((p) => p.roleGroup === 'GK' && p.line.cleanSheets !== null)
-        .map((player) => {
-          const cs = player.line.cleanSheets ?? 0;
-          const savePct = player.line.savePct;
-          const saves = player.line.saves ?? 0;
-          return {
-            player,
-            total: cs,
-            parts: [cs],
-            valueText: fmt(cs),
-            detail:
-              savePct != null
-                ? `Saves ${Math.round(savePct)}% of shots faced · ${fmt(saves)} saves`
-                : `${fmt(saves)} saves`,
-            stats: [
-              { label: 'CS', value: fmt(cs) },
-              { label: 'Save%', value: savePct != null ? `${Math.round(savePct)}%` : '–' },
-              { label: 'Saves', value: fmt(saves) },
-            ],
-          };
-        })
-        .filter((r) => r.total > 0)
-        .sort((a, b) => {
-          if (b.total !== a.total) return b.total - a.total;
-          return (b.player.line.savePct ?? 0) - (a.player.line.savePct ?? 0);
-        }),
-    headline: (rows) =>
-      rows[0]
-        ? `${rows[0].player.name} has kept ${rows[0].valueText} clean ${
-            rows[0].total === 1 ? 'sheet' : 'sheets'
-          }, the most here.`
-        : '',
+  ga: {
+    id: 'ga',
+    tab: 'Goals + assists',
+    title: 'Goals + assists',
+    question: 'Who is directly producing the most goals?',
+    legend: ['Goals', 'Assists'],
+    build: goalsAndAssists,
+    headline: (rows) => {
+      const [first, second] = rows;
+      if (!first) return '';
+      const gap = second ? Math.round(first.total - second.total) : 0;
+      return gap > 0 && second
+        ? `${first.player.name} has ${first.valueText} goals and assists, ${gap} more than ${second.player.name}.`
+        : `${first.player.name} has ${first.valueText} goals and assists.`;
+    },
   },
 };
 
-const TAB_ORDER: Array<{ id: HomeChartTab; label: string }> = [
-  ...(['ga', 'rate', 'clinical', 'u21', 'winners', 'keepers'] as const).map((id) => ({
-    id,
-    label: RACE_CHARTS[id].tab,
-  })),
-  { id: 'scatter', label: 'Scatter' },
-];
+/**
+ * The boards a kind of competition can fill. All-competitions totals carry goals, assists and
+ * ratings only, so the expected-goals boards and the scatter are league and Champions League views.
+ */
+export function chartTabsFor(scope: ScopeKind): HomeChartTab[] {
+  return scope === 'all'
+    ? ['ga', 'u21']
+    : ['npg', 'xa', 'npxg', 'prevented', 'winners', 'u21', 'scatter'];
+}
 
 export function ChartTabBar({
   active,
+  tabs,
   onChange,
 }: {
   active: HomeChartTab;
+  tabs: HomeChartTab[];
   onChange: (tab: HomeChartTab) => void;
 }) {
   return (
     <div
       role="tablist"
-      aria-label="Chart"
+      aria-label="Leaderboard"
       className="flex items-center gap-5 sm:gap-6 border-b border-line overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
-      {TAB_ORDER.map(({ id, label }) => {
+      {tabs.map((id) => {
+        const label = id === 'scatter' ? 'Scatter' : RACE_CHARTS[id].tab;
         const isActive = active === id;
         return (
           <Fragment key={id}>

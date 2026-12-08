@@ -1,4 +1,4 @@
-# Stats model (revamp phase 1)
+# Stats model
 
 The stats core lives in `src/lib/stats/`: pure functions, no I/O, covered by `npm test`.
 Everything the app judges players on comes from here.
@@ -14,6 +14,7 @@ Everything the app judges players on comes from here.
 | `percentiles.ts` | Percentile rank, tiers (elite ≥ 90), dynamic minutes threshold, peer pools, role score |
 | `vs.ts` | `scoreVs`: per-skill rounds, draw margin, void rounds, verdict sentence |
 | `form.ts` | Last-n form and all-competition totals from the match log |
+| `cards.ts` | Season cards: rarity from the role score, skill scores, archetypes, strengths and weaknesses |
 | `stories.ts` | Homepage stories: hot/cold finishers, unlucky creators, big chances missed, keepers, penalties, form |
 
 Test fixtures in `src/lib/stats/__fixtures__/` are trimmed real FotMob data. Refresh them with
@@ -34,6 +35,11 @@ Test fixtures in `src/lib/stats/__fixtures__/` are trimmed real FotMob data. Ref
 - **Signed `/api/data/*` endpoints** return 401 and are not used.
 
 ## Judgement rules in one place
+
+- **Card rarity:** from the role score. Base under 50, Rare from 50, Elite from 62, Icon from 72. Under the minutes bar a card is always Base.
+- **Archetype:** the player's best skill for their position, named. Needs three scored skills and a best skill above the median, else none.
+- **Home stories:** big-5 players over the minutes bar, each with its own minimum (20 non-penalty shots for a finishing story, 30 shots on target faced for a keeper story, 300 minutes in the last five for a form story).
+- **In form:** last five club games, at least four of them and 270 minutes, and only runs whose latest game is within three weeks of the newest in the data.
 
 - **VS scoring:**
   - Rounds are scored on per-90 / rate values only, whatever the display shows.

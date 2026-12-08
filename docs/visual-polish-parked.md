@@ -5,8 +5,8 @@ the current scope. Each one has a low-friction hook if it is picked up later.
 
 ## Serif display face
 
-The display face is Barlow Condensed, used only for player names, scores and
-the page title. Everything else, figures included, is Inter with tabular
+The display face is Big Shoulders Display (since the December 2026 revamp; see
+`design-system.md`), used only for player names, scores, headlines and the page title. Everything else, figures included, is Inter with tabular
 numerals; mono is kept for keycaps. A serif display face would give the
 masthead a more editorial voice, but it fights the scoreboard voice.
 
@@ -16,8 +16,9 @@ touching component markup.
 
 ## Rules instead of cards
 
-Done for the leaderboards: "League leaders" on the home page is one surface
-with four columns split by hairlines. The percentile table and radar keep
+Done on the home page: the "In form" list is one surface split by hairlines. (The
+"League leaders" band this note first described was replaced by the leaderboards in
+the December 2026 revamp.) The percentile table and radar keep
 their cards, because the app has three dense views and cards keep the scan
 paths clear.
 

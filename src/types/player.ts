@@ -196,6 +196,8 @@ export interface PlayerFilterOptions {
   league?: string | 'ALL';
   squad?: string | 'ALL';
   searchQuery?: string;
+  /** Which numbers: league (default), the Champions League, or all competitions. */
+  scope?: ScopeKind;
 }
 
 export interface FilterMetadata {

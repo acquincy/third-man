@@ -8,7 +8,7 @@ import { IndexView } from './components/IndexView';
 import { ProfileView } from './components/ProfileView';
 import { VsView } from './components/VsView';
 import type { ExportCardPayload } from './lib/cardRenderer';
-import { buildSuggestedMatchups, type SuggestedMatchup } from './lib/homeMatchups';
+import { currentDebate } from './lib/debates';
 import {
   buildPlayerLinkIndex,
   parsePlayerPath,
@@ -130,8 +130,8 @@ export default function App() {
         setAllPlayers(dataset.players);
         setMetadata(getFilterMetadata());
 
-        // Profile and VS open on the leading pair of the first suggested matchup
-        const firstMatchup = buildSuggestedMatchups(dataset.players, roleScoreOf)[0];
+        // Profile and VS open on this week's debate
+        const firstMatchup = currentDebate(dataset.players, roleScoreOf);
         const defaultA =
           firstMatchup?.playerA ?? dataset.players.find((p) => p.qualified) ?? dataset.players[0] ?? null;
         const defaultB =
@@ -342,16 +342,17 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [compareTray, allPlayers, selectTab]);
 
-  // Home suggestions: the leading pair in each position, from the current data.
-  const suggestedMatchups = useMemo(
-    () => buildSuggestedMatchups(allPlayers, roleScoreOf),
+  // The face-off the home page leads with: editorial, or worked out from the data.
+  const debate = useMemo(
+    () => (allPlayers.length > 0 ? currentDebate(allPlayers, roleScoreOf) : null),
     [allPlayers]
   );
-  const handleOpenSuggested = useCallback(
-    (matchup: SuggestedMatchup) => {
-      setPlayerA(matchup.playerA);
-      setPlayerB(matchup.playerB);
-      setVsScope('league');
+  const handleOpenDebate = useCallback(
+    (a: Player, b: Player) => {
+      setPlayerA(defaultViewOf(a));
+      setPlayerB(defaultViewOf(b));
+      // Open in the competition the home page scored it in.
+      setVsScope(scopeKindOf(a.comp));
       selectTab('vs');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     },
@@ -440,8 +441,9 @@ export default function App() {
                 onRemoveFromTray={handleRemoveFromTray}
                 onClearTray={handleClearTray}
                 onLaunchVs={handleLaunchVsFromTray}
-                suggestedMatchups={suggestedMatchups}
-                onOpenSuggested={handleOpenSuggested}
+                debate={debate}
+                onOpenDebate={handleOpenDebate}
+                onCompare={handleCompareFromProfile}
               />
             )}
 

@@ -2,17 +2,12 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { HALFWAY_STROKE, median } from '../lib/halfway';
 import { Info, Search, X } from 'lucide-react';
 import { formatShortClubName } from '../lib/clubs';
-import { npGoals, npShots } from '../lib/stats';
+import { npGoals, npShots, npxg } from '../lib/stats';
 import type { Player } from '../types/player';
 import { PlayerAvatar } from './PlayerAvatar';
 import { SelectMenu, type SelectOption } from './SelectMenu';
 
-export type ScatterPresetId =
-  | 'scorers_creators'
-  | 'shooting'
-  | 'defensive'
-  | 'gk_saves_pct'
-  | 'gk_clean_sheets';
+export type ScatterPresetId = 'xg_xa' | 'shot_quality' | 'gk_prevented';
 
 type QuadrantKey = 'topLeft' | 'topRight' | 'bottomLeft' | 'bottomRight';
 
@@ -33,148 +28,132 @@ interface ScatterPresetConfig {
   yLabel: string;
   xShort: string;
   yShort: string;
+  /** Decimal places for the x and y figures; whole numbers when omitted. */
+  xDecimals?: number;
+  yDecimals?: number;
   yIsPercent?: boolean;
+  /** Start the y axis just under the lowest value instead of at zero. */
   zoomAxes?: boolean;
+  /** The same for the x axis, which may then run below zero. */
+  zoomX?: boolean;
+  /** Spread for whole-number axes, where many players share a spot. Off for measured values. */
+  jitter?: number;
   getX: (p: Player) => number | null;
   getY: (p: Player) => number | null;
   getRankScore: (p: Player, x: number, y: number) => number;
+  /** The third figure in a dot's card. */
+  thirdStat: (p: Player) => { label: string; value: string };
   hasReferenceLine?: boolean;
   quadrants?: QuadrantLabels;
 }
 
+/** A player needs this many non-penalty shots before their average chance means anything. */
+const MIN_SHOTS_FOR_QUALITY = 15;
+
+const whole = (n: number | null) => (n === null ? '–' : Math.round(n).toLocaleString('en-US'));
+
 export const SCATTER_PRESETS: Record<ScatterPresetId, ScatterPresetConfig> = {
-  scorers_creators: {
-    id: 'scorers_creators',
-    label: 'Scorers vs creators',
-    rankLabel: 'Goals + assists',
+  xg_xa: {
+    id: 'xg_xa',
+    label: 'Chances had vs chances made',
+    rankLabel: 'npxG + xA',
     isGK: false,
     limit: 100,
-    xLabel: 'Goals',
-    yLabel: 'Assists',
-    xShort: 'Gls',
-    yShort: 'Ast',
-    getX: (p) => p.line.goals,
-    getY: (p) => p.line.assists,
+    xLabel: 'Non-penalty expected goals (npxG)',
+    yLabel: 'Expected assists (xA)',
+    xShort: 'npxG',
+    yShort: 'xA',
+    xDecimals: 1,
+    yDecimals: 1,
+    getX: (p) => npxg(p.line),
+    getY: (p) => p.line.xa,
     getRankScore: (_p, x, y) => x + y,
+    thirdStat: (p) => ({
+      label: 'G+A',
+      value: whole((npGoals(p.line) ?? p.line.goals) + p.line.assists),
+    }),
     quadrants: {
       topLeft: 'Creators',
-      topRight: 'Complete forwards',
-      bottomLeft: 'Supporting',
-      bottomRight: 'Finishers',
+      topRight: 'Do both',
+      bottomLeft: 'Supporting cast',
+      bottomRight: 'Chance-getters',
     },
   },
-  shooting: {
-    id: 'shooting',
-    label: 'Shooting',
-    rankLabel: 'Shots + goals, penalties excluded',
+  shot_quality: {
+    id: 'shot_quality',
+    label: 'Shot quality vs shot volume',
+    rankLabel: 'npxG',
     isGK: false,
     limit: 100,
     xLabel: 'Shots (no penalties)',
-    yLabel: 'Goals (no penalties)',
-    xShort: 'Sh',
-    yShort: 'npG',
-    getX: (p) => npShots(p.line) ?? 0,
-    getY: (p) => npGoals(p.line) ?? 0,
-    getRankScore: (_p, x, y) => x + y,
-    hasReferenceLine: true,
-    quadrants: {
-      topLeft: 'Clinical',
-      topRight: 'High-volume scorers',
-      bottomLeft: 'Low volume',
-      bottomRight: 'High volume, low conv.',
-    },
-  },
-  defensive: {
-    id: 'defensive',
-    label: 'Defensive work',
-    rankLabel: 'Tackles + interceptions',
-    isGK: false,
-    limit: 100,
-    xLabel: 'Tackles',
-    yLabel: 'Interceptions',
-    xShort: 'Tkl',
-    yShort: 'Int',
-    getX: (p) => p.line.tackles ?? 0,
-    getY: (p) => p.line.interceptions ?? 0,
-    getRankScore: (_p, x, y) => x + y,
-    quadrants: {
-      topLeft: 'Ball readers',
-      topRight: 'Complete ball-winners',
-      bottomLeft: 'Positional',
-      bottomRight: 'Tacklers',
-    },
-  },
-  gk_saves_pct: {
-    id: 'gk_saves_pct',
-    label: 'Goalkeepers (saves vs save %)',
-    rankLabel: 'Saves',
-    isGK: true,
-    limit: 30,
-    xLabel: 'Saves',
-    yLabel: 'Save %',
-    xShort: 'Saves',
-    yShort: 'Save%',
+    yLabel: 'Average chance per shot (npxG per shot)',
+    xShort: 'Shots',
+    yShort: 'xG/shot',
     yIsPercent: true,
     zoomAxes: true,
-    getX: (p) => p.line.saves,
-    getY: (p) => p.line.savePct,
-    getRankScore: (p) => p.line.saves ?? 0,
+    getX: (p) => {
+      const shots = npShots(p.line);
+      return shots !== null && shots >= MIN_SHOTS_FOR_QUALITY ? shots : null;
+    },
+    getY: (p) => {
+      const shots = npShots(p.line);
+      const x = npxg(p.line);
+      return shots !== null && shots >= MIN_SHOTS_FOR_QUALITY && x !== null ? (x / shots) * 100 : null;
+    },
+    getRankScore: (p) => npxg(p.line) ?? 0,
+    thirdStat: (p) => {
+      const x = npxg(p.line);
+      return { label: 'npxG', value: x === null ? '–' : x.toFixed(1) };
+    },
     quadrants: {
-      topLeft: 'Selective stoppers',
-      topRight: 'High-volume wall',
-      bottomLeft: 'Quiet load',
-      bottomRight: 'Under siege',
+      topLeft: 'Picky shooters',
+      topRight: 'Volume and quality',
+      bottomLeft: 'Few shots, poor ones',
+      bottomRight: 'Shoot on sight',
     },
   },
-  gk_clean_sheets: {
-    id: 'gk_clean_sheets',
-    label: 'Goalkeepers (clean sheets vs save %)',
-    rankLabel: 'Saves',
+  gk_prevented: {
+    id: 'gk_prevented',
+    label: 'Goalkeepers: goals prevented vs save %',
+    rankLabel: 'shots on target faced',
     isGK: true,
-    limit: 30,
-    xLabel: 'Clean sheets',
+    limit: 40,
+    xLabel: 'Goals prevented',
     yLabel: 'Save %',
-    xShort: 'CS',
+    xShort: 'Prevented',
     yShort: 'Save%',
+    xDecimals: 1,
     yIsPercent: true,
     zoomAxes: true,
-    getX: (p) => p.line.cleanSheets,
-    getY: (p) => p.line.savePct,
-    getRankScore: (p) => p.line.saves ?? 0,
+    zoomX: true,
+    getX: (p) => (p.qualified ? p.line.goalsPrevented : null),
+    getY: (p) => (p.qualified ? p.line.savePct : null),
+    getRankScore: (p) => (p.line.saves ?? 0) + (p.line.goalsConceded ?? 0),
+    thirdStat: (p) => ({ label: 'Saves', value: whole(p.line.saves) }),
     quadrants: {
-      topLeft: 'Shot-stoppers',
-      topRight: 'Shutout walls',
-      bottomLeft: 'Exposed',
-      bottomRight: 'Protected by defense',
+      topLeft: 'Saving the easy ones',
+      topRight: 'Shot-stoppers',
+      bottomLeft: 'Struggling',
+      bottomRight: 'Beaten only by the best',
     },
   },
 };
 
 const PRESET_OPTIONS: SelectOption<ScatterPresetId>[] = [
   {
-    value: 'scorers_creators',
-    label: 'Scorers vs creators',
-    description: 'Goals vs assists',
+    value: 'xg_xa',
+    label: 'Chances had vs made',
+    description: 'npxG vs expected assists',
   },
   {
-    value: 'shooting',
-    label: 'Shooting',
-    description: 'Shots vs goals',
+    value: 'shot_quality',
+    label: 'Shot quality vs volume',
+    description: 'npxG per shot vs shots',
   },
   {
-    value: 'defensive',
-    label: 'Defensive work',
-    description: 'Tackles won vs interceptions',
-  },
-  {
-    value: 'gk_saves_pct',
-    label: 'Goalkeepers · Saves',
-    description: 'Saves vs save %',
-  },
-  {
-    value: 'gk_clean_sheets',
-    label: 'Goalkeepers · Clean sheets',
-    description: 'Clean sheets vs save %',
+    value: 'gk_prevented',
+    label: 'Goalkeepers',
+    description: 'Goals prevented vs save %',
   },
 ];
 
@@ -412,10 +391,11 @@ export function ScatterPlot({
       maxY = 10;
     }
 
-    const useZoomX = Boolean(config.zoomAxes && preset === 'gk_saves_pct' && ranked.length > 1);
+    const useZoomX = Boolean(config.zoomX && ranked.length > 1);
     const useZoomY = Boolean(config.zoomAxes && ranked.length > 1);
 
-    const xLo = useZoomX ? Math.max(0, Math.floor(minX - 2)) : 0;
+    // A zoomed x axis starts just under the lowest value, below zero when the measure goes there.
+    const xLo = useZoomX ? Math.floor(minX - 1) : 0;
     const xHi = Math.max(xLo + 4, Math.ceil(maxX * (useZoomX ? 1.04 : 1.08)));
 
     const yLo = useZoomY ? Math.max(0, Math.floor(minY - 3)) : 0;
@@ -438,10 +418,11 @@ export function ScatterPlot({
     const ySpan = Math.max(1, yDomMax - yDomMin);
 
     const pts: PlotPoint[] = ranked.map(({ player, rawX, rawY, rankScore }) => {
-      // Independent uncorrelated ±0.15 jitter on both axes, seeded per player
+      // Independent uncorrelated jitter on both axes, seeded per player; none for measured values
       const [u1, u2] = seededUnitPair(player.id);
-      const jx = (u1 * 2 - 1) * 0.15;
-      const jy = (u2 * 2 - 1) * 0.15;
+      const spread = config.jitter ?? 0;
+      const jx = (u1 * 2 - 1) * spread;
+      const jy = (u2 * 2 - 1) * spread;
 
       const plotX = Math.max(xDomMin, Math.min(xDomMax, rawX + jx));
       const plotY = Math.max(
@@ -702,40 +683,12 @@ export function ScatterPlot({
     onToggleCompare(player);
   };
 
-  const formatStatVal = (val: number, isPercent?: boolean) =>
-    isPercent ? `${val.toFixed(1)}%` : Math.round(val).toLocaleString('en-US');
-
-  const getThirdTooltipStat = (pt: PlotPoint): { label: string; value: string } => {
-    if (config.isGK) {
-      if (preset === 'gk_saves_pct') {
-        return {
-          label: 'CS',
-          value: (pt.player.line.cleanSheets ?? 0).toLocaleString('en-US'),
-        };
-      }
-      return {
-        label: 'Saves',
-        value: (pt.player.line.saves ?? 0).toLocaleString('en-US'),
-      };
-    }
-    if (preset === 'scorers_creators') {
-      return {
-        label: 'Sh',
-        value: (pt.player.line.shots ?? 0).toLocaleString('en-US'),
-      };
-    }
-    if (preset === 'shooting') {
-      // Conversion without penalties: the same goals and shots the chart plots.
-      return {
-        label: 'Conv',
-        value: pt.rawX > 0 ? `${((pt.rawY / pt.rawX) * 100).toFixed(0)}%` : '—',
-      };
-    }
-    return {
-      label: 'Tkl+Int',
-      value: Math.round(pt.rawX + pt.rawY).toLocaleString('en-US'),
-    };
-  };
+  const formatStatVal = (val: number, isPercent?: boolean, decimals = 0) =>
+    isPercent
+      ? `${val.toFixed(1)}%`
+      : decimals > 0
+        ? val.toFixed(decimals)
+        : Math.round(val).toLocaleString('en-US');
 
   const scopeLabel =
     points.length >= config.limit
@@ -1122,7 +1075,7 @@ export function ScatterPlot({
                   }}
                   tabIndex={0}
                   role="button"
-                  aria-label={`${pt.player.name}, ${formatShortClubName(pt.player.squad)}, ${config.xShort} ${formatStatVal(pt.rawX)}, ${config.yShort} ${formatStatVal(pt.rawY, config.yIsPercent)}. Click to compare`}
+                  aria-label={`${pt.player.name}, ${formatShortClubName(pt.player.squad)}, ${config.xShort} ${formatStatVal(pt.rawX, false, config.xDecimals)}, ${config.yShort} ${formatStatVal(pt.rawY, config.yIsPercent, config.yDecimals)}. Click to compare`}
                   className="cursor-pointer focus:outline-none"
                 >
                   {/* Invisible hit area for tap & hover */}
@@ -1213,19 +1166,19 @@ export function ScatterPlot({
             </div>
 
             {(() => {
-              const third = getThirdTooltipStat(hoveredPoint);
+              const third = config.thirdStat(hoveredPoint.player);
               return (
                 <div className="mt-2 pt-2 border-t border-line grid grid-cols-3 gap-2 text-meta tabular-nums">
                   <div>
                     <div className="text-ink-4">{config.xShort}</div>
                     <div className="text-ink font-medium">
-                      {formatStatVal(hoveredPoint.rawX)}
+                      {formatStatVal(hoveredPoint.rawX, false, config.xDecimals)}
                     </div>
                   </div>
                   <div>
                     <div className="text-ink-4">{config.yShort}</div>
                     <div className="text-ink font-medium">
-                      {formatStatVal(hoveredPoint.rawY, config.yIsPercent)}
+                      {formatStatVal(hoveredPoint.rawY, config.yIsPercent, config.yDecimals)}
                     </div>
                   </div>
                   <div className="text-right">
@@ -1258,13 +1211,13 @@ export function ScatterPlot({
             <div>
               <dt className="text-meta text-ink-4">{config.xShort}</dt>
               <dd className="text-xs font-medium text-ink">
-                {formatStatVal(config.getX(tapped) ?? 0)}
+                {formatStatVal(config.getX(tapped) ?? 0, false, config.xDecimals)}
               </dd>
             </div>
             <div>
               <dt className="text-meta text-ink-4">{config.yShort}</dt>
               <dd className="text-xs font-medium text-ink">
-                {formatStatVal(config.getY(tapped) ?? 0, config.yIsPercent)}
+                {formatStatVal(config.getY(tapped) ?? 0, config.yIsPercent, config.yDecimals)}
               </dd>
             </div>
           </dl>
