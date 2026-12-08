@@ -9,19 +9,29 @@ import {
 import { formatShortClubName } from '../lib/clubs';
 import { GROUP_NAME, VS_SECTIONS, radarLabel, vsSectionOf } from '../lib/metrics';
 import { posterFields } from '../lib/poster';
-import { METRICS_BY_ID, RADAR_BY_GROUP, percentileIn } from '../lib/stats';
-import { referencePoolLabel, scoreMatchup } from '../services/playerRepository';
-import type { Player, StatMode } from '../types/player';
+import { METRICS_BY_ID, RADAR_BY_GROUP, formatValue, per90, percentileIn } from '../lib/stats';
+import {
+  referencePoolLabel,
+  scoreMatchup,
+  sharedScopeKinds,
+  viewForKind,
+} from '../services/playerRepository';
+import type { Player, ScopeKind, StatMode } from '../types/player';
 import { getMinutesBreakdown } from '../lib/minutes';
 import { ClubBadge } from './ClubBadge';
 import { PlayerAvatar } from './PlayerAvatar';
 import { CopyLinkButton, PosterCrest, PosterCutout, useCountUp } from './Poster';
 import { RadarPlot, type RadarAxisPoint } from './RadarPlot';
+import { Segmented } from './Segmented';
 
 interface VsViewProps {
   allPlayers: Player[];
+  /** Default views; the competition is chosen with `scope`. */
   playerA: Player;
   playerB: Player | null;
+  /** League, Champions League or all competitions. */
+  scope: ScopeKind;
+  onSelectScope: (scope: ScopeKind) => void;
   onSelectPlayerA: (player: Player) => void;
   onSelectPlayerB: (player: Player) => void;
   onOpenProfile: (player: Player) => void;
@@ -29,7 +39,98 @@ interface VsViewProps {
 }
 
 interface VsMatchupProps extends Omit<VsViewProps, 'playerB'> {
+  /** Both players as views of the chosen competition. */
   playerB: Player;
+  /** Competitions both players have numbers in. */
+  sharedScopes: ScopeKind[];
+}
+
+interface VsStatRowProps {
+  label: string;
+  note?: string;
+  formattedA: string;
+  formattedB: string;
+  widthA: number;
+  widthB: number;
+  lead: 'A' | 'B' | 'none';
+}
+
+/** One comparison row: label in the middle, a value and a bar on each side. */
+function VsStatRow({ label, note, formattedA, formattedB, widthA, widthB, lead }: VsStatRowProps) {
+  const aWins = lead === 'A';
+  const bWins = lead === 'B';
+  // Hue is the side (A yellow, B blue); the lead shows as strength.
+  const barColorA = aWins ? 'bg-signal' : 'bg-signal opacity-35';
+  const barColorB = bWins ? 'bg-rival' : 'bg-rival opacity-35';
+  const valColorA = aWins ? 'text-ink font-medium' : 'text-ink-3';
+  const valColorB = bWins ? 'text-ink font-medium' : 'text-ink-3';
+
+  return (
+    <div className="w-full min-h-[56px] px-1 py-2.5 flex flex-col justify-center gap-1.5 md:min-h-0 md:px-2 md:grid md:grid-cols-[66px_1fr_168px_1fr_66px] md:items-center md:gap-3">
+      {/* Centered Plain Metric Label (line 1 on mobile, center col on md+) */}
+      <div className="text-center px-1 min-w-0 md:order-3">
+        <div className="text-xs font-medium leading-snug text-ink">{label}</div>
+        {note && <div className="text-meta leading-snug text-ink-4">{note}</div>}
+      </div>
+
+      {/* Line 2 on mobile: left value, left bar, right bar, right value (md:contents flattens into 5-col grid) */}
+      <div className="flex items-center gap-1.5 w-full md:contents">
+        <div className={`w-10 md:w-auto shrink-0 text-meta md:text-body tabular-nums md:order-1 ${valColorA}`}>
+          {formattedA}
+        </div>
+
+        {/* Player A Bar (grows right-to-left) */}
+        <div className="flex-1 min-w-[100px] md:min-w-0 flex justify-end md:order-2">
+          <div className="w-full h-2 bg-raised rounded-l-full flex justify-end overflow-hidden">
+            {widthA > 0 && (
+              <div className={`h-full rounded-l-full ${barColorA}`} style={{ width: `${Math.max(4, widthA)}%` }} />
+            )}
+          </div>
+        </div>
+
+        {/* Player B Bar (grows left-to-right) */}
+        <div className="flex-1 min-w-[100px] md:min-w-0 flex justify-start md:order-4">
+          <div className="w-full h-2 bg-raised rounded-r-full flex justify-start overflow-hidden">
+            {widthB > 0 && (
+              <div className={`h-full rounded-r-full ${barColorB}`} style={{ width: `${Math.max(4, widthB)}%` }} />
+            )}
+          </div>
+        </div>
+
+        <div className={`w-10 md:w-auto shrink-0 text-right text-meta md:text-body tabular-nums md:order-5 ${valColorB}`}>
+          {formattedB}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** A plain, unscored row for the all-competitions comparison. */
+function basicRow(
+  label: string,
+  a: number | null,
+  b: number | null,
+  format: 'integer' | 'decimal2',
+  opts: { note?: string; lead?: boolean } = {}
+): VsStatRowProps & { id: string } {
+  const max = Math.max(a ?? 0, b ?? 0);
+  const width = (v: number | null) => (v === null || max <= 0 ? 0 : (v / max) * 100);
+  const lead = opts.lead === false || a === null || b === null || a === b ? 'none' : a > b ? 'A' : 'B';
+  return {
+    id: label,
+    label,
+    note: opts.note,
+    formattedA: formatValue(a, format),
+    formattedB: formatValue(b, format),
+    widthA: width(a),
+    widthB: width(b),
+    lead,
+  };
+}
+
+/** Goals plus assists per 90, once there are enough minutes for it to mean something. */
+function gaPer90(player: Player): number | null {
+  return player.minutes >= 270 ? per90(player.line.goals + player.line.assists, player.minutes) : null;
 }
 
 const POPOVER_VIEWPORT_MARGIN = 16;
@@ -38,11 +139,16 @@ function VsMatchupView({
   allPlayers,
   playerA,
   playerB,
+  scope,
+  sharedScopes,
+  onSelectScope,
   onSelectPlayerA,
   onSelectPlayerB,
   onOpenProfile,
   onExportCard,
 }: VsMatchupProps) {
+  // All competitions has goals, assists and ratings only: shown side by side, never scored.
+  const scored = scope !== 'all';
   // Per 90 is the fair default; Totals only changes the figures shown, never who wins a round.
   const [mode, setMode] = useState<StatMode>('per90');
   const [activePopover, setActivePopover] = useState<'stats' | 'radar' | null>(null);
@@ -142,16 +248,55 @@ function VsMatchupView({
     [playerA, playerB, pool]
   );
 
-  const rows = useMemo(
-    () => buildVsRows(playerA, playerB, result, mode),
-    [playerA, playerB, result, mode]
+  // FotMob publishes fewer Champions League stats; a round neither player has a number for is
+  // left out there instead of being listed as void.
+  const unpublished = useMemo(
+    () =>
+      new Set(
+        scope === 'ucl'
+          ? result.rounds.filter((r) => r.a === null && r.b === null).map((r) => r.metric.id)
+          : []
+      ),
+    [result, scope]
   );
+  const rows = useMemo(
+    () => buildVsRows(playerA, playerB, result, mode).filter((row) => !unpublished.has(row.metric.id)),
+    [playerA, playerB, result, mode, unpublished]
+  );
+  const voidShown = score.voided - unpublished.size;
+
+  // The unscored all-competitions comparison.
+  const basicSections = useMemo(() => {
+    const a = playerA;
+    const b = playerB;
+    const season = [
+      basicRow('Games', a.line.apps, b.line.apps, 'integer', { lead: false }),
+      basicRow('Minutes', a.minutes, b.minutes, 'integer', { lead: false }),
+      basicRow('Goals', a.line.goals, b.line.goals, 'integer'),
+      basicRow('Assists', a.line.assists, b.line.assists, 'integer'),
+      basicRow('Goals + assists per 90', gaPer90(a), gaPer90(b), 'decimal2'),
+      basicRow('Average rating', a.line.rating, b.line.rating, 'decimal2'),
+      basicRow('Player of the match', a.allx?.potm ?? null, b.allx?.potm ?? null, 'integer'),
+    ];
+    const form =
+      a.form5 && b.form5
+        ? [
+            basicRow('Goals', a.form5.goals, b.form5.goals, 'integer'),
+            basicRow('Assists', a.form5.assists, b.form5.assists, 'integer'),
+            basicRow('Average rating', a.form5.avgRating, b.form5.avgRating, 'decimal2'),
+          ]
+        : [];
+    return [
+      { id: 'season', title: 'Season, all competitions', rows: season },
+      { id: 'form', title: 'Last 5 club matches', rows: form },
+    ].filter((sec) => sec.rows.length > 0);
+  }, [playerA, playerB]);
 
   const [fieldA, fieldB] = useMemo(
     () => posterFields(playerA.squad, playerB.squad),
     [playerA.squad, playerB.squad]
   );
-  const matchupKey = `${playerA.id}|${playerB.id}`;
+  const matchupKey = `${playerA.id}|${playerB.id}|${scope}`;
   const shownA = useCountUp(score.a, matchupKey);
   const shownB = useCountUp(score.b, matchupKey);
 
@@ -170,19 +315,22 @@ function VsMatchupView({
       playerA.roleGroup === playerB.roleGroup
         ? RADAR_BY_GROUP[playerA.roleGroup]
         : result.rounds.map((r) => r.metric.id);
-    return ids.map((id) => {
-      const def = METRICS_BY_ID[id];
-      return {
-        id,
-        shortLabel: def.short,
-        label: radarLabel(def),
-        pctA: percentileIn(pool, id, playerA.ctx),
-        valA: '',
-        pctB: percentileIn(pool, id, playerB.ctx),
-        valB: '',
-      };
-    });
-  }, [playerA, playerB, result, pool]);
+    return ids
+      .filter((id) => !unpublished.has(id))
+      .map((id) => {
+        const def = METRICS_BY_ID[id];
+        return {
+          id,
+          shortLabel: def.short,
+          label: radarLabel(def),
+          pctA: percentileIn(pool, id, playerA.ctx),
+          valA: '',
+          pctB: percentileIn(pool, id, playerB.ctx),
+          valB: '',
+        };
+      })
+      .filter((pt) => scope !== 'ucl' || pt.pctA !== null || pt.pctB !== null);
+  }, [playerA, playerB, result, pool, unpublished, scope]);
 
   const exportRadarAxes: VsRadarAxis[] = useMemo(
     () =>
@@ -212,9 +360,42 @@ function VsMatchupView({
   );
 
   // Who is still under the minutes bar, for the early-read note.
-  const lowSample = [playerA, playerB].filter((p) => !p.qualified);
+  const lowSample = scored ? [playerA, playerB].filter((p) => !p.qualified) : [];
 
-  const statsExplanation = (
+  const sameLeague = playerA.leagueId === playerB.leagueId;
+  const scopeOptions = [
+    {
+      value: 'league' as const,
+      // Named when both play in the same covered league; otherwise each player's own league.
+      label: sameLeague && sharedScopes.includes('league') ? playerA.league : 'League',
+      disabled: !sharedScopes.includes('league'),
+      title: sharedScopes.includes('league') ? undefined : 'Both players need league minutes in a covered league',
+    },
+    {
+      value: 'ucl' as const,
+      label: 'Champions League',
+      disabled: !sharedScopes.includes('ucl'),
+      title: sharedScopes.includes('ucl') ? undefined : 'Both players need Champions League minutes this season',
+    },
+    {
+      value: 'all' as const,
+      label: 'All comps',
+      disabled: !sharedScopes.includes('all'),
+    },
+  ];
+
+  const statsExplanation = !scored ? (
+    <>
+      <p className="text-xs leading-relaxed text-ink-2">
+        Season totals across every club match: league, cups and Europe. Friendlies and
+        internationals are left out.
+      </p>
+      <p className="text-xs leading-relaxed text-ink-2 mt-2">
+        This view is not scored. FotMob&apos;s match logs carry goals, assists, cards and ratings,
+        with no xG, passing or defensive numbers, so there is nothing fair to decide rounds on.
+      </p>
+    </>
+  ) : (
     <>
       <p className="text-xs leading-relaxed text-ink-2">
         Each row is one round, and each round is one skill. Rounds are decided on per-90 values
@@ -289,6 +470,7 @@ function VsMatchupView({
               The seam itself is the divider, so the numbers lean with it and
               take the colour that reads on their own field. A rim in the field's
               colour keeps the digits clear where a crest runs behind them. */}
+          {scored && (
           <div
             role="img"
             aria-label={`Rounds won out of ${decided}: ${playerA.lastName} ${score.a}, ${playerB.lastName} ${score.b}`}
@@ -299,6 +481,7 @@ function VsMatchupView({
             <span className="text-right" style={{ color: fieldA.ink, WebkitTextStroke: `0.11em ${fieldA.fill}`, paintOrder: 'stroke fill' }}>{shownA}</span>
             <span className="text-left" style={{ color: fieldB.ink, WebkitTextStroke: `0.11em ${fieldB.fill}`, paintOrder: 'stroke fill' }}>{shownB}</span>
           </div>
+          )}
 
           {/* Black band with the names */}
           <div className="absolute inset-x-0 bottom-0 h-[76px] sm:h-[100px] bg-canvas" />
@@ -364,14 +547,37 @@ function VsMatchupView({
         {/* The result, and the two ways to pass it on */}
         <div className="border-t border-line px-4 sm:px-6 py-4 sm:py-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div className="min-w-0 text-center md:text-left">
-            <p className="font-editorial text-figure min-[430px]:text-name leading-[0.95] text-signal">
-              {verdict.headline}
-            </p>
-            <p className="mt-2 text-body text-ink-2 leading-snug">{verdict.line}</p>
-            <p className="mt-1 text-xs text-ink-4">
-              {verdict.detail}
-              {score.voided > 0 && `, ${score.voided} void`}
-            </p>
+            <div className="mb-3.5 flex justify-center md:justify-start">
+              <Segmented
+                ariaLabel="Competition"
+                value={scope}
+                onChange={onSelectScope}
+                options={scopeOptions}
+              />
+            </div>
+            {scored ? (
+              <>
+                <p className="font-editorial text-figure min-[430px]:text-name leading-[0.95] text-signal">
+                  {verdict.headline}
+                </p>
+                <p className="mt-2 text-body text-ink-2 leading-snug">{verdict.line}</p>
+                <p className="mt-1 text-xs text-ink-4">
+                  {scope === 'ucl' && 'Champions League · '}
+                  {verdict.detail}
+                  {voidShown > 0 && `, ${voidShown} void`}
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="font-editorial text-figure min-[430px]:text-name leading-[0.95] text-ink">
+                  All competitions
+                </p>
+                <p className="mt-2 text-body text-ink-2 leading-snug">
+                  Goals, assists and ratings across every club match, side by side.
+                </p>
+                <p className="mt-1 text-xs text-ink-4">Not scored: there is no xG in all competitions.</p>
+              </>
+            )}
             {lowSample.length > 0 && (
               <p className="mt-2 inline-flex flex-wrap items-center justify-center md:justify-start gap-x-2 gap-y-1 text-xs text-ink-3">
                 <span className="inline-flex items-center h-5 px-2 rounded-full border border-line-strong text-meta font-medium text-ink-2">
@@ -386,15 +592,17 @@ function VsMatchupView({
             )}
           </div>
           <div className="flex items-center justify-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={openShare}
-              aria-label="Share this result"
-              title="Share this result"
-              className="inline-flex items-center justify-center size-11 shrink-0 text-signal-ink bg-ink hover:bg-white rounded-lg transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
-            >
-              <Share className="w-[18px] h-[18px]" strokeWidth={2} />
-            </button>
+            {scored && (
+              <button
+                type="button"
+                onClick={openShare}
+                aria-label="Share this result"
+                title="Share this result"
+                className="inline-flex items-center justify-center size-11 shrink-0 text-signal-ink bg-ink hover:bg-white rounded-lg transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
+              >
+                <Share className="w-[18px] h-[18px]" strokeWidth={2} />
+              </button>
+            )}
             <CopyLinkButton />
           </div>
         </div>
@@ -409,7 +617,7 @@ function VsMatchupView({
       {/* Main Comparison Card + Dual Radar Overlay (Mobile order: Comparison card -> Radar) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start min-w-0">
         {/* Head-to-Head Comparison Card */}
-        <div className="lg:col-span-7 bg-surface border border-line rounded-2xl py-5 sm:py-6 px-2 sm:px-4 min-w-0">
+        <div className={`${scored ? 'lg:col-span-7' : 'lg:col-span-12'} bg-surface border border-line rounded-2xl py-5 sm:py-6 px-2 sm:px-4 min-w-0`}>
           {/* Card Header with "?" Popover + Totals / Per 90 Toggle */}
           <div className="px-2 pb-4 border-b border-line flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-1 sm:gap-2">
@@ -435,6 +643,7 @@ function VsMatchupView({
 
             {/* Totals / Per 90 Toggle */}
             <div
+              hidden={!scored}
               className="inline-flex items-center gap-1 p-1 bg-sunken border border-line rounded-lg h-11 sm:h-9 shrink-0"
               role="group"
               aria-label="Comparison stat display mode"
@@ -464,8 +673,26 @@ function VsMatchupView({
             </div>
           </div>
 
+          {/* All competitions: plain rows, nothing scored */}
+          {!scored && (
+            <div className="divide-y divide-line">
+              {basicSections.map((sec) => (
+                <div key={sec.id} className="py-4 first:pt-3 last:pb-1">
+                  <div className="px-2 pb-2">
+                    <h3 className="label-quiet text-ink-4">{sec.title}</h3>
+                  </div>
+                  <div>
+                    {sec.rows.map(({ id, ...row }) => (
+                      <VsStatRow key={id} {...row} />
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
           {/* Grouped Stat Sections (identical non-interactive rows) */}
-          <div className="divide-y divide-line">
+          <div className="divide-y divide-line" hidden={!scored}>
             {groupedSections.map((sec) => (
               <div key={sec.id} className="py-4 first:pt-3 last:pb-1">
                 <div className="px-2 pb-2 flex flex-wrap items-baseline justify-between gap-2">
@@ -476,80 +703,26 @@ function VsMatchupView({
                 </div>
 
                 <div>
-                  {sec.rows.map((row) => {
-                    const aWins = row.winner === 'A';
-                    const bWins = row.winner === 'B';
-
-                    // Hue is the side (A yellow, B blue); the lead shows as strength.
-                    const barColorA = aWins ? 'bg-signal' : 'bg-signal opacity-35';
-                    const barColorB = bWins ? 'bg-rival' : 'bg-rival opacity-35';
-                    const valColorA = aWins ? 'text-ink font-medium' : 'text-ink-3';
-                    const valColorB = bWins ? 'text-ink font-medium' : 'text-ink-3';
-
-                    return (
-                      <div
-                        key={row.metric.id}
-                        className="w-full min-h-[56px] px-1 py-2.5 flex flex-col justify-center gap-1.5 md:min-h-0 md:px-2 md:grid md:grid-cols-[66px_1fr_168px_1fr_66px] md:items-center md:gap-3"
-                      >
-                        {/* Centered Plain Metric Label (line 1 on mobile, center col on md+) */}
-                        <div className="text-center px-1 min-w-0 md:order-3">
-                          <div className="text-xs font-medium leading-snug text-ink">
-                            {row.plainLabel}
-                          </div>
-                          {(row.outcome === 'draw' || row.outcome === 'void' || row.metric.lowerIsBetter) && (
-                            <div className="text-meta leading-snug text-ink-4">
-                              {row.outcome === 'draw'
-                                ? 'Too close to call'
-                                : row.outcome === 'void'
-                                  ? 'Not enough data'
-                                  : 'Fewer is better'}
-                            </div>
-                          )}
-                        </div>
-
-                        {/* Line 2 on mobile: left value, left bar, right bar, right value (md:contents flattens into 5-col grid) */}
-                        <div className="flex items-center gap-1.5 w-full md:contents">
-                          {/* Player A Value */}
-                          <div
-                            className={`w-10 md:w-auto shrink-0 text-meta md:text-body tabular-nums md:order-1 ${valColorA}`}
-                          >
-                            {row.formattedA}
-                          </div>
-
-                          {/* Player A Bar (grows right-to-left) */}
-                          <div className="flex-1 min-w-[100px] md:min-w-0 flex justify-end md:order-2">
-                            <div className="w-full h-2 bg-raised rounded-l-full flex justify-end overflow-hidden">
-                              {row.widthA > 0 && (
-                                <div
-                                  className={`h-full rounded-l-full ${barColorA}`}
-                                  style={{ width: `${Math.max(4, row.widthA)}%` }}
-                                />
-                              )}
-                            </div>
-                          </div>
-
-                          {/* Player B Bar (grows left-to-right) */}
-                          <div className="flex-1 min-w-[100px] md:min-w-0 flex justify-start md:order-4">
-                            <div className="w-full h-2 bg-raised rounded-r-full flex justify-start overflow-hidden">
-                              {row.widthB > 0 && (
-                                <div
-                                  className={`h-full rounded-r-full ${barColorB}`}
-                                  style={{ width: `${Math.max(4, row.widthB)}%` }}
-                                />
-                              )}
-                            </div>
-                          </div>
-
-                          {/* Player B Value */}
-                          <div
-                            className={`w-10 md:w-auto shrink-0 text-right text-meta md:text-body tabular-nums md:order-5 ${valColorB}`}
-                          >
-                            {row.formattedB}
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
+                  {sec.rows.map((row) => (
+                    <VsStatRow
+                      key={row.metric.id}
+                      label={row.plainLabel}
+                      note={
+                        row.outcome === 'draw'
+                          ? 'Too close to call'
+                          : row.outcome === 'void'
+                            ? 'Not enough data'
+                            : row.metric.lowerIsBetter
+                              ? 'Fewer is better'
+                              : undefined
+                      }
+                      formattedA={row.formattedA}
+                      formattedB={row.formattedB}
+                      widthA={row.widthA}
+                      widthB={row.widthB}
+                      lead={row.winner}
+                    />
+                  ))}
                 </div>
               </div>
             ))}
@@ -557,23 +730,40 @@ function VsMatchupView({
 
           {/* What the rounds were ranked against, and any caveats */}
           <div className="mx-2 mt-3 pt-3 border-t border-line text-xs text-ink-3 space-y-1">
-            <p>
-              Rounds ranked among {pool.size.toLocaleString('en-US')} {poolLabel}.
-            </p>
-            {verdict.crossPosition && (
+            {!scored && (
+              <p>
+                Club matches in every competition; friendlies and internationals are left out.
+                {(playerA.allx?.truncated || playerB.allx?.truncated) &&
+                  ' FotMob caps the match log, so early-season matches may be missing.'}
+              </p>
+            )}
+            {scored && (
+              <p>
+                Rounds ranked among {pool.size.toLocaleString('en-US')} {poolLabel}.
+              </p>
+            )}
+            {scope === 'ucl' && unpublished.size > 0 && (
+              <p>
+                Champions League · {decided} {decided === 1 ? 'round' : 'rounds'}. FotMob publishes
+                fewer Champions League stats, so {unpublished.size}{' '}
+                {unpublished.size === 1 ? 'round is' : 'rounds are'} left out.
+              </p>
+            )}
+            {scored && verdict.crossPosition && (
               <p>
                 Different positions: {playerA.lastName} ({GROUP_NAME[playerA.roleGroup].toLowerCase()}) vs{' '}
                 {playerB.lastName} ({GROUP_NAME[playerB.roleGroup].toLowerCase()}), judged on the
                 skills both are measured on.
               </p>
             )}
-            {playerA.leagueId !== playerB.leagueId && (verdict.crossLeague || playerA.leagueTier === 'other') && (
+            {scope === 'league' && playerA.leagueId !== playerB.leagueId && (verdict.crossLeague || playerA.leagueTier === 'other') && (
               <p>Different leagues: the numbers are not adjusted for league strength.</p>
             )}
           </div>
         </div>
 
         {/* Dual Profile Overlay Radar */}
+        {scored && radarPoints.length >= 3 && (
         <div className="lg:col-span-5 lg:sticky lg:top-20 bg-surface border border-line rounded-2xl p-4 sm:p-6 flex flex-col justify-between min-w-0">
           <div className="pb-3 border-b border-line mb-3 flex items-center justify-between gap-3">
             <h2 className="text-title font-medium text-ink">Dual profile overlay</h2>
@@ -605,6 +795,7 @@ function VsMatchupView({
             showLegend
           />
         </div>
+        )}
       </div>
 
       {/* Portal Popover / Mobile Centered Modal for "?" Explanations */}
@@ -699,7 +890,15 @@ export function VsView(props: VsViewProps) {
     if (compatible) onSelectPlayerB(compatible);
   }, [mismatched, playerA, allPlayers, onSelectPlayerB]);
 
-  if (!playerB || mismatched) {
+  // Both players in the chosen competition. App resolves `scope` to one both players have.
+  const viewA = (playerB && viewForKind(playerA, props.scope)) || playerA;
+  const viewB = playerB ? (viewForKind(playerB, props.scope) ?? playerB) : null;
+  const sharedScopes = useMemo(
+    () => (playerB ? sharedScopeKinds(playerA, playerB) : []),
+    [playerA, playerB]
+  );
+
+  if (!playerB || !viewB || mismatched) {
     return (
       <VsOpponentPicker
         allPlayers={props.allPlayers}
@@ -711,7 +910,7 @@ export function VsView(props: VsViewProps) {
     );
   }
 
-  return <VsMatchupView {...props} playerB={playerB} />;
+  return <VsMatchupView {...props} playerA={viewA} playerB={viewB} sharedScopes={sharedScopes} />;
 }
 
 /**

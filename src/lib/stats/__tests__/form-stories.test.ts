@@ -35,6 +35,20 @@ function match(over: Partial<MatchLogEntry>): MatchLogEntry {
 }
 
 describe('computeForm', () => {
+  it('leaves internationals out unless they are asked for', () => {
+    const log = [
+      match({ date: '2026-11-15T19:00:00Z', teamId: 6720, compName: 'UEFA Nations League A', intl: true, goals: 2 }),
+      match({ date: '2026-11-08T19:00:00Z', goals: 1 }),
+      match({ date: '2026-11-01T19:00:00Z', goals: 0 }),
+    ];
+    const club = computeForm(log, 5, { seasonStart: SEASON });
+    expect(club.matches).toBe(2);
+    expect(club.goals).toBe(1);
+    const all = computeForm(log, 5, { seasonStart: SEASON, includeInternational: true });
+    expect(all.matches).toBe(3);
+    expect(all.goals).toBe(3);
+  });
+
   it('uses the most recent club matches from the real log', () => {
     const log = matchLogFromRecent(yamal.recentMatches as never);
     const form = computeForm(log, 5, { seasonStart: SEASON, clubTeamId: BARCA });

@@ -22,6 +22,8 @@ export function countsAsMatch(m: MatchLogEntry, filter: MatchFilter): boolean {
   if (!m.played || m.onBench || m.minutes <= 0) return false;
   if (FRIENDLY.test(m.compName)) return false;
   if (!m.date || m.date < filter.seasonStart) return false;
+  // National-team matches only count when asked for.
+  if (m.intl && !filter.includeInternational) return false;
   if (filter.clubTeamId != null && !filter.includeInternational && m.teamId !== filter.clubTeamId) {
     return false;
   }

@@ -154,7 +154,8 @@ export function IndexView({
 
   const leagueOptions = useMemo<SelectOption<string>[]>(
     () => [
-      { value: 'ALL', label: 'All leagues' },
+      // With no league picked the page covers the big five.
+      { value: 'ALL', label: 'Top 5 leagues' },
       ...metadata.leagues.map((lg) => ({ value: lg, label: lg })),
     ],
     [metadata.leagues]

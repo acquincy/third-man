@@ -7,7 +7,9 @@ import {
   ALL_METRICS,
   BIG5_LEAGUE_IDS,
   RADAR_BY_GROUP,
+  UCL_ID,
   buildPeerPool,
+  buildVerdict,
   leagueTier,
   meetsThreshold,
   minMinutesFor,
@@ -19,6 +21,7 @@ import {
   type CompKey,
   type MatchLogEntry,
   type PeerPool,
+  type PlayerCtx,
   type PosGroup,
   type ShotEvent,
   type StatLine,
@@ -33,6 +36,8 @@ import type {
   PlayerDetail,
   PlayerDetailPayload,
   PlayerFilterOptions,
+  PlayerIndexEntry,
+  ScopeKind,
   TeamMeta,
 } from '../types/player';
 
@@ -40,16 +45,37 @@ import type {
  * The app's only data source: the static FotMob build in /data/{season}/ (see
  * docs/data-pipeline.md). index.json holds every player and is loaded once; a player's match
  * log and shots are fetched on demand from players/{id}.json.
+ *
+ * A Player object is one player in one competition. dataset.players holds everybody's default
+ * view (their league, or the Champions League when they have no league line); viewIn() gives
+ * the same player in another competition.
  */
 
 const SEASON_DIR = '2026-27';
 const SEASON_LABEL = '2026/27';
 const DATA_ROOT = `/data/${SEASON_DIR}`;
+const UCL_KEY = String(UCL_ID);
+/** Leagues outside the big five, in the order the filters list them. */
+const OTHER_LEAGUE_ORDER: readonly number[] = [61, 57, 536, 130];
 
 /** Every catalog metric is ranked, so the profile can show a percentile wherever one exists. */
 const POOL_METRIC_IDS = ALL_METRICS.map((m) => m.id);
 
+/** One player's identity and every competition line they have. */
+interface Person {
+  entry: PlayerIndexEntry;
+  id: string;
+  firstName: string;
+  lastName: string;
+  shortName: string;
+  age: number | null;
+  lines: Partial<Record<CompKey, StatLine>>;
+  defaultComp: CompKey;
+  scopes: CompKey[];
+}
+
 export interface Dataset {
+  /** Everybody's default view. */
   players: Player[];
   byId: Map<string, Player>;
   comps: Record<string, CompMeta>;
@@ -57,8 +83,16 @@ export interface Dataset {
   generatedAt: string;
 }
 
+interface Store extends Dataset {
+  people: Map<string, Person>;
+  /** Views by "id|comp", built on first use. */
+  views: Map<string, Player>;
+  /** Everybody with a line in a competition. */
+  byComp: Map<CompKey, Player[]>;
+}
+
 let datasetPromise: Promise<Dataset> | null = null;
-let dataset: Dataset | null = null;
+let store: Store | null = null;
 
 function unpackLine(cols: IndexPayload['statCols'], row: PackedStatLine, comp: CompKey): StatLine {
   const line: Record<string, unknown> = { comp };
@@ -88,76 +122,145 @@ function shortNameOf(name: string, lastName: string): string {
   return lastName;
 }
 
-function buildDataset(index: IndexPayload): Dataset {
+// ---- Competitions -------------------------------------------------------------------------
+
+export function scopeKindOf(comp: CompKey): ScopeKind {
+  return comp === 'ucl' ? 'ucl' : comp === 'all' ? 'all' : 'league';
+}
+
+function leagueIdOf(comp: CompKey): number | null {
+  return comp.startsWith('league:') ? Number(comp.slice('league:'.length)) : null;
+}
+
+/** "LaLiga", "Champions League", "All competitions". */
+export function compLabelOf(comp: CompKey): string {
+  const { comps } = loaded();
+  if (comp === 'all') return 'All competitions';
+  if (comp === 'ucl') return comps[UCL_KEY]?.name ?? 'Champions League';
+  return comps[String(leagueIdOf(comp))]?.name ?? 'League';
+}
+
+function buildPerson(entry: PlayerIndexEntry, index: IndexPayload, now: Date): Person | null {
+  const lines: Partial<Record<CompKey, StatLine>> = {};
+  for (const [key, row] of Object.entries(entry.lines)) {
+    if (row) lines[key as CompKey] = unpackLine(index.statCols, row, key as CompKey);
+  }
+  const leagueKey: CompKey | null = entry.leagueId !== null ? `league:${entry.leagueId}` : null;
+  const hasLeague = leagueKey !== null && Boolean(lines[leagueKey]) && Boolean(index.comps[String(entry.leagueId)]);
+  // No league line means a club outside the covered leagues: the Champions League is all we have.
+  const defaultComp: CompKey | null = hasLeague ? leagueKey : lines.ucl ? 'ucl' : null;
+  if (!defaultComp) return null;
+
+  const otherLeagues = (Object.keys(lines) as CompKey[])
+    .filter((key) => key.startsWith('league:') && key !== defaultComp && index.comps[key.slice('league:'.length)])
+    .sort((a, b) => (lines[b]?.minutes ?? 0) - (lines[a]?.minutes ?? 0));
+  const scopes: CompKey[] = [defaultComp, ...otherLeagues];
+  if (lines.ucl && defaultComp !== 'ucl') scopes.push('ucl');
+  if (lines.all) scopes.push('all');
+
+  const { firstName, lastName } = splitPlayerName(entry.name);
+  return {
+    entry,
+    id: String(entry.id),
+    firstName,
+    lastName,
+    shortName: shortNameOf(entry.name, lastName),
+    age: ageOn(entry.birthDate, now),
+    lines,
+    defaultComp,
+    scopes,
+  };
+}
+
+function buildView(person: Person, comp: CompKey, data: Pick<Dataset, 'comps' | 'teams'>): Player | null {
+  const line = person.lines[comp];
+  if (!line) return null;
+  const { entry } = person;
+  const kind = scopeKindOf(comp);
+  const defaultLine = person.lines[person.defaultComp]!;
+
+  // The league the player is filed under: this view's own league, else their default one.
+  const homeLeagueId = leagueIdOf(kind === 'league' ? comp : person.defaultComp) ?? UCL_ID;
+  const homeLeague = data.comps[String(homeLeagueId)];
+  const compMeta =
+    kind === 'league' ? data.comps[String(homeLeagueId)] : kind === 'ucl' ? data.comps[UCL_KEY] : undefined;
+
+  // The club these minutes were played for; FotMob's "current team" can be a club outside the
+  // competition (a later transfer) or a national team. All competitions keeps the default club.
+  const clubLine = kind === 'all' ? defaultLine : line;
+  const clubId = clubLine.teamIds[0] ?? entry.teamId;
+  const team = clubId !== null ? data.teams[String(clubId)] : undefined;
+  const teamMatches = compMeta
+    ? Math.max(0, ...line.teamIds.map((id) => compMeta.teamMatches[String(id)] ?? 0))
+    : 0;
+  const poss = compMeta && clubId !== null ? (compMeta.teamPoss[String(clubId)] ?? null) : null;
+  // All competitions is never ranked, so it has no minutes bar.
+  const minMinutes = kind === 'all' ? 0 : minMinutesFor(teamMatches, kind === 'ucl' ? 'ucl' : 'league');
+
+  const ctx: PlayerCtx = {
+    id: person.id,
+    name: entry.name,
+    shortName: person.shortName,
+    pos: entry.pos,
+    leagueId: kind === 'league' ? homeLeagueId : null,
+    line,
+    poss,
+    minMinutes,
+  };
+
+  return {
+    id: person.id,
+    fotmobId: entry.id,
+    name: entry.name,
+    firstName: person.firstName,
+    lastName: person.lastName,
+    nationCode: entry.country ?? '',
+    pos: entry.pos,
+    roleGroup: entry.pos.primary,
+    comp,
+    compLabel:
+      kind === 'all' ? 'All competitions' : (compMeta?.name ?? (kind === 'ucl' ? 'Champions League' : 'League')),
+    scopes: person.scopes,
+    squad: squadNameFor(team?.name),
+    teamId: clubId,
+    league: homeLeague?.name ?? 'Champions League',
+    leagueId: homeLeagueId,
+    leagueTier: leagueTier(homeLeagueId),
+    age: person.age,
+    minutes: line.minutes,
+    matchesPlayed: line.apps,
+    teamMatches,
+    minMinutes,
+    qualified: meetsThreshold(ctx),
+    line,
+    lines: person.lines,
+    allx: entry.allx,
+    form5: entry.form5,
+    injured: entry.injured,
+    headshotUrl: headshotUrlFor(entry.id, entry.headshot),
+    ctx,
+  };
+}
+
+function buildStore(index: IndexPayload): Store {
   const now = new Date();
-  const players: Player[] = [];
   const teamColors: Record<string, string> = {};
   for (const team of Object.values(index.teams)) {
     if (team.color) teamColors[squadNameFor(team.name)] = team.color;
   }
   registerTeamColors(teamColors);
 
+  const people = new Map<string, Person>();
+  const views = new Map<string, Player>();
+  const players: Player[] = [];
   for (const entry of index.players) {
-    // Players with no league line (Champions League only) wait for the scope toggle.
-    if (entry.leagueId === null) continue;
-    const comp = index.comps[String(entry.leagueId)];
-    const leagueKey: CompKey = `league:${entry.leagueId}`;
-    if (!comp || !entry.lines[leagueKey]) continue;
-
-    const lines: Partial<Record<CompKey, StatLine>> = {};
-    for (const [key, row] of Object.entries(entry.lines)) {
-      if (row) lines[key as CompKey] = unpackLine(index.statCols, row, key as CompKey);
-    }
-    const line = lines[leagueKey]!;
-
-    // The club the league minutes were played for; FotMob's "current team" can be a club
-    // outside the league (a later transfer) or a national team.
-    const clubId = line.teamIds[0] ?? entry.teamId;
-    const team = clubId !== null ? index.teams[String(clubId)] : undefined;
-    const teamMatches = Math.max(0, ...line.teamIds.map((id) => comp.teamMatches[String(id)] ?? 0));
-    const poss = clubId !== null ? (comp.teamPoss[String(clubId)] ?? null) : null;
-    const minMinutes = minMinutesFor(teamMatches);
-
-    const { firstName, lastName } = splitPlayerName(entry.name);
-    const id = String(entry.id);
-    const ctx = {
-      id,
-      name: entry.name,
-      shortName: shortNameOf(entry.name, lastName),
-      pos: entry.pos,
-      leagueId: entry.leagueId,
-      line,
-      poss,
-      minMinutes,
-    };
-
-    players.push({
-      id,
-      fotmobId: entry.id,
-      name: entry.name,
-      firstName,
-      lastName,
-      nationCode: entry.country ?? '',
-      pos: entry.pos,
-      roleGroup: entry.pos.primary,
-      squad: squadNameFor(team?.name),
-      teamId: clubId,
-      league: comp.name,
-      leagueId: entry.leagueId,
-      leagueTier: leagueTier(entry.leagueId),
-      age: ageOn(entry.birthDate, now),
-      minutes: line.minutes,
-      matchesPlayed: line.apps,
-      teamMatches,
-      minMinutes,
-      qualified: meetsThreshold(ctx),
-      line,
-      lines,
-      form5: entry.form5,
-      injured: entry.injured,
-      headshotUrl: headshotUrlFor(entry.id, entry.headshot),
-      ctx,
-    });
+    const person = buildPerson(entry, index, now);
+    if (!person) continue;
+    const view = buildView(person, person.defaultComp, index);
+    if (!view) continue;
+    people.set(person.id, person);
+    views.set(`${person.id}|${person.defaultComp}`, view);
+    players.push(view);
   }
 
   return {
@@ -166,6 +269,9 @@ function buildDataset(index: IndexPayload): Dataset {
     comps: index.comps,
     teams: index.teams,
     generatedAt: index.generatedAt,
+    people,
+    views,
+    byComp: new Map(),
   };
 }
 
@@ -182,10 +288,10 @@ export function loadDataset(): Promise<Dataset> {
         return res.json() as Promise<IndexPayload>;
       })
       .then((index) => {
-        dataset = buildDataset(index);
+        store = buildStore(index);
         poolCache.clear();
         roleScoreCache.clear();
-        return dataset;
+        return store;
       })
       .catch((err) => {
         datasetPromise = null;
@@ -195,24 +301,102 @@ export function loadDataset(): Promise<Dataset> {
   return datasetPromise;
 }
 
-function loaded(): Dataset {
-  if (!dataset) throw new Error('Player data has not loaded yet.');
-  return dataset;
+function loaded(): Store {
+  if (!store) throw new Error('Player data has not loaded yet.');
+  return store;
 }
 
+/** A player's default view. */
 export function getPlayerById(id: string): Player | null {
   return loaded().byId.get(id) ?? null;
 }
 
+/** The default view of whichever view is passed in. */
+export function defaultViewOf(player: Player): Player {
+  return loaded().byId.get(player.id) ?? player;
+}
+
+/** The same player in another competition; null when they have no numbers there. */
+export function viewIn(player: Player, comp: CompKey): Player | null {
+  if (player.comp === comp) return player;
+  const data = loaded();
+  const key = `${player.id}|${comp}`;
+  const cached = data.views.get(key);
+  if (cached) return cached;
+  const person = data.people.get(player.id);
+  const view = person ? buildView(person, comp, data) : null;
+  if (view) data.views.set(key, view);
+  return view;
+}
+
 /**
- * Players for the home page. "All leagues" means the big five; the other leagues join the
- * filters when the scope controls arrive.
+ * The view a head-to-head uses for a kind of competition: the player's own league, the
+ * Champions League, or all competitions. Null when the player has no such line.
+ */
+export function viewForKind(player: Player, kind: ScopeKind): Player | null {
+  if (kind === 'league') {
+    const base = defaultViewOf(player);
+    return scopeKindOf(base.comp) === 'league' ? base : null;
+  }
+  return viewIn(player, kind);
+}
+
+const SCOPE_KINDS: readonly ScopeKind[] = ['league', 'ucl', 'all'];
+
+/** The kinds of competition both players have numbers in, in toggle order. */
+export function sharedScopeKinds(a: Player, b: Player): ScopeKind[] {
+  return SCOPE_KINDS.filter((kind) => viewForKind(a, kind) !== null && viewForKind(b, kind) !== null);
+}
+
+/** The scope a head-to-head opens in: the one asked for when both have it, else the first shared one. */
+export function resolveVsScope(a: Player, b: Player, wanted: ScopeKind): ScopeKind {
+  const shared = sharedScopeKinds(a, b);
+  return shared.includes(wanted) ? wanted : (shared[0] ?? 'all');
+}
+
+/** Everybody with a line in one competition, as views of that competition. */
+function viewsOf(comp: CompKey): Player[] {
+  const data = loaded();
+  let list = data.byComp.get(comp);
+  if (!list) {
+    list = [];
+    for (const base of data.players) {
+      if (!base.lines[comp]) continue;
+      const view = viewIn(base, comp);
+      if (view) list.push(view);
+    }
+    data.byComp.set(comp, list);
+  }
+  return list;
+}
+
+/** The competition a league filter option names. */
+function compKeyForLeagueName(name: string): CompKey | null {
+  const meta = Object.values(loaded().comps).find((c) => c.name === name);
+  if (!meta) return null;
+  return meta.kind === 'ucl' ? 'ucl' : `league:${meta.id}`;
+}
+
+/** When the player's season began: the form strip ignores anything earlier. */
+export function seasonStartOf(player: Player): string {
+  return loaded().comps[String(player.leagueId)]?.seasonStart ?? '2026-07-01';
+}
+
+/**
+ * Players for the home page. With no league picked that is the big five (default views);
+ * picking a league or the Champions League gives everybody's numbers in that competition.
  */
 export function getPlayers(filters: PlayerFilterOptions = {}): Player[] {
   const { roleGroup = 'ALL', league = 'ALL', squad = 'ALL', searchQuery = '' } = filters;
   const q = searchQuery.trim().toLowerCase();
-  return loaded().players.filter((p) => {
-    if (league === 'ALL' ? p.leagueTier !== 'big5' : p.league !== league) return false;
+  let base: Player[];
+  if (league === 'ALL') {
+    base = loaded().players.filter((p) => p.leagueTier === 'big5');
+  } else {
+    const comp = compKeyForLeagueName(league);
+    base = comp ? viewsOf(comp) : [];
+  }
+  return base.filter((p) => {
     if (roleGroup !== 'ALL' && p.roleGroup !== roleGroup) return false;
     if (squad !== 'ALL' && p.squad !== squad) return false;
     if (q && !`${p.name} ${p.squad} ${p.league} ${p.nationCode}`.toLowerCase().includes(q)) return false;
@@ -223,20 +407,36 @@ export function getPlayers(filters: PlayerFilterOptions = {}): Player[] {
 export function getFilterMetadata(): FilterMetadata {
   const { players, comps } = loaded();
   const roleCounts: Record<PosGroup, number> = { GK: 0, CB: 0, FB: 0, CM: 0, AM: 0, W: 0, ST: 0 };
-  const squadSets = new Map<string, Set<string>>();
   for (const p of players) {
-    if (p.leagueTier !== 'big5') continue;
-    roleCounts[p.roleGroup] += 1;
-    if (!squadSets.has(p.league)) squadSets.set(p.league, new Set());
-    squadSets.get(p.league)!.add(p.squad);
+    if (p.leagueTier === 'big5') roleCounts[p.roleGroup] += 1;
   }
 
-  const leagues = BIG5_LEAGUE_IDS.map((id) => comps[String(id)]?.name).filter(
-    (name): name is string => Boolean(name) && squadSets.has(name as string)
-  );
+  // The big five, the other leagues, then the Champions League.
+  const otherIds = Object.values(comps)
+    .filter((c) => c.kind === 'league' && c.tier !== 'big5')
+    .map((c) => c.id)
+    .sort((a, b) => {
+      const ia = OTHER_LEAGUE_ORDER.indexOf(a);
+      const ib = OTHER_LEAGUE_ORDER.indexOf(b);
+      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib) || a - b;
+    });
+  const leagueComps: CompKey[] = [...BIG5_LEAGUE_IDS, ...otherIds]
+    .filter((id) => comps[String(id)])
+    .map((id): CompKey => `league:${id}`);
+  if (comps[UCL_KEY]) leagueComps.push('ucl');
+
+  const leagues: string[] = [];
   const squadsByLeague: Record<string, string[]> = {};
-  for (const [league, set] of squadSets) {
-    squadsByLeague[league] = [...set].sort((a, b) => a.localeCompare(b));
+  const big5Squads = new Set<string>();
+  for (const comp of leagueComps) {
+    const views = viewsOf(comp);
+    if (views.length === 0) continue;
+    const name = compLabelOf(comp);
+    const squads = [...new Set(views.map((p) => p.squad))].sort((a, b) => a.localeCompare(b));
+    leagues.push(name);
+    squadsByLeague[name] = squads;
+    const id = leagueIdOf(comp);
+    if (id !== null && BIG5_LEAGUE_IDS.includes(id)) squads.forEach((s) => big5Squads.add(s));
   }
 
   // Season progress: league fixtures played out of a full double round-robin, big five only.
@@ -250,9 +450,7 @@ export function getFilterMetadata(): FilterMetadata {
 
   return {
     leagues,
-    squads: Object.values(squadsByLeague)
-      .flat()
-      .sort((a, b) => a.localeCompare(b)),
+    squads: [...big5Squads].sort((a, b) => a.localeCompare(b)),
     squadsByLeague,
     roleCounts,
     totalPlayers: players.length,
@@ -267,25 +465,43 @@ export function getFilterMetadata(): FilterMetadata {
 
 // ---- Peer pools ---------------------------------------------------------------------------
 
-/** Which players a player is ranked against: the big five together, or their own league. */
-type Scope = 'big5' | `league:${number}`;
+/**
+ * Which players a view is ranked against: the big five together, one other league, or the
+ * Champions League. All competitions is never ranked.
+ */
+type PoolScope = 'big5' | `league:${number}` | 'ucl';
 
-function scopeOf(player: Player): Scope {
-  return player.leagueTier === 'big5' ? 'big5' : `league:${player.leagueId}`;
+/** 'own' is the view's natural pool; 'big5' ranks a player from another league against the big five. */
+export type PoolChoice = 'own' | 'big5';
+
+function poolScopeOf(player: Player, against: PoolChoice = 'own'): PoolScope | null {
+  if (player.comp === 'all') return null;
+  if (player.comp === 'ucl') return 'ucl';
+  const id = leagueIdOf(player.comp)!;
+  return against === 'big5' || leagueTier(id) === 'big5' ? 'big5' : `league:${id}`;
 }
 
-function candidatesIn(scope: Scope): Player[] {
-  const { players } = loaded();
-  if (scope === 'big5') return players.filter((p) => p.leagueTier === 'big5');
-  const leagueId = Number(scope.slice('league:'.length));
-  return players.filter((p) => p.leagueId === leagueId);
+/** True when the pool toggle applies: a league view outside the big five. */
+export function canRankAgainstBig5(player: Player): boolean {
+  return scopeKindOf(player.comp) === 'league' && player.leagueTier !== 'big5';
 }
 
+function candidatesIn(scope: PoolScope): Player[] {
+  if (scope === 'big5') return BIG5_LEAGUE_IDS.flatMap((id) => viewsOf(`league:${id}`));
+  return viewsOf(scope);
+}
+
+function scopeName(scope: PoolScope): string {
+  return scope === 'big5' ? 'big-5' : compLabelOf(scope);
+}
+
+const EMPTY_POOL: PeerPool = { groups: [], merged: false, size: 0, distributions: {}, medians: {} };
 const poolCache = new Map<string, PeerPool>();
 
-/** The pool a player's percentiles come from: their position, in the big five or their league. */
-export function poolFor(player: Player): PeerPool {
-  const scope = scopeOf(player);
+/** The pool a view's percentiles come from: its position, in its competition. */
+export function poolFor(player: Player, against: PoolChoice = 'own'): PeerPool {
+  const scope = poolScopeOf(player, against);
+  if (!scope) return EMPTY_POOL;
   const key = `${scope}|${player.roleGroup}`;
   let pool = poolCache.get(key);
   if (!pool) {
@@ -304,15 +520,21 @@ function groupsLabel(groups: PosGroup[]): string {
   return names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
 
-/** "big-5 wingers", "Eredivisie strikers and wingers". */
-export function peerLabelFor(player: Player, pool: PeerPool = poolFor(player)): string {
-  const where = player.leagueTier === 'big5' ? 'big-5' : player.league;
-  return `${where} ${groupsLabel(pool.groups)}`;
+/** "big-5 wingers", "Eredivisie strikers and wingers", "Champions League wingers". */
+export function peerLabelFor(
+  player: Player,
+  pool: PeerPool = poolFor(player),
+  against: PoolChoice = 'own'
+): string {
+  const scope = poolScopeOf(player, against);
+  return scope ? `${scopeName(scope)} ${groupsLabel(pool.groups)}` : '';
 }
 
-/** Where a player's peers play, as a phrase: "Europe's top 5 leagues", "the Eredivisie". */
-export function peerLeaguePhrase(player: Player): string {
-  if (player.leagueTier === 'big5') return 'Europe’s top 5 leagues';
+/** Where a view's peers play, as a phrase: "Europe's top 5 leagues", "the Eredivisie". */
+export function peerLeaguePhrase(player: Player, against: PoolChoice = 'own'): string {
+  const scope = poolScopeOf(player, against);
+  if (scope === 'big5') return 'Europe’s top 5 leagues';
+  if (scope === 'ucl') return 'the Champions League';
   return /^(MLS|LaLiga|Liga|Ligue|Serie)/.test(player.league) ? player.league : `the ${player.league}`;
 }
 
@@ -321,7 +543,10 @@ export function peerLeaguePhrase(player: Player): string {
  * from different pools (big five vs another league) are ranked in both combined.
  */
 export function referencePoolFor(a: Player, b: Player): PeerPool {
-  const scopes = [...new Set([scopeOf(a), scopeOf(b)])].sort();
+  const scopeA = poolScopeOf(a);
+  const scopeB = poolScopeOf(b);
+  if (!scopeA || !scopeB) return EMPTY_POOL;
+  const scopes = [...new Set([scopeA, scopeB])].sort();
   const groups = referenceGroups(a.ctx, b.ctx);
   const key = `vs|${scopes.join('+')}|${[...groups].sort().join('+')}`;
   let pool = poolCache.get(key);
@@ -338,7 +563,7 @@ export function referencePoolFor(a: Player, b: Player): PeerPool {
 
 /** Names the shared pool of a head-to-head: "big-5 wingers", "big-5 and Eredivisie strikers". */
 export function referencePoolLabel(a: Player, b: Player, pool: PeerPool): string {
-  const where = [...new Set([a, b].map((p) => (p.leagueTier === 'big5' ? 'big-5' : p.league)))];
+  const where = [...new Set([a, b].map((p) => poolScopeOf(p)).filter((s): s is PoolScope => s !== null))].map(scopeName);
   return `${where.join(' and ')} ${groupsLabel(pool.groups)}`;
 }
 
@@ -348,20 +573,29 @@ export interface Matchup {
   pool: PeerPool;
 }
 
-/** Scores a head-to-head on per-90 / rate values. Throws for goalkeeper vs outfield. */
+/**
+ * Scores a head-to-head on per-90 / rate values; both views must be of the same kind of
+ * competition. Throws for goalkeeper vs outfield. All competitions has nothing to rank, so
+ * every round comes back void.
+ */
 export function scoreMatchup(a: Player, b: Player): Matchup {
   const pool = referencePoolFor(a, b);
-  return { result: scoreVs(a.ctx, b.ctx, pool), pool };
+  const result = scoreVs(a.ctx, b.ctx, pool);
+  if (a.comp !== 'all' && b.comp !== 'all') return { result, pool };
+  const rounds = result.rounds.map((r) => ({ ...r, outcome: 'void' as const, voidReason: 'missing' as const }));
+  const score = { a: 0, b: 0, draws: 0, voided: rounds.length };
+  return { result: { rounds, score, verdict: buildVerdict(a.ctx, b.ctx, rounds, score) }, pool };
 }
 
 const roleScoreCache = new Map<string, number | null>();
 
-/** 0–99 summary of a player against their own pool; null on thin data. */
+/** 0–99 summary of a view against its own pool; null on thin data. */
 export function roleScoreOf(player: Player): number | null {
-  if (!roleScoreCache.has(player.id)) {
-    roleScoreCache.set(player.id, roleScore(player.ctx, poolFor(player)));
+  const key = `${player.id}|${player.comp}`;
+  if (!roleScoreCache.has(key)) {
+    roleScoreCache.set(key, player.comp === 'all' ? null : roleScore(player.ctx, poolFor(player)));
   }
-  return roleScoreCache.get(player.id) ?? null;
+  return roleScoreCache.get(key) ?? null;
 }
 
 // ---- Suggestions --------------------------------------------------------------------------
@@ -372,12 +606,20 @@ function byRoleScore(a: Player, b: Player): number {
 
 /**
  * Players worth comparing with: the closest statistical profiles in the same position, the
- * position's best, then the best in other positions. All from the player's own pool scope.
+ * position's best, then the best in other positions. All from the view's own pool.
  */
 export function getCompareSuggestions(player: Player): Player[] {
+  const scope = poolScopeOf(player);
+  if (!scope) return [];
   const isGK = player.roleGroup === 'GK';
-  const compatible = candidatesIn(scopeOf(player)).filter(
-    (p) => p.id !== player.id && p.qualified && (p.roleGroup === 'GK') === isGK
+  const kind = scopeKindOf(player.comp);
+  const compatible = candidatesIn(scope).filter(
+    (p) =>
+      p.id !== player.id &&
+      p.qualified &&
+      (p.roleGroup === 'GK') === isGK &&
+      // A league line the player has since left is not who they are now.
+      (kind !== 'league' || defaultViewOf(p) === p)
   );
   const sameGroup = compatible.filter((p) => p.roleGroup === player.roleGroup);
   const picked: Player[] = [];

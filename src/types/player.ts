@@ -53,7 +53,7 @@ export interface PlayerIndexEntry {
   headshot: boolean;
   injured: boolean;
   lines: Partial<Record<CompKey, PackedStatLine>>;
-  allx: { potm: number; truncated: boolean; byComp: Record<string, number> } | null;
+  allx: AllCompsExtras | null;
   form5: FormLine | null;
 }
 
@@ -99,10 +99,24 @@ export interface PlayerDetail extends Omit<PlayerDetailPayload, 'matchLog' | 'sh
 
 // ---- App model ----------------------------------------------------------------------------
 
+/** Extras for the all-competitions line, from the match log. */
+export interface AllCompsExtras {
+  /** Player-of-the-match awards. */
+  potm: number;
+  /** True when FotMob's log is capped and may miss early-season matches. */
+  truncated: boolean;
+  /** Matches per competition name. */
+  byComp: Record<string, number>;
+}
+
+/** The kind of competition a set of numbers covers. */
+export type ScopeKind = 'league' | 'ucl' | 'all';
+
 /**
- * One player as the app shows them: identity, the club and league their default numbers come
- * from, and that league's StatLine. One entry per FotMob id, so a player who moved clubs is
- * still one player.
+ * One player as the app shows them, in one competition: identity, plus the StatLine, club,
+ * minutes bar and stats context of that competition. There is one default view per FotMob id
+ * (their league, or the Champions League for players with no league line); the other
+ * competitions are separate views of the same id (see viewIn in playerRepository).
  */
 export interface Player {
   /** FotMob id as a string. */
@@ -116,28 +130,38 @@ export interface Player {
   pos: PositionProfile;
   /** Primary position group (pos.primary). */
   roleGroup: PosGroup;
-  /** Club the league minutes were played for, under the name the crests and colours know. */
+  /** Which competition this view's numbers come from. */
+  comp: CompKey;
+  /** "LaLiga", "Champions League", "All competitions". */
+  compLabel: string;
+  /** Every competition the player has numbers in: default first, all competitions last. */
+  scopes: CompKey[];
+  /** Club this view's minutes were played for, under the name the crests and colours know. */
   squad: string;
   teamId: number | null;
+  /** The player's league: this view's for a league view, else their default league. */
   league: string;
+  /** FotMob id of that league (42 for players with only Champions League minutes). */
   leagueId: number;
   leagueTier: 'big5' | 'other';
   age: number | null;
   minutes: number;
   matchesPlayed: number;
-  /** League matches the club has played. */
+  /** Matches the club has played in this competition (0 for all competitions). */
   teamMatches: number;
   /** Minutes needed to enter a percentile pool (rises through the season). */
   minMinutes: number;
   /** False while the player is under the minutes bar: numbers are an early read. */
   qualified: boolean;
-  /** The league line: what the app shows and ranks by default. */
+  /** This view's numbers. */
   line: StatLine;
   lines: Partial<Record<CompKey, StatLine>>;
+  /** Extras for the all-competitions line; null when the player has none. */
+  allx: AllCompsExtras | null;
   form5: FormLine | null;
   injured: boolean;
   headshotUrl: string | null;
-  /** The same player as the stats core sees them (league scope). */
+  /** The same view as the stats core sees it. */
   ctx: PlayerCtx;
 }
 
@@ -159,7 +183,7 @@ export interface PercentileProfile {
   mode: StatMode;
   minMinutes: number;
   peerCount: number;
-  /** "Big-5 wingers", "Eredivisie strikers". */
+  /** "big-5 wingers", "Eredivisie strikers", "Champions League wingers". */
   peerLabel: string;
   meetsThreshold: boolean;
   evaluations: MetricEvaluation[];
@@ -175,7 +199,9 @@ export interface PlayerFilterOptions {
 }
 
 export interface FilterMetadata {
+  /** League filter options: the big five, the other leagues, then the Champions League. */
   leagues: string[];
+  /** Clubs when no league is picked (the big five). */
   squads: string[];
   squadsByLeague: Record<string, string[]>;
   roleCounts: Record<PosGroup, number>;

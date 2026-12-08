@@ -119,6 +119,8 @@ export interface MatchLogEntry {
   onBench: boolean;
   played: boolean;
   lineupPosId: number | null;
+  /** True for a national-team match. Missing in data built before the flag existed. */
+  intl?: boolean;
 }
 
 export type ShotOutcome = 'Goal' | 'Saved' | 'Miss' | 'Blocked' | 'Post' | 'Other';

@@ -592,7 +592,8 @@ function renderVsCard(
 
   ctx.fillStyle = COLORS.bg;
   ctx.fillRect(0, 0, w, h);
-  drawTopBar(ctx, w, pad, barH, k, 'Head to head  ·  2026/27');
+  // A Champions League comparison says so; a league one needs no label.
+  drawTopBar(ctx, w, pad, barH, k, `Head to head  ·  ${playerA.comp === 'ucl' ? 'Champions League ' : ''}2026/27`);
 
   if (land) {
     const y0 = barH;
@@ -812,7 +813,7 @@ function renderProfileCard(
 
   ctx.fillStyle = COLORS.bg;
   ctx.fillRect(0, 0, w, h);
-  drawTopBar(ctx, w, pad, barH, k, 'Player profile  ·  2026/27');
+  drawTopBar(ctx, w, pad, barH, k, `Player profile  ·  ${player.comp === 'ucl' ? 'Champions League ' : ''}2026/27`);
 
   const tierFill = (pct: number) =>
     pct >= 90 ? COLORS.signal : pct >= 70 ? SOFT : pct >= 30 ? COLORS.barMuted : COLORS.low;
