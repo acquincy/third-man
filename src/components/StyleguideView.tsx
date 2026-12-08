@@ -1,0 +1,201 @@
+import { useMemo, useState } from 'react';
+import { RARITY_CUTS, RARITY_LABEL, type Rarity } from '../lib/stats';
+import { cardFor, roleScoreOf, type SeasonCard } from '../services/playerRepository';
+import type { Player } from '../types/player';
+import { InfoPopover } from './InfoPopover';
+import { PlayerCard } from './PlayerCard';
+import { Segmented } from './Segmented';
+
+/**
+ * The design system on one page, with real players: tokens, type, the season card in every
+ * rarity and size, and the shared controls. Reached at /styleguide; nothing links to it.
+ */
+
+const SURFACES = ['canvas', 'sunken', 'surface', 'raised', 'hover', 'overlay', 'stock', 'stock-2'] as const;
+const INKS = ['ink', 'ink-2', 'ink-3', 'ink-4', 'signal', 'low', 'rival'] as const;
+const RARITIES: Rarity[] = ['base', 'rare', 'elite', 'icon'];
+
+function Swatch({ token, text = false }: { token: string; text?: boolean }) {
+  return (
+    <div className="min-w-0">
+      <div
+        className="h-14 rounded-lg border border-line flex items-end p-2"
+        style={{ backgroundColor: text ? undefined : `var(--color-${token})` }}
+      >
+        {text && (
+          <span className="font-editorial text-figure" style={{ color: `var(--color-${token})` }}>
+            Aa 19
+          </span>
+        )}
+      </div>
+      <div className="mt-1.5 text-meta text-ink-3 truncate">{token}</div>
+    </div>
+  );
+}
+
+function Section({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
+  return (
+    <section className="bg-surface border border-line rounded-2xl p-5 sm:p-6 min-w-0">
+      <h2 className="text-title font-medium text-ink">{title}</h2>
+      {note && <p className="text-xs text-ink-3 mt-1 max-w-[70ch]">{note}</p>}
+      <div className="mt-5">{children}</div>
+    </section>
+  );
+}
+
+interface StyleguideViewProps {
+  players: Player[];
+}
+
+export default function StyleguideView({ players }: StyleguideViewProps) {
+  const [choice, setChoice] = useState<'one' | 'two' | 'three'>('one');
+
+  // One real card per rarity (the best scorer in each band), plus the edge cases.
+  const samples = useMemo(() => {
+    const ranked = players
+      .filter((p) => p.qualified && roleScoreOf(p) !== null)
+      .sort((a, b) => (roleScoreOf(b) ?? 0) - (roleScoreOf(a) ?? 0));
+    const cards = ranked.map((p) => cardFor(p));
+    const byRarity = Object.fromEntries(
+      RARITIES.map((r) => [r, cards.find((c) => c.rarity === r && c.player.headshotUrl) ?? null])
+    ) as Record<Rarity, SeasonCard | null>;
+    const counts = Object.fromEntries(
+      RARITIES.map((r) => [r, cards.filter((c) => c.rarity === r).length])
+    ) as Record<Rarity, number>;
+    const keeper = cards.find((c) => c.player.roleGroup === 'GK') ?? null;
+    const early = players.find((p) => !p.qualified && p.minutes > 200 && p.headshotUrl) ?? null;
+    const noPhoto = ranked.find((p) => !p.headshotUrl) ?? null;
+    const longName = [...ranked].sort((a, b) => b.lastName.length - a.lastName.length)[0] ?? null;
+    return {
+      byRarity,
+      counts,
+      total: cards.length,
+      keeper,
+      early: early ? cardFor(early) : null,
+      noPhoto: noPhoto ? cardFor(noPhoto) : null,
+      longName: longName ? cardFor(longName) : null,
+      tiles: cards.slice(0, 6),
+    };
+  }, [players]);
+
+  return (
+    <div className="space-y-5 sm:space-y-6 min-w-0">
+      <header>
+        <h1 className="font-editorial text-name sm:text-hero text-ink">Styleguide</h1>
+        <p className="text-lead text-ink-3 mt-2 max-w-[70ch]">
+          Season cards: every player is a card, and its finish, skills and archetype are read straight
+          off their percentiles.
+        </p>
+      </header>
+
+      <Section title="Surfaces and ink" note="A night-match ramp. Card stock is warmer than the page so a card reads as an object lying on it.">
+        <div className="grid grid-cols-4 sm:grid-cols-8 gap-3">
+          {SURFACES.map((t) => (
+            <Swatch key={t} token={t} />
+          ))}
+        </div>
+        <div className="mt-4 grid grid-cols-4 sm:grid-cols-7 gap-3">
+          {INKS.map((t) => (
+            <Swatch key={t} token={t} text />
+          ))}
+        </div>
+      </Section>
+
+      <Section
+        title="Type"
+        note="Big Shoulders Display for names, scores and the page title; Inter for everything else, figures included."
+      >
+        <div className="space-y-4">
+          <div className="font-score text-score text-ink">6–2</div>
+          <div className="font-editorial text-hero text-ink">Lamine Yamal</div>
+          <div className="font-editorial text-name text-ink">Creative dribbler</div>
+          <div className="text-title font-medium text-ink">Section title, 20px medium</div>
+          <div className="text-lead text-ink-2">Lead copy, 15px. Ahead of 94% of big-5 wingers for expected assists.</div>
+          <div className="text-body text-ink-2 tabular-nums">Body, 13px. 0.42 per 90 · 1,204 minutes · 14 games</div>
+          <div className="text-meta text-ink-3">Meta, 12px. Champions League 2026/27</div>
+        </div>
+      </Section>
+
+      <Section
+        title="Rarity"
+        note={`From the role score, for players over the minutes bar: Rare from ${RARITY_CUTS.rare}, Elite from ${RARITY_CUTS.elite}, Icon from ${RARITY_CUTS.icon}. Only Icon moves, and it holds still under reduced motion.`}
+      >
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+          {RARITIES.map((r) => {
+            const card = samples.byRarity[r];
+            return (
+              <div key={r} className="min-w-0">
+                {card ? <PlayerCard card={card} flippable /> : <div className="aspect-[5/7] rounded-2xl bg-raised" />}
+                <div className="mt-3 text-body text-ink">
+                  {RARITY_LABEL[r]}{' '}
+                  <span className="text-ink-3 tabular-nums">
+                    · {samples.counts[r]} cards
+                    {samples.total > 0 && ` (${((samples.counts[r] / samples.total) * 100).toFixed(1)}%)`}
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </Section>
+
+      <Section title="Card back" note="Tap a card to turn it over: radar, three best and two worst stats, last five matches, minutes.">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 max-w-[980px]">
+          {samples.byRarity.icon && <PlayerCard card={samples.byRarity.icon} flippable flipped />}
+          {samples.keeper && <PlayerCard card={samples.keeper} flippable flipped />}
+          {samples.byRarity.base && <PlayerCard card={samples.byRarity.base} flippable flipped />}
+        </div>
+      </Section>
+
+      <Section title="Edge cases" note="A goalkeeper, a player under the minutes bar (always Base, no archetype), a player with no photo, and the longest surname in the data.">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+          {[samples.keeper, samples.early, samples.noPhoto, samples.longName].map((card, i) =>
+            card ? <PlayerCard key={i} card={card} flippable /> : null
+          )}
+        </div>
+      </Section>
+
+      <Section title="Tiles" note="The small card for rails and lists: stub, field and name plate only.">
+        <div className="flex gap-3 overflow-x-auto pb-2 -mx-1 px-1">
+          {samples.tiles.map((card) => (
+            <PlayerCard key={card.player.id} card={card} density="tile" className="w-[150px] shrink-0" />
+          ))}
+        </div>
+      </Section>
+
+      <Section title="Controls">
+        <div className="flex flex-wrap items-center gap-4">
+          <Segmented
+            ariaLabel="Example toggle"
+            value={choice}
+            onChange={setChoice}
+            options={[
+              { value: 'one', label: 'League' },
+              { value: 'two', label: 'Champions League' },
+              { value: 'three', label: 'All comps', disabled: true, title: 'Disabled example' },
+            ]}
+          />
+          <InfoPopover title="How to read the bars" triggerLabel="Rank" align="left">
+            <p>
+              Bars grow from the dashed halfway line, which marks the median player: right is above,
+              left is below.
+            </p>
+            <p>Rankings always use per-90 rates, so playing time does not skew them.</p>
+          </InfoPopover>
+          <button
+            type="button"
+            className="inline-flex items-center justify-center h-11 px-4 text-body font-medium text-signal-ink bg-ink hover:bg-white rounded-lg transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
+          >
+            Primary
+          </button>
+          <button
+            type="button"
+            className="inline-flex items-center justify-center h-11 px-4 text-body font-medium text-ink bg-surface hover:bg-raised border border-line-strong hover:border-line-hover rounded-lg transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
+          >
+            Secondary
+          </button>
+        </div>
+      </Section>
+    </div>
+  );
+}

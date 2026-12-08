@@ -5,6 +5,7 @@ export * from './possession';
 export * from './catalog';
 export * from './percentiles';
 export * from './vs';
+export * from './cards';
 export * from './form';
 export * from './stories';
 export * from './fotmob';

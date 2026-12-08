@@ -2,12 +2,14 @@ import { withBase } from '../lib/base';
 import { registerTeamColors } from '../lib/clubColors';
 import { splitPlayerName, squadNameFor } from '../lib/clubs';
 import { headshotUrlFor } from '../lib/headshots';
-import { GROUP_PLURAL } from '../lib/metrics';
+import { GROUP_PLURAL, formatMetric, metricValue, radarLabel } from '../lib/metrics';
 import {
   ALL_METRICS,
   BIG5_LEAGUE_IDS,
   RADAR_BY_GROUP,
+  METRICS_BY_ID,
   UCL_ID,
+  archetypeFor,
   buildPeerPool,
   buildVerdict,
   leagueTier,
@@ -15,15 +17,20 @@ import {
   minMinutesFor,
   percentileIn,
   poolForGroup,
+  rarityFor,
   referenceGroups,
   roleScore,
   scoreVs,
+  skillScores,
+  strengthsAndWeaknesses,
   type CompKey,
   type MatchLogEntry,
   type PeerPool,
   type PlayerCtx,
   type PosGroup,
+  type Rarity,
   type ShotEvent,
+  type SkillScore,
   type StatLine,
   type VsResult,
 } from '../lib/stats';
@@ -291,6 +298,7 @@ export function loadDataset(): Promise<Dataset> {
         store = buildStore(index);
         poolCache.clear();
         roleScoreCache.clear();
+        cardCache.clear();
         return store;
       })
       .catch((err) => {
@@ -596,6 +604,79 @@ export function roleScoreOf(player: Player): number | null {
     roleScoreCache.set(key, player.comp === 'all' ? null : roleScore(player.ctx, poolFor(player)));
   }
   return roleScoreCache.get(key) ?? null;
+}
+
+// ---- Season cards -------------------------------------------------------------------------
+
+/** One ranked stat as a card prints it. */
+export interface CardStat {
+  id: string;
+  /** Phrased so that more is always better ("Ball security", "Hard to beat"). */
+  label: string;
+  short: string;
+  /** Per-90 or rate value, formatted. */
+  value: string;
+  pct: number | null;
+}
+
+/** Everything a season card shows, read off the view's percentiles. */
+export interface SeasonCard {
+  player: Player;
+  rarity: Rarity;
+  roleScore: number | null;
+  /** "Creative dribbler"; null when nothing stands out or the player is unranked. */
+  archetype: string | null;
+  /** One score per skill the position is judged on, strongest first. */
+  skills: SkillScore[];
+  strengths: CardStat[];
+  weaknesses: CardStat[];
+  /** The position's radar axes, in catalog order. */
+  radar: CardStat[];
+  /** "big-5 wingers"; empty for all competitions. */
+  peerLabel: string;
+}
+
+const cardCache = new Map<string, SeasonCard>();
+
+/**
+ * The season card for a view. Rarity, skills and archetype all come from the view's
+ * percentiles in its pool, so all competitions (nothing ranked) is always a plain Base card.
+ */
+export function cardFor(player: Player, against: PoolChoice = 'own'): SeasonCard {
+  const choice: PoolChoice = canRankAgainstBig5(player) ? against : 'own';
+  const key = `${player.id}|${player.comp}|${choice}`;
+  const cached = cardCache.get(key);
+  if (cached) return cached;
+
+  const pool = poolFor(player, choice);
+  const stat = (id: string, pct: number | null): CardStat => {
+    const def = METRICS_BY_ID[id];
+    return {
+      id,
+      label: radarLabel(def),
+      short: def.short,
+      value: formatMetric(metricValue(player, def, 'per90'), def, 'per90'),
+      pct,
+    };
+  };
+  const score =
+    player.comp === 'all' ? null : choice === 'own' ? roleScoreOf(player) : roleScore(player.ctx, pool);
+  const skills = pool.size > 0 ? skillScores(player.ctx, pool) : [];
+  const standing = pool.size > 0 ? strengthsAndWeaknesses(player.ctx, pool) : { strengths: [], weaknesses: [] };
+
+  const card: SeasonCard = {
+    player,
+    rarity: rarityFor(score, player.qualified),
+    roleScore: score,
+    archetype: player.qualified ? archetypeFor(player.roleGroup, skills) : null,
+    skills,
+    strengths: standing.strengths.map((s) => stat(s.metric.id, s.pct)),
+    weaknesses: standing.weaknesses.map((s) => stat(s.metric.id, s.pct)),
+    radar: pool.size > 0 ? RADAR_BY_GROUP[player.roleGroup].map((id) => stat(id, percentileIn(pool, id, player.ctx))) : [],
+    peerLabel: peerLabelFor(player, pool, choice),
+  };
+  cardCache.set(key, card);
+  return card;
 }
 
 // ---- Suggestions --------------------------------------------------------------------------
