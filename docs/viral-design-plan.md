@@ -1,5 +1,15 @@
 # Third Man — viral design plan
 
+> **Status, 8 December 2026.** The plan below shipped (player addresses, links in the share
+> text, a vertical format, a loud verdict). The revamp then changed what the shared picture
+> is. The current direction is in [`design-system.md`](design-system.md).
+>
+> Changed since: the share cards are no longer posters with slanted club fields. They are the
+> season cards from the page: two cards, the score and the verdict sentence for a
+> head-to-head; one card, the claim and the strengths for a profile. The post text carries the
+> verdict sentence. The home page leads with one debate whose score stays face down until
+> tapped, the "withhold enough that the reader opens it" idea from the references below.
+
 Date: 6 December 2026, branch `redesign/stats-ui`. Follows
 `design-unslop-plan.md`, which made the app clean. This plan makes it loud
 where it counts and makes every share bring someone back.

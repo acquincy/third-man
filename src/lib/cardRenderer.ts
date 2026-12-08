@@ -1,12 +1,13 @@
+import { cardFor, type SeasonCard } from '../services/playerRepository';
 import type { PercentileProfile, Player, StatMode } from '../types/player';
 import { getClubColors } from './clubColors';
-import { buildClaim, posterField, posterFields, type PlayerClaim, type PosterField } from './poster';
+import { buildClaim, posterField, posterSurname, type PlayerClaim, type PosterField } from './poster';
 import { formatShortClubName } from './clubs';
 import { getClubLogoUrl } from './clubLogos';
 import { measureCrestBounds } from './crestBounds';
 import { loadHeadshotImage } from './headshots';
 import { formatMetric, metricLabel, metricValue } from './metrics';
-import type { MetricDef, RoundOutcome, VsResult } from './stats';
+import { RARITY_LABEL, type MetricDef, type Rarity, type RoundOutcome, type VsResult } from './stats';
 import {
   BRAND_LOGO_COLOR,
   THIRD_MAN_WORDMARK_GLYPHS,
@@ -40,6 +41,8 @@ export interface ProfileCardPayload {
   showGridTexture?: boolean;
   /** The player's best ranking as a headline; computed from the profile when omitted. */
   claim?: PlayerClaim | null;
+  /** The season card on the page: rarity, archetype, skills and strengths. */
+  card?: SeasonCard;
   /** Page address printed on the card, without the scheme. */
   linkText?: string;
 }
@@ -76,6 +79,9 @@ export interface VsCardPayload {
   verdict: VsResult['verdict'];
   radarAxes?: VsRadarAxis[];
   mode: StatMode;
+  /** The two season cards on the page. */
+  cardA?: SeasonCard;
+  cardB?: SeasonCard;
   customHeadline?: string;
   showGridTexture?: boolean;
   /** Page address printed on the card, without the scheme. */
@@ -85,20 +91,23 @@ export interface VsCardPayload {
 export type ExportCardPayload = ProfileCardPayload | VsCardPayload;
 
 const COLORS = {
-  bg: '#0C0C0D',
-  surface: '#141415',
-  surfaceAlt: '#1C1C1E',
-  hairline: 'rgba(237, 237, 237, 0.1)',
-  hairlineStrong: 'rgba(237, 237, 237, 0.16)',
-  ink: '#EDEDED',
-  muted: '#9898A0',
+  bg: '#0A0B0D',
+  surface: '#121317',
+  surfaceAlt: '#1A1C21',
+  stock: '#17161A',
+  stock2: '#1F1E23',
+  stockLine: 'rgba(242, 240, 234, 0.12)',
+  hairline: 'rgba(242, 240, 234, 0.1)',
+  hairlineStrong: 'rgba(242, 240, 234, 0.16)',
+  ink: '#F2F0EA',
+  muted: '#9C9B95',
   dim: '#5A5A62',
   signal: '#F5D500',
   low: '#E5484D',
   barMuted: '#52525B',
-  track: 'rgba(237, 237, 237, 0.07)',
+  track: 'rgba(242, 240, 234, 0.07)',
   rival: '#5AB8FF',
-  halfway: 'rgba(237, 237, 237, 0.42)',
+  halfway: 'rgba(242, 240, 234, 0.42)',
 };
 
 const DISPLAY = '"Big Shoulders Display", "Barlow Condensed", "Arial Narrow", sans-serif';
@@ -166,8 +175,8 @@ function fitText(
    line for the median.
    ------------------------------------------------------------------ */
 
-const LOSER = '#86868E';
-const SOFT = '#C8C8CE';
+const LOSER = '#878680';
+const SOFT = '#CBC9C2';
 const SHIELD_PATH = 'M10 1 18.5 3.6V11c0 5.4-3.7 9.7-8.5 12-4.8-2.3-8.5-6.6-8.5-12V3.6L10 1Z';
 
 function roundedPath(
@@ -267,91 +276,324 @@ function drawClubBadge(
 }
 
 /* ------------------------------------------------------------------
-   Poster cards. One object, three formats: club colour fields, cut-out
-   players, black name plates, one loud line and the page address.
+   Share cards. The season card from the page, drawn on canvas, in three
+   formats: two cards and a scoreline for a head-to-head, one card and
+   its strengths for a profile. The page address is printed on each.
    ------------------------------------------------------------------ */
 
 type PosterFormat = 'land' | 'port' | 'story';
 
-interface Pt {
-  x: number;
-  y: number;
-}
+/** Frame foils, matching --foil-* in index.css. */
+const RARITY_FOIL: Record<Rarity, string[]> = {
+  base: ['#46464D', '#2A2A30', '#3C3C43'],
+  rare: ['#F1F4F8', '#8E97A6', '#DFE4EC', '#7D8696'],
+  elite: ['#FBE7A1', '#B98A25', '#F3D77C', '#A3761A'],
+  icon: ['#8FF0DE', '#8FB6FF', '#D7A8FF', '#FFD98A', '#8FF0DE'],
+};
 
-function polygon(ctx: CanvasRenderingContext2D, pts: Pt[]) {
+const RARITY_INK: Record<Rarity, string> = {
+  base: COLORS.muted,
+  rare: '#C3CAD6',
+  elite: '#DCB450',
+  icon: '#9FE3D8',
+};
+
+function dashedLine(ctx: CanvasRenderingContext2D, x0: number, x1: number, y: number, color: string) {
+  ctx.save();
   ctx.beginPath();
-  pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
-  ctx.closePath();
+  ctx.moveTo(x0, Math.round(y) + 0.5);
+  ctx.lineTo(x1, Math.round(y) + 0.5);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1;
+  ctx.setLineDash([4, 4]);
+  ctx.stroke();
+  ctx.restore();
 }
 
-/** Flat colour field with the club's other colour as a thin leading edge. */
-function drawField(ctx: CanvasRenderingContext2D, pts: Pt[], field: PosterField) {
-  polygon(ctx, pts);
-  ctx.fillStyle = field.fill;
-  ctx.fill();
+/** Breaks text into at most `maxLines` lines that fit `maxWidth` in the current font. */
+function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, maxLines = 2): string[] {
+  const words = text.split(/\s+/);
+  const lines: string[] = [];
+  let line = '';
+  for (const word of words) {
+    const next = line ? `${line} ${word}` : word;
+    if (line && ctx.measureText(next).width > maxWidth) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = next;
+    }
+  }
+  if (line) lines.push(line);
+  if (lines.length <= maxLines) return lines;
+  const kept = lines.slice(0, maxLines);
+  let last = `${kept[maxLines - 1]}…`;
+  while (last.length > 2 && ctx.measureText(last).width > maxWidth) last = `${last.slice(0, -2)}…`;
+  kept[maxLines - 1] = last;
+  return kept;
 }
 
-/**
- * Cut-out player standing on `bottom`, centred on `cx`, clipped to `clip`.
- * Falls back to large initials in the field's ink.
- */
-function drawCutout(
+/** A percentile as a bar growing from the halfway line, as on the page. */
+function drawHalfwayBar(
   ctx: CanvasRenderingContext2D,
-  img: HTMLImageElement | null,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  pct: number,
+  track: string
+) {
+  roundedPath(ctx, x, y, w, h, h / 2);
+  ctx.fillStyle = track;
+  ctx.fill();
+  const mid = x + w / 2;
+  const len = (Math.abs(pct - 50) / 100) * w;
+  ctx.fillStyle = pct >= 50 ? COLORS.ink : LOSER;
+  if (pct >= 50) ctx.fillRect(mid, y, len, h);
+  else ctx.fillRect(mid - len, y, len, h);
+  drawHalfwayLine(ctx, mid, y - h * 0.7, y + h * 1.7);
+}
+
+/** The club field of a card: crest behind, the player in front, clipped to the field. */
+function drawFieldArt(
+  ctx: CanvasRenderingContext2D,
   player: Player,
-  cx: number,
-  bottom: number,
-  height: number,
-  clip: Pt[],
-  ink: string
+  img: HTMLImageElement | null,
+  field: PosterField,
+  fx: number,
+  fy: number,
+  fw: number,
+  fh: number,
+  edge: number
 ) {
   ctx.save();
-  polygon(ctx, clip);
+  ctx.beginPath();
+  ctx.rect(fx, fy, fw, fh);
   ctx.clip();
-  // FotMob photos are square head-and-shoulders crops, not full cut-outs;
-  // drawn at full height they read as a giant face.
-  if (img && img.naturalWidth > 0 && img.naturalWidth / img.naturalHeight > 0.85) height *= 0.7;
-  // Club crest in its own colours behind the player; the head covers its lower half.
+  ctx.fillStyle = field.fill;
+  ctx.fillRect(fx, fy, fw, fh);
+
+  const cx = fx + fw / 2;
   const crest = cardLogos.get(player.squad);
   if (crest && crest.naturalWidth > 0) {
-    const size = height * 1.25;
     // Zoom past the file's own padding so every crest's badge is the same size.
+    const size = fh * 0.74;
     const b = measureCrestBounds(crest);
     const k = size / Math.max(b.w, b.h);
-    const cw = k; // the logo is fitted into a unit square, then scaled by k
-    const ch = k;
+    const fit = Math.min(k / crest.naturalWidth, k / crest.naturalHeight);
+    const dw = crest.naturalWidth * fit;
+    const dh = crest.naturalHeight * fit;
+    const sqX = cx - (b.x + b.w / 2) * k;
+    const sqY = fy + fh * 0.07 + size / 2 - (b.y + b.h / 2) * k;
     ctx.save();
+    ctx.globalAlpha = 0.9;
     ctx.shadowColor = 'rgba(0,0,0,0.35)';
     ctx.shadowBlur = 18;
     ctx.shadowOffsetY = 6;
-    const midY = bottom - height * 0.72;
-    const nw = crest.naturalWidth;
-    const nh = crest.naturalHeight;
-    const fit = Math.min(cw / nw, ch / nh);
-    const dw = nw * fit;
-    const dh = nh * fit;
-    // Place the fitted unit square so the visible badge centre lands on (cx, midY).
-    const sqX = cx - (b.x + b.w / 2) * cw;
-    const sqY = midY - (b.y + b.h / 2) * ch;
-    ctx.drawImage(crest, sqX + (cw - dw) / 2, sqY + (ch - dh) / 2, dw, dh);
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(crest, sqX + (k - dw) / 2, sqY + (k - dh) / 2, dw, dh);
     ctx.restore();
   }
+
+  const bottom = fy + fh - edge;
   if (img && img.naturalWidth > 0) {
-    const scale = height / img.naturalHeight;
-    const iw = img.naturalWidth * scale;
-    ctx.imageSmoothingEnabled = true;
+    const height = fh * 0.86;
+    const iw = (img.naturalWidth / img.naturalHeight) * height;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.38)';
+    ctx.shadowBlur = 16;
+    ctx.shadowOffsetY = 8;
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(img, cx - iw / 2, bottom - height, iw, height);
+    ctx.restore();
   } else {
     const initials =
       ((player.firstName.trim()[0] ?? '') + (player.lastName.trim()[0] ?? '')).toUpperCase() || '?';
-    ctx.globalAlpha = 0.28;
-    ctx.fillStyle = ink;
+    ctx.globalAlpha = 0.3;
+    ctx.fillStyle = field.ink;
     ctx.textAlign = 'center';
-    ctx.font = `700 ${Math.round(height * 0.62)}px ${DISPLAY}`;
-    ctx.fillText(initials, cx, bottom - height * 0.2);
+    ctx.font = `800 ${Math.round(fh * 0.62)}px ${DISPLAY}`;
+    ctx.fillText(initials, cx, bottom - fh * 0.06);
+    ctx.globalAlpha = 1;
+  }
+  // The club's other colour as the foot of the field
+  ctx.fillStyle = field.edge;
+  ctx.fillRect(fx, fy + fh - edge, fw, edge);
+  ctx.restore();
+}
+
+/**
+ * The season card: the same matchday ticket as the page's PlayerCard. `w` sets every size
+ * (the card is 5:7); `ground` is the colour behind it, which shows through the stub notches.
+ */
+function drawSeasonCard(
+  ctx: CanvasRenderingContext2D,
+  card: SeasonCard,
+  headshot: HTMLImageElement | null,
+  x: number,
+  y: number,
+  w: number,
+  ground: string
+) {
+  const { player } = card;
+  const u = w / 100;
+  const h = w * 1.4;
+  const radius = 5.5 * u;
+  const band = Math.max(2, 0.7 * u);
+  const padX = 5 * u;
+  const meta = 3.3 * u;
+  const body = 3.7 * u;
+  const field = posterField(player.squad);
+  const surname = posterSurname(player).toUpperCase();
+
+  // Frame: a band of foil, with its shadow
+  const foil = RARITY_FOIL[card.rarity];
+  const gradient = ctx.createLinearGradient(x, y, x + w * 0.7, y + h);
+  foil.forEach((c, i) => gradient.addColorStop(i / (foil.length - 1), c));
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.6)';
+  ctx.shadowBlur = 9 * u;
+  ctx.shadowOffsetY = 5 * u;
+  roundedPath(ctx, x, y, w, h, radius);
+  ctx.fillStyle = gradient;
+  ctx.fill();
+  ctx.restore();
+
+  const ix = x + band;
+  const iy = y + band;
+  const iw = w - band * 2;
+  const ih = h - band * 2;
+  ctx.save();
+  roundedPath(ctx, ix, iy, iw, ih, radius - band);
+  ctx.fillStyle = COLORS.stock;
+  ctx.fill();
+  ctx.clip();
+
+  // Stub: position chip and label, rarity
+  const stubH = 13.5 * u - band;
+  const stubMid = iy + stubH / 2;
+  ctx.textBaseline = 'middle';
+  ctx.font = `600 ${meta}px ${SANS}`;
+  const chipW = ctx.measureText(player.roleGroup).width + 3.4 * u;
+  const chipH = 5.4 * u;
+  roundedPath(ctx, x + padX, stubMid - chipH / 2, chipW, chipH, 1.2 * u);
+  ctx.fillStyle = COLORS.stock2;
+  ctx.fill();
+  ctx.strokeStyle = COLORS.stockLine;
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.textAlign = 'center';
+  ctx.fillStyle = COLORS.ink;
+  ctx.fillText(player.roleGroup, x + padX + chipW / 2, stubMid + 0.2 * u);
+
+  const rarity = RARITY_LABEL[card.rarity].toUpperCase();
+  ctx.textAlign = 'right';
+  ctx.fillStyle = RARITY_INK[card.rarity];
+  ctx.fillText(rarity, x + w - padX, stubMid + 0.2 * u);
+  const rarityW = ctx.measureText(rarity).width;
+  const d = 1.25 * u;
+  const dx = x + w - padX - rarityW - 2.6 * u;
+  ctx.beginPath();
+  ctx.moveTo(dx, stubMid - d);
+  ctx.lineTo(dx + d, stubMid);
+  ctx.lineTo(dx, stubMid + d);
+  ctx.lineTo(dx - d, stubMid);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.textAlign = 'left';
+  ctx.font = `500 ${meta}px ${SANS}`;
+  ctx.fillStyle = SOFT;
+  const posLabel = player.pos.label || player.roleGroup;
+  const posMax = dx - d - (x + padX + chipW + 1.8 * u) - 2 * u;
+  if (ctx.measureText(posLabel).width <= posMax) {
+    ctx.fillText(posLabel, x + padX + chipW + 1.8 * u, stubMid + 0.2 * u);
+  }
+  ctx.textBaseline = 'alphabetic';
+
+  // Heights below the field, so the field takes what is left
+  const hasSkills = card.skills.length > 0;
+  const footH = 11 * u;
+  const skillsH = hasSkills ? 20.5 * u : 0;
+  const plateH = 25.5 * u;
+  const fieldTop = iy + stubH;
+  const fieldH = ih - stubH - plateH - skillsH - footH;
+  drawFieldArt(ctx, player, headshot, field, ix, fieldTop, iw, fieldH, Math.max(2, 0.7 * u));
+  dashedLine(ctx, ix, ix + iw, fieldTop, 'rgba(242, 240, 234, 0.28)');
+
+  // Name plate
+  const plateTop = fieldTop + fieldH;
+  ctx.textAlign = 'left';
+  ctx.font = `500 ${meta}px ${SANS}`;
+  ctx.fillStyle = COLORS.muted;
+  if (player.firstName) ctx.fillText(player.firstName, x + padX, plateTop + 6.6 * u);
+  const nameSize = fitText(ctx, surname, w - padX * 2, (sz) => `800 ${sz}px ${DISPLAY}`, Math.round(13 * u), 12);
+  ctx.fillStyle = COLORS.ink;
+  ctx.fillText(surname, x + padX, plateTop + 7.6 * u + nameSize * 0.8);
+
+  const lineY = plateTop + 22.2 * u;
+  const lead = card.archetype ?? player.pos.label ?? player.roleGroup;
+  ctx.font = `${card.archetype ? 600 : 500} ${meta}px ${SANS}`;
+  ctx.fillStyle = card.archetype ? COLORS.ink : SOFT;
+  ctx.fillText(lead, x + padX, lineY);
+  let cursor = x + padX + ctx.measureText(lead).width + 1.6 * u;
+  ctx.font = `500 ${meta}px ${SANS}`;
+  ctx.fillStyle = LOSER;
+  ctx.fillText('·', cursor, lineY);
+  cursor += ctx.measureText('·').width + 1.6 * u;
+  const badge = 3.6 * u;
+  const club = formatShortClubName(player.squad);
+  if (cursor + clubBadgeWidth(player.squad, badge) + 1.2 * u + ctx.measureText(club).width <= x + w - padX) {
+    drawClubBadge(ctx, player.squad, cursor, lineY - badge * 0.84, badge);
+    ctx.fillStyle = SOFT;
+    ctx.fillText(club, cursor + clubBadgeWidth(player.squad, badge) + 1.2 * u, lineY);
+  }
+
+  // Best skills
+  if (hasSkills) {
+    const rowH = 5.7 * u;
+    const top = plateTop + plateH;
+    const barX = x + padX + 36.6 * u;
+    const barW = w - padX * 2 - 36.6 * u - 9.6 * u;
+    card.skills.slice(0, 3).forEach((skill, i) => {
+      const mid = top + i * rowH + rowH / 2;
+      ctx.textAlign = 'left';
+      ctx.font = `500 ${body}px ${SANS}`;
+      ctx.fillStyle = SOFT;
+      ctx.fillText(skill.name, x + padX, mid + body * 0.36);
+      drawHalfwayBar(ctx, barX, mid - 0.85 * u, barW, 1.7 * u, skill.pct, COLORS.stock2);
+      ctx.textAlign = 'right';
+      ctx.font = `600 ${body}px ${SANS}`;
+      ctx.fillStyle = COLORS.ink;
+      ctx.fillText(String(skill.pct), x + w - padX, mid + body * 0.36);
+    });
+  }
+
+  // Footer stub: the sample
+  const footTop = iy + ih - footH;
+  dashedLine(ctx, ix, ix + iw, footTop, COLORS.stockLine);
+  ctx.textAlign = 'left';
+  ctx.font = `500 ${meta}px ${SANS}`;
+  ctx.fillStyle = COLORS.muted;
+  ctx.fillText(
+    `${player.minutes.toLocaleString('en-US')} min · ${player.matchesPlayed} ${player.matchesPlayed === 1 ? 'game' : 'games'}`,
+    x + padX,
+    footTop + footH / 2 + meta * 0.36
+  );
+  if (!player.qualified) {
+    ctx.textAlign = 'right';
+    ctx.fillStyle = SOFT;
+    ctx.fillText('Early read', x + w - padX, footTop + footH / 2 + meta * 0.36);
   }
   ctx.restore();
+
+  // Ticket notches where the stub tears off
+  ctx.fillStyle = ground;
+  for (const nx of [x, x + w]) {
+    ctx.beginPath();
+    ctx.arc(nx, y + 13.5 * u, 2.6 * u, 0, Math.PI * 2);
+    ctx.fill();
+  }
 }
 
 function drawTopBar(
@@ -401,59 +643,15 @@ function drawFooter(
   ctx.fillText(note, w - pad, base);
 }
 
-/** Black plate at the foot of a field: first name, surname, club. */
-function drawNamePlate(
-  ctx: CanvasRenderingContext2D,
-  player: Player,
-  x: number,
-  bottom: number,
-  width: number,
-  k: number,
-  align: 'left' | 'right',
-  nameSize: number
-) {
-  const edge = align === 'left' ? x : x + width;
-  const dir = align === 'left' ? 1 : -1;
-  ctx.textAlign = align;
-  const surname = player.lastName.toUpperCase();
-  fitText(ctx, surname, width, (sz) => `700 ${sz}px ${DISPLAY}`, Math.round(nameSize), 24);
-  ctx.fillStyle = '#FFFFFF';
-  ctx.fillText(surname, edge, bottom - 40 * k);
-
-  const badgeH = 17 * k;
-  const badgeW = clubBadgeWidth(player.squad, badgeH);
-  const metaY = bottom - 15 * k;
-  drawClubBadge(ctx, player.squad, align === 'left' ? edge : edge - badgeW, metaY - badgeH * 0.82, badgeH);
-  ctx.textAlign = align;
-  ctx.font = `500 ${13 * k}px ${SANS}`;
-  ctx.fillStyle = SOFT;
-  const meta = formatShortClubName(player.squad);
-  ctx.fillText(meta, edge + dir * (badgeW + 7 * k), metaY);
+/** The rounds that decided it: the widest winning gaps first, draws only to fill the list. */
+function pickDecisiveRows(rows: VsComparisonRow[], count: number): VsComparisonRow[] {
+  const byGap = (a: VsComparisonRow, b: VsComparisonRow) => b.relativeGap - a.relativeGap;
+  const won = rows.filter((r) => r.outcome === 'A' || r.outcome === 'B').sort(byGap);
+  const drawn = rows.filter((r) => r.outcome === 'draw').sort(byGap);
+  return [...won, ...drawn].slice(0, count);
 }
 
-/** The headline skills first, then the widest gaps among the rounds that were decided. */
-function pickTapeRows(rows: VsComparisonRow[], count: number, bothGK: boolean): VsComparisonRow[] {
-  const headlineIds = bothGK ? ['goalsPrevented'] : ['npg', 'xa'];
-  const live = rows.filter((r) => r.outcome !== 'void');
-  const byGap = [...live].sort((a, b) => {
-    if (b.relativeGap !== a.relativeGap) return b.relativeGap - a.relativeGap;
-    const maxB = Math.max(Math.abs(b.valB ?? 0), Math.abs(b.valA ?? 0));
-    const maxA = Math.max(Math.abs(a.valB ?? 0), Math.abs(a.valA ?? 0));
-    return maxB - maxA;
-  });
-  const picked: VsComparisonRow[] = [];
-  for (const id of headlineIds) {
-    const hit = live.find((r) => r.metric.id === id);
-    if (hit) picked.push(hit);
-  }
-  for (const r of byGap) {
-    if (picked.length >= count) break;
-    if (!picked.includes(r)) picked.push(r);
-  }
-  return picked;
-}
-
-/** Tale of the tape: value, bar, label, bar, value. Bars carry each side's club colour. */
+/** Tale of the tape: value, bar, label, bar, value. Sides keep the page's colours. */
 function drawTape(
   ctx: CanvasRenderingContext2D,
   rows: VsComparisonRow[],
@@ -462,19 +660,16 @@ function drawTape(
   w: number,
   h: number,
   k: number,
-  colorA: string,
-  colorB: string,
   compact: boolean
 ) {
   if (rows.length === 0) return;
   const rowH = h / rows.length;
-  let valSize = Math.min((compact ? 30 : 40) * k, rowH * 0.74);
+  let valSize = Math.min((compact ? 30 : 40) * k, rowH * 0.7);
   const labelSize = (compact ? 13 : 15) * k;
-  const labelW = (compact ? 150 : 250) * k;
-  // The value column is as wide as the widest figure, so long ones such as
-  // "+0.81" or "16.7%" never run into the bars. Very long figures shrink.
+  const labelW = (compact ? 190 : 250) * k;
+  // The value column is as wide as the widest figure, so long ones never run into the bars.
   const widest = () => {
-    ctx.font = `700 ${valSize}px ${DISPLAY}`;
+    ctx.font = `800 ${valSize}px ${DISPLAY}`;
     return Math.max(
       ...rows.flatMap((r) => [ctx.measureText(r.formattedA).width, ctx.measureText(r.formattedB).width])
     );
@@ -498,16 +693,16 @@ function drawTape(
     const aWins = row.winner === 'A';
     const bWins = row.winner === 'B';
     if (i > 0) {
-      ctx.fillStyle = 'rgba(237, 237, 237, 0.07)';
+      ctx.fillStyle = 'rgba(242, 240, 234, 0.07)';
       ctx.fillRect(x, Math.round(mid - rowH / 2), w, 1);
     }
-    ctx.font = `700 ${valSize}px ${DISPLAY}`;
+    ctx.font = `800 ${valSize}px ${DISPLAY}`;
     ctx.textAlign = 'left';
-    ctx.fillStyle = bWins ? LOSER : COLORS.ink;
-    ctx.fillText(row.formattedA, x, mid + valSize * 0.35);
+    ctx.fillStyle = aWins ? COLORS.ink : LOSER;
+    ctx.fillText(row.formattedA, x, mid + valSize * 0.36);
     ctx.textAlign = 'right';
-    ctx.fillStyle = aWins ? LOSER : COLORS.ink;
-    ctx.fillText(row.formattedB, x + w, mid + valSize * 0.35);
+    ctx.fillStyle = bWins ? COLORS.ink : LOSER;
+    ctx.fillText(row.formattedB, x + w, mid + valSize * 0.36);
 
     ctx.textAlign = 'center';
     fitText(ctx, row.plainLabel, labelW - 14 * k, (sz) => `500 ${sz}px ${SANS}`, labelSize, 9);
@@ -519,48 +714,59 @@ function drawTape(
     drawBar(ctx, rightStart, barY, maxBar, barH, COLORS.track);
     const wA = row.widthA > 0 ? Math.max(3, (row.widthA / 100) * maxBar) : 0;
     const wB = row.widthB > 0 ? Math.max(3, (row.widthB / 100) * maxBar) : 0;
-    drawBar(ctx, leftEnd - wA, barY, wA, barH, colorA, bWins ? 0.35 : 1);
-    drawBar(ctx, rightStart, barY, wB, barH, colorB, aWins ? 0.35 : 1);
+    drawBar(ctx, leftEnd - wA, barY, wA, barH, COLORS.signal, aWins ? 1 : 0.35);
+    drawBar(ctx, rightStart, barY, wB, barH, COLORS.rival, bWins ? 1 : 0.35);
   });
 }
 
-/**
- * The scoreline: one number on each club field, either
- * side of the seam, leaning with it. The seam is the divider, and each number
- * takes the colour that reads on its own field.
- */
-function drawSeamScore(
+/** Scoreline, tally, verdict headline and sentence, centred on `cx`. Returns the last baseline. */
+function drawScoreBlock(
   ctx: CanvasRenderingContext2D,
-  winsA: number,
-  winsB: number,
-  seamX: number,
-  baseline: number,
-  size: number,
-  lean: number,
-  inkA: string,
-  inkB: string,
-  fillA: string,
-  fillB: string
-) {
-  const gap = size * 0.2;
-  ctx.save();
-  // Shear about the middle of the digits so they run parallel to the seam.
-  ctx.transform(1, 0, -lean, 1, lean * (baseline - size * 0.36), 0);
-  ctx.font = `800 ${size}px ${DISPLAY}`;
-  // A rim in the field's own colour keeps each digit clear of a crest behind it.
-  ctx.lineJoin = 'round';
-  ctx.lineWidth = size * 0.11;
+  payload: VsCardPayload,
+  cx: number,
+  top: number,
+  maxW: number,
+  k: number,
+  scoreSize: number,
+  headMax: number
+): number {
+  const { score, verdict } = payload;
+  const a = String(score.a);
+  const b = String(score.b);
+  ctx.font = `900 ${scoreSize}px ${DISPLAY}`;
+  const dashW = ctx.measureText('–').width;
+  const gap = scoreSize * 0.05;
+  const baseline = top + scoreSize * 0.73;
   ctx.textAlign = 'right';
-  ctx.strokeStyle = fillA;
-  ctx.strokeText(String(winsA), seamX - gap, baseline);
-  ctx.fillStyle = inkA;
-  ctx.fillText(String(winsA), seamX - gap, baseline);
+  ctx.fillStyle = COLORS.ink;
+  ctx.fillText(a, cx - dashW / 2 - gap, baseline);
   ctx.textAlign = 'left';
-  ctx.strokeStyle = fillB;
-  ctx.strokeText(String(winsB), seamX + gap, baseline);
-  ctx.fillStyle = inkB;
-  ctx.fillText(String(winsB), seamX + gap, baseline);
-  ctx.restore();
+  ctx.fillText(b, cx + dashW / 2 + gap, baseline);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = LOSER;
+  ctx.fillText('–', cx, baseline);
+
+  let y = baseline;
+  if (score.draws > 0) {
+    y += 26 * k;
+    ctx.font = `500 ${15 * k}px ${SANS}`;
+    ctx.fillStyle = COLORS.muted;
+    ctx.fillText(`(${score.draws} drawn)`, cx, y);
+  }
+
+  const head = verdict.headline.toUpperCase();
+  const headSize = fitText(ctx, head, maxW, (sz) => `800 ${sz}px ${DISPLAY}`, Math.round(headMax), 28);
+  y += 20 * k + headSize * 0.78;
+  ctx.fillStyle = COLORS.signal;
+  ctx.fillText(head, cx, y);
+
+  ctx.font = `500 ${17 * k}px ${SANS}`;
+  ctx.fillStyle = SOFT;
+  for (const line of wrapText(ctx, verdict.line, maxW, 2)) {
+    y += 25 * k;
+    ctx.fillText(line, cx, y);
+  }
+  return y;
 }
 
 function renderVsCard(
@@ -572,182 +778,98 @@ function renderVsCard(
   headshotA: HTMLImageElement | null,
   headshotB: HTMLImageElement | null
 ) {
-  const { playerA, playerB, rows, mode, linkText, verdict } = payload;
+  const { playerA, playerB, rows, mode, linkText } = payload;
+  const cardA = payload.cardA ?? cardFor(playerA);
+  const cardB = payload.cardB ?? cardFor(playerB);
   const land = format === 'land';
   const k = land ? 1 : 1.3;
   const pad = land ? 40 : 56;
   const barH = land ? 60 : 96;
   const footH = land ? 54 : 84;
-  // Rounds are always decided per 90; the label says what the figures on the card are.
-  const modeLabel = mode === 'per90' ? 'Per 90 minutes' : 'Season totals shown';
-
-  const winsA = payload.score.a;
-  const winsB = payload.score.b;
-  const result = { headline: verdict.headline, detail: verdict.detail };
-  const [fieldA, fieldB] = posterFields(playerA.squad, playerB.squad);
-  const bothGK = playerA.roleGroup === 'GK' && playerB.roleGroup === 'GK';
-  // Bars need to read on black, so a near-black field lends its edge colour instead.
-  const barA = fieldA.fill === '#2A2A2E' ? fieldA.edge : fieldA.fill;
-  const barB = fieldB.fill === '#2A2A2E' ? fieldB.edge : fieldB.fill;
+  // Rounds are always decided per 90; the note says what the figures on the card are.
+  const sample = `Rounds decided on per-90 rates${mode === 'total' ? ', season totals shown' : ''}  ·  ${
+    playerA.lastName
+  } ${playerA.minutes.toLocaleString('en-US')} min  ·  ${playerB.lastName} ${playerB.minutes.toLocaleString('en-US')} min`;
 
   ctx.fillStyle = COLORS.bg;
   ctx.fillRect(0, 0, w, h);
   // A Champions League comparison says so; a league one needs no label.
   drawTopBar(ctx, w, pad, barH, k, `Head to head  ·  ${playerA.comp === 'ucl' ? 'Champions League ' : ''}2026/27`);
 
+  let tapeTop: number;
+  let tapeBottom: number;
+  let tapeRows: number;
   if (land) {
-    const y0 = barH;
-    const y1 = h - footH;
-    const sw = 330;
-    const slant = 26;
-    const plateH = 92;
-    const left: Pt[] = [
-      { x: 0, y: y0 },
-      { x: sw + slant, y: y0 },
-      { x: sw - slant, y: y1 },
-      { x: 0, y: y1 },
-    ];
-    const right: Pt[] = [
-      { x: w - sw + slant, y: y0 },
-      { x: w, y: y0 },
-      { x: w, y: y1 },
-      { x: w - sw - slant, y: y1 },
-    ];
-    // The two fields also run across the top and meet at a seam, so the score
-    // sits on club colour here exactly as it does on the page.
-    const bandH = 150;
-    const bandLean = 13;
-    drawField(
-      ctx,
-      [
-        { x: 0, y: y0 },
-        { x: w / 2 + bandLean, y: y0 },
-        { x: w / 2 - bandLean, y: y0 + bandH },
-        { x: 0, y: y0 + bandH },
-      ],
-      fieldA
-    );
-    drawField(
-      ctx,
-      [
-        { x: w / 2 + bandLean, y: y0 },
-        { x: w, y: y0 },
-        { x: w, y: y0 + bandH },
-        { x: w / 2 - bandLean, y: y0 + bandH },
-      ],
-      fieldB
-    );
-    drawField(ctx, left, fieldA);
-    drawField(ctx, right, fieldB);
-    const cutH = 400;
-    drawCutout(ctx, headshotA, playerA, sw / 2 - 6, y1 - plateH + 34, cutH, left, fieldA.ink);
-    drawCutout(ctx, headshotB, playerB, w - sw / 2 + 6, y1 - plateH + 34, cutH, right, fieldB.ink);
-
-    // Name plates, clipped to their fields
-    for (const side of ['A', 'B'] as const) {
-      const isA = side === 'A';
-      ctx.save();
-      polygon(ctx, isA ? left : right);
-      ctx.clip();
-      ctx.fillStyle = COLORS.bg;
-      ctx.fillRect(isA ? 0 : w - sw - slant, y1 - plateH, sw + slant, plateH);
-      ctx.restore();
-      drawNamePlate(
-        ctx,
-        isA ? playerA : playerB,
-        isA ? 24 : w - sw + 30,
-        y1,
-        sw - 54,
-        1,
-        isA ? 'left' : 'right',
-        52
-      );
-    }
-
-    const cx = w / 2;
-    const colX = sw + slant + 34;
-    const colW = w - colX * 2;
-    const scoreSize = 128;
-    drawSeamScore(
-      ctx,
-      winsA,
-      winsB,
-      cx,
-      y0 + bandH / 2 + scoreSize * 0.36,
-      scoreSize,
-      (2 * bandLean) / bandH,
-      fieldA.ink,
-      fieldB.ink,
-      fieldA.fill,
-      fieldB.fill
-    );
-
-    ctx.textAlign = 'center';
-    const head = result.headline.toUpperCase();
-    fitText(ctx, head, colW, (sz) => `700 ${sz}px ${DISPLAY}`, 44, 22);
-    ctx.fillStyle = COLORS.signal;
-    ctx.fillText(head, cx, y0 + bandH + 50);
-    ctx.font = `500 13px ${SANS}`;
-    ctx.fillStyle = COLORS.muted;
-    ctx.fillText(`${result.detail}  ·  ${modeLabel}`, cx, y0 + bandH + 74);
-
-    drawTape(ctx, pickTapeRows(rows, 5, bothGK), colX, y0 + bandH + 92, colW, y1 - 12 - (y0 + bandH + 92), 1, barA, barB, true);
+    // Cards at the edges, the score between them, the tape underneath
+    const cardW = 244;
+    const cardY = barH + 12;
+    drawSeasonCard(ctx, cardA, headshotA, pad, cardY, cardW, COLORS.bg);
+    drawSeasonCard(ctx, cardB, headshotB, w - pad - cardW, cardY, cardW, COLORS.bg);
+    const centreW = w - (pad + cardW + 36) * 2;
+    drawScoreBlock(ctx, payload, w / 2, cardY + 14, centreW, k, 150, 62);
+    tapeTop = cardY + cardW * 1.4 + 22;
+    tapeBottom = h - footH - 30;
+    tapeRows = 4;
   } else {
-    const y0 = barH;
-    const heroH = format === 'story' ? 720 : 500;
-    const y1 = y0 + heroH;
-    const slant = 44;
-    const plateH = 124;
-    const left: Pt[] = [
-      { x: 0, y: y0 },
-      { x: w / 2 + slant, y: y0 },
-      { x: w / 2 - slant, y: y1 },
-      { x: 0, y: y1 },
-    ];
-    const right: Pt[] = [
-      { x: w / 2 + slant, y: y0 },
-      { x: w, y: y0 },
-      { x: w, y: y1 },
-      { x: w / 2 - slant, y: y1 },
-    ];
-    drawField(ctx, left, fieldA);
-    drawField(ctx, right, fieldB);
-    const cutH = Math.min(heroH - plateH + 40 - 18, 600);
-    drawCutout(ctx, headshotA, playerA, w * 0.235, y1 - plateH + 40, cutH, left, fieldA.ink);
-    drawCutout(ctx, headshotB, playerB, w * 0.765, y1 - plateH + 40, cutH, right, fieldB.ink);
-
-    // One black band across the foot of both fields
-    ctx.fillStyle = COLORS.bg;
-    ctx.fillRect(0, y1 - plateH, w, plateH + 1);
-
-    const sideW = w / 2 - pad - 30;
-    drawNamePlate(ctx, playerA, pad, y1 - 6, sideW, k, 'left', 78);
-    drawNamePlate(ctx, playerB, w - pad - sideW, y1 - 6, sideW, k, 'right', 78);
-
-    // The score sits on the fields, split by the seam between them
-    const scoreSize = format === 'story' ? 220 : 168;
-    const scoreBase = y0 + (heroH - plateH) * 0.42 + scoreSize * 0.36;
-    const scoreMid = scoreBase - scoreSize * 0.36;
-    const seamX = w / 2 + slant * (1 - (2 * (scoreMid - y0)) / heroH);
-    drawSeamScore(ctx, winsA, winsB, seamX, scoreBase, scoreSize, (2 * slant) / heroH, fieldA.ink, fieldB.ink, fieldA.fill, fieldB.fill);
-
-    const head = result.headline.toUpperCase();
-    const headSize = fitText(ctx, head, w - pad * 2, (sz) => `700 ${sz}px ${DISPLAY}`, 104, 44);
-    ctx.textAlign = 'center';
-    ctx.fillStyle = COLORS.signal;
-    const headY = y1 + 44 + headSize * 0.8;
-    ctx.fillText(head, w / 2, headY);
-    ctx.font = `500 ${15 * k}px ${SANS}`;
-    ctx.fillStyle = COLORS.muted;
-    ctx.fillText(`${result.detail}  ·  ${modeLabel}`, w / 2, headY + 40);
-
-    const tapeTop = headY + 76;
-    const tapeBottom = h - footH - 20;
-    const count = Math.max(3, Math.min(format === 'story' ? 9 : 6, Math.floor((tapeBottom - tapeTop) / 62)));
-    drawTape(ctx, pickTapeRows(rows, count, bothGK), pad, tapeTop, w - pad * 2, tapeBottom - tapeTop, k, barA, barB, false);
+    const story = format === 'story';
+    const cardW = story ? 440 : 380;
+    const gap = 60;
+    const cardY = barH + (story ? 54 : 18);
+    const x0 = (w - cardW * 2 - gap) / 2;
+    drawSeasonCard(ctx, cardA, headshotA, x0, cardY, cardW, COLORS.bg);
+    drawSeasonCard(ctx, cardB, headshotB, x0 + cardW + gap, cardY, cardW, COLORS.bg);
+    const blockTop = cardY + cardW * 1.4 + (story ? 56 : 30);
+    const blockBottom = drawScoreBlock(ctx, payload, w / 2, blockTop, w - pad * 2, k, story ? 230 : 170, story ? 100 : 78);
+    tapeTop = blockBottom + (story ? 50 : 28);
+    tapeBottom = h - footH - (story ? 70 : 46);
+    tapeRows = story ? Math.min(6, Math.max(4, Math.floor((tapeBottom - tapeTop) / 78))) : 4;
   }
 
+  drawTape(ctx, pickDecisiveRows(rows, tapeRows), pad, tapeTop, w - pad * 2, tapeBottom - tapeTop, k, land);
+  ctx.textAlign = 'center';
+  fitText(ctx, sample, w - pad * 2, (sz) => `500 ${sz}px ${SANS}`, Math.round(12 * k), 9);
+  ctx.fillStyle = COLORS.muted;
+  ctx.fillText(sample, w / 2, tapeBottom + (land ? 17 : 30));
+
   drawFooter(ctx, w, h, pad, footH, k, linkText, 'Who you got?');
+}
+
+/** Strength rows: stat, per-90 value, bar from the halfway line, percentile. */
+function drawStandings(
+  ctx: CanvasRenderingContext2D,
+  stats: SeasonCard['strengths'],
+  x: number,
+  y: number,
+  w: number,
+  rowH: number,
+  k: number
+) {
+  stats.forEach((stat, i) => {
+    const mid = y + i * rowH + rowH / 2;
+    if (i > 0) {
+      ctx.fillStyle = COLORS.hairline;
+      ctx.fillRect(x, Math.round(mid - rowH / 2), w, 1);
+    }
+    const labelW = w * 0.4;
+    ctx.textAlign = 'left';
+    fitText(ctx, stat.label, labelW, (sz) => `500 ${sz}px ${SANS}`, Math.round(17 * k), 11);
+    ctx.fillStyle = COLORS.ink;
+    ctx.fillText(stat.label, x, mid + 6 * k);
+
+    const pctW = 54 * k;
+    const valW = 74 * k;
+    ctx.textAlign = 'right';
+    ctx.font = `800 ${Math.min(34 * k, rowH * 0.62)}px ${DISPLAY}`;
+    ctx.fillStyle = COLORS.ink;
+    ctx.fillText(String(stat.pct ?? '–'), x + w, mid + 11 * k);
+    ctx.font = `500 ${14 * k}px ${SANS}`;
+    ctx.fillStyle = COLORS.muted;
+    ctx.fillText(stat.value, x + w - pctW, mid + 6 * k);
+
+    const barX = x + labelW + 16 * k;
+    const barW = w - labelW - 16 * k - pctW - valW;
+    if (stat.pct !== null && barW > 30) drawHalfwayBar(ctx, barX, mid - 3 * k, barW, 6 * k, stat.pct, COLORS.surfaceAlt);
+  });
 }
 
 function renderProfileCard(
@@ -758,221 +880,119 @@ function renderProfileCard(
   payload: ProfileCardPayload,
   headshot: HTMLImageElement | null
 ) {
-  const { profile, headlineStats, radarAxes, linkText } = payload;
-  const { player, evaluations, peerCount, roleGroup } = profile;
+  const { profile, headlineStats, linkText } = payload;
+  const { player, evaluations, peerLabel, meetsThreshold } = profile;
+  const card = payload.card ?? cardFor(player);
+  const claim = payload.claim !== undefined ? payload.claim : buildClaim(evaluations, peerLabel, meetsThreshold);
   const land = format === 'land';
+  const story = format === 'story';
   const k = land ? 1 : 1.3;
   const pad = land ? 40 : 56;
   const barH = land ? 60 : 96;
   const footH = land ? 54 : 84;
-  const field = posterField(player.squad);
-
-  const { line } = player;
-  const defaultThird =
-    roleGroup === 'GK'
-      ? { label: 'Saves', value: String(line.saves ?? 0) }
-      : roleGroup === 'CB' || roleGroup === 'FB' || roleGroup === 'CM'
-        ? {
-            label: 'Tackles + interceptions',
-            value: String((line.tackles ?? 0) + (line.interceptions ?? 0)),
-          }
-        : { label: 'Shots', value: String(line.shots ?? 0) };
-  const tiles = (
-    headlineStats ?? [
-      { label: 'Goals', value: String(line.goals) },
-      { label: 'Assists', value: String(line.assists) },
-      defaultThird,
-    ]
-  ).slice(0, 3);
-
-  const ranked: Array<{ label: string; pct: number; value: string }> = (
-    radarAxes && radarAxes.length >= 3
-      ? radarAxes.map((a) => ({ label: a.label, pct: a.pct, value: a.value }))
-      : evaluations.map((e) => ({ label: e.metric.label, pct: e.percentile, value: e.formattedValue }))
-  )
-    .filter((a): a is { label: string; pct: number; value: string } => a.pct !== null)
-    .sort((a, b) => b.pct - a.pct);
-
-  const claim =
-    payload.claim !== undefined
-      ? payload.claim
-      : buildClaim(evaluations, profile.peerLabel, profile.meetsThreshold);
-  const kicker = (claim ? claim.kicker : `${tiles[0]?.value ?? ''} ${tiles[0]?.label ?? ''}`).toUpperCase();
-  const claimLine = claim
-    ? claim.line
-    : `in ${player.minutes.toLocaleString('en-US')} minutes for ${formatShortClubName(player.squad)}`;
-  const metaLine = [
-    formatShortClubName(player.squad),
-    player.league,
-    player.pos.label || roleGroup,
-    player.age ? `Age ${player.age}` : null,
-    player.nationCode,
-  ]
-    .filter((t): t is string => Boolean(t))
-    .join('  ·  ');
+  const tiles = (headlineStats ?? []).slice(0, 3);
+  const caption = `Percentiles among ${card.peerLabel || peerLabel}, on per-90 rates  ·  ${player.minutes.toLocaleString('en-US')} min`;
 
   ctx.fillStyle = COLORS.bg;
   ctx.fillRect(0, 0, w, h);
-  drawTopBar(ctx, w, pad, barH, k, `Player profile  ·  ${player.comp === 'ucl' ? 'Champions League ' : ''}2026/27`);
+  drawTopBar(ctx, w, pad, barH, k, `${player.comp === 'ucl' ? 'Champions League' : player.league}  ·  2026/27`);
 
-  const tierFill = (pct: number) =>
-    pct >= 90 ? COLORS.signal : pct >= 70 ? SOFT : pct >= 30 ? COLORS.barMuted : COLORS.low;
-
-  const drawFigures = (x: number, y: number, fw: number, fh: number, valueSize: number) => {
-    ctx.fillStyle = COLORS.hairline;
-    ctx.fillRect(x, Math.round(y), fw, 1);
-    ctx.fillRect(x, Math.round(y + fh), fw, 1);
-    const tw = fw / Math.max(tiles.length, 1);
+  /** The claim, or the headline figures when the numbers make no claim. Returns the bottom. */
+  const drawLead = (x: number, top: number, width: number, align: 'left' | 'center', kickerSize: number): number => {
+    const ax = align === 'left' ? x : x + width / 2;
+    ctx.textAlign = align;
+    if (claim) {
+      const kicker = claim.kicker.toUpperCase();
+      const size = fitText(ctx, kicker, width, (sz) => `900 ${sz}px ${DISPLAY}`, Math.round(kickerSize), 40);
+      const base = top + size * 0.76;
+      ctx.fillStyle = COLORS.signal;
+      ctx.fillText(kicker, ax, base);
+      ctx.font = `500 ${18 * k}px ${SANS}`;
+      ctx.fillStyle = SOFT;
+      let y = base + 8 * k;
+      for (const line of wrapText(ctx, claim.line, width, 2)) {
+        y += 26 * k;
+        ctx.fillText(line, ax, y);
+      }
+      return y;
+    }
+    // No claim: three plain figures
+    const colW = width / Math.max(1, tiles.length);
     tiles.forEach((tile, i) => {
-      const tx = x + i * tw;
-      if (i > 0) ctx.fillRect(Math.round(tx), y + 12 * k, 1, fh - 24 * k);
-      const inset = i === 0 ? 0 : 20 * k;
-      ctx.textAlign = 'left';
-      ctx.font = `500 ${12.5 * k}px ${SANS}`;
+      const tx = align === 'left' ? x + i * colW : x + i * colW + colW / 2;
+      fitText(ctx, tile.label, colW - 14 * k, (sz) => `500 ${sz}px ${SANS}`, Math.round(14 * k), 10);
       ctx.fillStyle = COLORS.muted;
-      ctx.fillText(tile.label, tx + inset, y + 28 * k);
-      ctx.font = `700 ${valueSize}px ${DISPLAY}`;
+      ctx.fillText(tile.label, tx, top + 16 * k);
+      ctx.font = `800 ${kickerSize * 0.55}px ${DISPLAY}`;
       ctx.fillStyle = COLORS.ink;
-      ctx.fillText(tile.value, tx + inset, y + fh - 16 * k);
-      ctx.fillStyle = COLORS.hairline;
+      ctx.fillText(tile.value, tx, top + 22 * k + kickerSize * 0.46);
     });
+    return top + 22 * k + kickerSize * 0.46;
   };
 
-  const drawRanks = (x: number, y: number, rw: number, rh: number, count: number) => {
-    const rows = ranked.slice(0, count);
-    if (rows.length === 0) return;
+  const strengths = card.strengths.slice(0, 3);
+  const heading = (text: string, x: number, y: number) => {
     ctx.textAlign = 'left';
-    ctx.font = `600 ${15 * k}px ${SANS}`;
-    ctx.fillStyle = COLORS.ink;
-    ctx.fillText('Best rankings', x, y + 16 * k);
-    ctx.textAlign = 'right';
-    ctx.font = `500 ${12 * k}px ${SANS}`;
+    ctx.font = `500 ${14 * k}px ${SANS}`;
     ctx.fillStyle = COLORS.muted;
-    ctx.fillText(`Dashed line = median of ${peerCount} ${profile.peerLabel}`, x + rw, y + 16 * k);
-
-    const top = y + 30 * k;
-    const rowH = (rh - 30 * k) / rows.length;
-    const labelW = (land ? 190 : 250) * k;
-    const pctW = 56 * k;
-    const barX = x + labelW;
-    const barW = rw - labelW - pctW;
-    const bH = Math.max(8, Math.min(12 * k, rowH * 0.26));
-    rows.forEach((row, i) => {
-      const mid = top + i * rowH + rowH / 2;
-      ctx.textAlign = 'left';
-      fitText(ctx, row.label, labelW - 12 * k, (sz) => `500 ${sz}px ${SANS}`, Math.round(14 * k), 10);
-      ctx.fillStyle = SOFT;
-      ctx.fillText(row.label, x, mid + 5 * k);
-      drawBar(ctx, barX, mid - bH / 2, barW, bH, COLORS.track);
-      drawBar(ctx, barX, mid - bH / 2, Math.max(2, (row.pct / 100) * barW), bH, tierFill(row.pct));
-      ctx.textAlign = 'right';
-      ctx.font = `700 ${Math.min(30 * k, rowH * 0.7)}px ${DISPLAY}`;
-      ctx.fillStyle = row.pct >= 90 ? COLORS.signal : row.pct > 10 ? COLORS.ink : COLORS.low;
-      ctx.fillText(String(Math.round(row.pct)), x + rw, mid + 10 * k);
-    });
-    drawHalfwayLine(ctx, barX + barW / 2, top + 4 * k, top + rows.length * rowH - 2 * k);
+    ctx.fillText(text, x, y);
   };
 
   if (land) {
-    const y0 = barH;
-    const y1 = h - footH;
-    const sw = 420;
-    const slant = 26;
-    const plateH = 92;
-    const left: Pt[] = [
-      { x: 0, y: y0 },
-      { x: sw + slant, y: y0 },
-      { x: sw - slant, y: y1 },
-      { x: 0, y: y1 },
-    ];
-    drawField(ctx, left, field);
-    drawCutout(ctx, headshot, player, sw / 2 - 6, y1 - plateH + 36, 420, left, field.ink);
-    ctx.save();
-    polygon(ctx, left);
-    ctx.clip();
-    ctx.fillStyle = COLORS.bg;
-    ctx.fillRect(0, y1 - plateH, sw + slant, plateH);
-    ctx.restore();
-    drawNamePlate(ctx, player, 28, y1, sw - 70, 1, 'left', 58);
+    // The card on the left, the claim and strengths beside it
+    const cardW = 372;
+    const cardY = barH + 10;
+    drawSeasonCard(ctx, card, headshot, pad, cardY, cardW, COLORS.bg);
+    const x = pad + cardW + 52;
+    const width = w - x - pad;
 
-    const x = sw + slant + 40;
-    const cw = w - pad - x;
     ctx.textAlign = 'left';
-    const kSize = fitText(ctx, kicker, cw, (sz) => `700 ${sz}px ${DISPLAY}`, 128, 48);
-    ctx.fillStyle = COLORS.signal;
-    ctx.fillText(kicker, x, y0 + 26 + kSize * 0.8);
-    const lineY = y0 + 26 + kSize * 0.8 + 38;
-    fitText(ctx, claimLine, cw, (sz) => `600 ${sz}px ${SANS}`, 26, 14);
+    const name = player.name.toUpperCase();
+    const nameSize = fitText(ctx, name, width, (sz) => `800 ${sz}px ${DISPLAY}`, 64, 30);
     ctx.fillStyle = COLORS.ink;
-    ctx.fillText(claimLine, x, lineY);
-    ctx.font = `500 13px ${SANS}`;
-    ctx.fillStyle = COLORS.muted;
-    ctx.fillText(metaLine, x, lineY + 28);
-
-    const figY = lineY + 48;
-    drawFigures(x, figY, cw, 92, 50);
-    const ranksY = figY + 92 + 26;
-    drawRanks(x, ranksY, cw, y1 - 10 - ranksY, 4);
-  } else {
-    const y0 = barH;
-    const heroH = format === 'story' ? 760 : 470;
-    const y1 = y0 + heroH;
-    const full: Pt[] = [
-      { x: 0, y: y0 },
-      { x: w, y: y0 },
-      { x: w, y: y1 },
-      { x: 0, y: y1 },
-    ];
-    drawField(ctx, full, field);
-
-    // The surname fills the field; the player stands in front of it.
-    const surname = player.lastName.toUpperCase();
-    ctx.textAlign = 'left';
-    if (player.firstName) {
-      ctx.font = `600 ${22 * k}px ${SANS}`;
-      ctx.fillStyle = field.ink;
-      ctx.fillText(player.firstName, pad, y0 + 54);
-    }
-    const nameSize = fitText(
-      ctx,
-      surname,
-      w - pad * 2,
-      (sz) => `700 ${sz}px ${DISPLAY}`,
-      Math.round(heroH * 0.6),
-      96
-    );
-    ctx.fillStyle = field.ink;
-    ctx.fillText(surname, pad - nameSize * 0.02, y0 + 70 + nameSize * 0.76);
-    const cutH = Math.min(heroH * 0.74, 600);
-    drawCutout(ctx, headshot, player, w * 0.72, y1, cutH, full, field.ink);
-
-    const badgeH = 26 * k;
-    const badgeW = clubBadgeWidth(player.squad, badgeH);
-    const metaY = y1 + 50;
-    drawClubBadge(ctx, player.squad, pad, metaY - badgeH * 0.8, badgeH);
-    ctx.textAlign = 'left';
-    fitText(ctx, metaLine, w - pad * 2 - badgeW - 14, (sz) => `500 ${sz}px ${SANS}`, Math.round(15 * k), 12);
+    ctx.fillText(name, x, cardY + 14 + nameSize * 0.78);
+    ctx.font = `500 17px ${SANS}`;
     ctx.fillStyle = SOFT;
-    ctx.fillText(metaLine, pad + badgeW + 12, metaY);
+    const sub = [`${RARITY_LABEL[card.rarity]} card`, card.archetype, formatShortClubName(player.squad)]
+      .filter(Boolean)
+      .join('  ·  ');
+    ctx.fillText(sub, x, cardY + 14 + nameSize * 0.78 + 30);
 
-    const kSize = fitText(ctx, kicker, w - pad * 2, (sz) => `700 ${sz}px ${DISPLAY}`, 190, 70);
-    ctx.fillStyle = COLORS.signal;
-    const kY = metaY + 34 + kSize * 0.8;
-    ctx.fillText(kicker, pad - kSize * 0.02, kY);
-    fitText(ctx, claimLine, w - pad * 2, (sz) => `600 ${sz}px ${SANS}`, 38, 20);
-    ctx.fillStyle = COLORS.ink;
-    ctx.fillText(claimLine, pad, kY + 52);
+    const leadBottom = drawLead(x, cardY + 124, width, 'left', 132);
+    if (strengths.length > 0) {
+      const top = Math.max(leadBottom + 34, cardY + 330);
+      heading('Strengths', x, top);
+      const rowsTop = top + 12;
+      const rowH = Math.min(52, (h - footH - 40 - rowsTop) / strengths.length);
+      drawStandings(ctx, strengths, x, rowsTop, width, rowH, k);
+    }
+    ctx.textAlign = 'left';
+    fitText(ctx, caption, width, (sz) => `500 ${sz}px ${SANS}`, 12, 9);
+    ctx.fillStyle = COLORS.muted;
+    ctx.fillText(caption, x, h - footH - 14);
+  } else {
+    // The card on top, the claim and strengths under it
+    const cardW = story ? 640 : 470;
+    const cardY = barH + (story ? 60 : 16);
+    drawSeasonCard(ctx, card, headshot, (w - cardW) / 2, cardY, cardW, COLORS.bg);
+    const width = w - pad * 2;
+    let y = drawLead(pad, cardY + cardW * 1.4 + (story ? 64 : 34), width, 'center', story ? 180 : 132);
 
-    const figY = kY + 86;
-    const figH = 118;
-    drawFigures(pad, figY, w - pad * 2, figH, 62);
-    const ranksY = figY + figH + 34;
-    const ranksBottom = h - footH - 16;
-    const count = Math.max(2, Math.min(format === 'story' ? 6 : 4, Math.floor((ranksBottom - ranksY - 40) / 56)));
-    drawRanks(pad, ranksY, w - pad * 2, ranksBottom - ranksY, count);
+    if (strengths.length > 0) {
+      y += story ? 80 : 46;
+      heading('Strengths', pad, y);
+      const rowsTop = y + 14;
+      const bottom = h - footH - (story ? 90 : 50);
+      const rowH = Math.min(story ? 128 : 62, (bottom - rowsTop) / strengths.length);
+      drawStandings(ctx, strengths, pad, rowsTop, width, rowH, k);
+    }
+    ctx.textAlign = 'center';
+    fitText(ctx, caption, width, (sz) => `500 ${sz}px ${SANS}`, Math.round(12 * k), 9);
+    ctx.fillStyle = COLORS.muted;
+    ctx.fillText(caption, w / 2, h - footH - (story ? 40 : 18));
   }
 
-  drawFooter(ctx, w, h, pad, footH, k, linkText, 'Per-90 rankings among the same position');
+  drawFooter(ctx, w, h, pad, footH, k, linkText, card.archetype ?? `${player.league} 2026/27`);
 }
 
 export async function renderCardToCanvas(
@@ -984,7 +1004,7 @@ export async function renderCardToCanvas(
     // Canvas text silently falls back if a face was never used in the DOM,
     // so request every weight the card draws with.
     await Promise.all(
-      [`800 48px ${DISPLAY}`, `700 48px ${DISPLAY}`, `600 48px ${DISPLAY}`, `500 14px ${SANS}`, `600 14px ${SANS}`].map(
+      [`900 48px ${DISPLAY}`, `800 48px ${DISPLAY}`, `500 14px ${SANS}`, `600 14px ${SANS}`].map(
         (face) => document.fonts.load(face).catch(() => undefined)
       )
     );

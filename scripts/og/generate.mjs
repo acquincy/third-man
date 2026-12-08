@@ -9,7 +9,7 @@
  * `vite build`:
  *
  *   dist/profile/<slug>.html     one per player (short and full address)
- *   dist/vs/<a>-vs-<b>.html      the featured matchups, both ways round
+ *   dist/vs/<a>-vs-<b>.html      the home page's debates, both ways round
  *   dist/og/...jpg               the card each one points at
  *
  * The cards are the real share cards: the app runs in headless Chromium, each
@@ -144,11 +144,11 @@ async function openApp() {
 
 const first = await openApp();
 
-// What to make: every player, plus the featured matchups both ways round.
+// What to make: every player, plus the home page's debates both ways round.
 const jobs = await first.evaluate(async (base) => {
   const repo = await import(`${base}src/services/playerRepository.ts`);
   const links = await import(`${base}src/lib/playerLinks.ts`);
-  const home = await import(`${base}src/lib/homeMatchups.ts`);
+  const debates = await import(`${base}src/lib/debates.ts`);
   const { players } = await repo.loadDataset();
   const index = links.buildPlayerLinkIndex(players);
 
@@ -176,7 +176,18 @@ const jobs = await first.evaluate(async (base) => {
       });
     }
   };
-  for (const m of home.buildSuggestedMatchups(players, repo.roleScoreOf)) addPair(m.playerA, m.playerB);
+  // This week's debate first, so it is the picture the home page shares with; then the rest
+  // of the editorial list, and the pair the page falls back to when that list runs dry.
+  const lead = debates.currentDebate(players, repo.roleScoreOf);
+  if (lead) addPair(lead.playerA, lead.playerB);
+  const byFotmobId = new Map(players.map((p) => [p.fotmobId, p]));
+  for (const entry of debates.DEBATE_ENTRIES) {
+    const a = byFotmobId.get(entry.a);
+    const b = byFotmobId.get(entry.b);
+    if (a && b && (a.roleGroup === 'GK') === (b.roleGroup === 'GK')) addPair(a, b);
+  }
+  const auto = debates.fallbackDebate(players, repo.roleScoreOf, new Date());
+  if (auto) addPair(auto.playerA, auto.playerB);
   return { profiles: out, matchups: [...pairs.values()] };
 }, basePath);
 
@@ -285,7 +296,7 @@ const pages = [first];
 for (let i = 1; i < workers; i++) pages.push(await openApp());
 await Promise.all(pages.map(worker));
 
-// The home page and every address without its own file show a featured matchup.
+// The home page and every address without its own file show one of the debates.
 if (fallbackImage) {
   const withImage = (html) =>
     html.replace(

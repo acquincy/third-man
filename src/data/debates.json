@@ -1,0 +1,61 @@
+{
+  "howto": "The home page leads with one face-off. An entry with from/to dates (YYYY-MM-DD, inclusive) and a fixture leads while those dates are current; entries without dates take the other weeks in turn. a and b are FotMob player ids; the names are here for editors only. An entry whose players are missing from the data is skipped, and with nothing left the page works a debate out from the numbers.",
+  "debates": [
+    {
+      "id": "yamal-olise",
+      "question": "Who is the best right winger in Europe?",
+      "a": 1467236,
+      "aName": "Lamine Yamal",
+      "b": 1029063,
+      "bName": "Michael Olise"
+    },
+    {
+      "id": "haaland-kane",
+      "question": "Who is the better number nine right now?",
+      "a": 737066,
+      "aName": "Erling Haaland",
+      "b": 194165,
+      "bName": "Harry Kane"
+    },
+    {
+      "id": "bellingham-wirtz",
+      "question": "Who is the better number ten?",
+      "a": 1077894,
+      "aName": "Jude Bellingham",
+      "b": 1152455,
+      "bName": "Florian Wirtz"
+    },
+    {
+      "id": "pedri-rice",
+      "question": "Who would you build a midfield around?",
+      "a": 1083323,
+      "aName": "Pedri",
+      "b": 654096,
+      "bName": "Declan Rice"
+    },
+    {
+      "id": "saliba-van-dijk",
+      "question": "Who is the Premier League's best centre-back?",
+      "a": 955406,
+      "aName": "William Saliba",
+      "b": 209405,
+      "bName": "Virgil van Dijk"
+    },
+    {
+      "id": "hakimi-alexander-arnold",
+      "question": "Who is the best attacking right-back?",
+      "a": 770881,
+      "aName": "Achraf Hakimi",
+      "b": 760712,
+      "bName": "Trent Alexander-Arnold"
+    },
+    {
+      "id": "courtois-raya",
+      "question": "Which goalkeeper would you want in a final?",
+      "a": 170323,
+      "aName": "Thibaut Courtois",
+      "b": 562727,
+      "bName": "David Raya"
+    }
+  ]
+}

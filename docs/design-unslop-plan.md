@@ -1,5 +1,16 @@
 # Third Man — design unslop plan
 
+> **Status, 8 December 2026.** This plan was carried out, and the revamp that followed built
+> on it. The current direction is in [`design-system.md`](design-system.md).
+>
+> Still in force: one bright element per screen, yellow with one job, winning shown by weight
+> not hue, the halfway line as the signature, no fake data, no glass.
+>
+> Changed since: the display face is Big Shoulders Display (Barlow Condensed is only a
+> fallback), the palette moved to the night-match ramp, every player is drawn as a season
+> card, and the home page's "League leaders" band and matchup carousel were replaced by the
+> debate, the story rail, the in-form list and the leaderboards.
+
 Audit date: 6 December 2026, branch `redesign/stats-ui`. Every screen was
 checked running at 1440 and 375 wide (home, all debate tabs, scatter, profile,
 head-to-head, search, export) and against the source.

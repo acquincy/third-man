@@ -1,20 +1,18 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  ArrowRight,
-  RotateCcw,
-  Scale,
-  X,
-} from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { ArrowRight, RotateCcw, Scale, X } from 'lucide-react';
 import { formatShortClubName } from '../lib/clubs';
+import type { Debate } from '../lib/debates';
+import { buildStoryRail, inFormLeaders } from '../lib/homeFeed';
 import { getPlayers } from '../services/playerRepository';
-import type { FilterMetadata, Player } from '../types/player';
-import { ChartTabBar, RACE_CHARTS, RaceChart, type HomeChartTab } from './RaceCharts';
-import { SCATTER_PRESETS, ScatterPlot, type ScatterPresetId } from './ScatterPlot';
-import { ClubBadge } from './ClubBadge';
+import type { FilterMetadata, Player, ScopeKind } from '../types/player';
+import { DebateOfTheWeek } from './DebateOfTheWeek';
+import { InFormBoard } from './InFormBoard';
 import { PlayerAvatar } from './PlayerAvatar';
+import { ChartTabBar, RaceChart, chartTabsFor, type HomeChartTab } from './RaceCharts';
+import { ScatterPlot, type ScatterPresetId } from './ScatterPlot';
+import { Segmented } from './Segmented';
 import { SelectMenu, type SelectOption } from './SelectMenu';
-import { MatchupTeaser } from './MatchupTeaser';
-import type { SuggestedMatchup } from '../lib/homeMatchups';
+import { StoryRail } from './StoryRail';
 
 interface IndexViewProps {
   metadata: FilterMetadata;
@@ -24,105 +22,14 @@ interface IndexViewProps {
   onRemoveFromTray: (playerId: string) => void;
   onClearTray: () => void;
   onLaunchVs: () => void;
-  /** The leading pair in each position, shown as rotating posters above the debates. */
-  suggestedMatchups: SuggestedMatchup[];
-  onOpenSuggested: (matchup: SuggestedMatchup) => void;
+  /** The face-off the page leads with; null when the data cannot make one. */
+  debate: Debate | null;
+  onOpenDebate: (playerA: Player, playerB: Player) => void;
+  /** Straight to a head-to-head from a story card. */
+  onCompare: (player: Player, opponent?: Player) => void;
 }
 
-interface LeaderboardCardDef {
-  id: 'scorers' | 'creators' | 'defenders' | 'goalkeepers';
-  title: string;
-  targetChart: HomeChartTab;
-  items: Array<{ player: Player; value: number }>;
-}
-
-const formatBoardValue = (value: number) => Math.round(value).toLocaleString('en-US');
-
-/**
- * One column of the League leaders band: the leader gets the display face
- * and a headline figure, the chasing four sit below as plain rows.
- */
-function LeaderColumn({
-  card,
-  onOpenProfile,
-  onExplore,
-}: {
-  card: LeaderboardCardDef;
-  onOpenProfile: (player: Player) => void;
-  onExplore: (card: LeaderboardCardDef) => void;
-}) {
-  const [leader, ...chasers] = card.items;
-
-  return (
-    <article className="bg-surface flex flex-col min-w-0 px-2 pt-4 pb-2">
-      <h3 className="px-2 text-lead font-medium text-ink truncate">{card.title}</h3>
-
-      {!leader ? (
-        <div className="flex-1 px-2 py-8 text-center text-xs text-ink-4">
-          No qualifying players
-        </div>
-      ) : (
-        <div className="flex-1 mt-2">
-          <button
-            type="button"
-            onClick={() => onOpenProfile(leader.player)}
-            className="group w-full flex items-center gap-3 text-left rounded-lg px-2 py-3 hover:bg-raised transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
-          >
-            <PlayerAvatar player={leader.player} size={48} />
-            <div className="min-w-0 flex-1">
-              <div className="font-editorial text-title text-ink leading-[1.05] truncate">
-                {leader.player.name}
-              </div>
-              <div className="flex items-center gap-1.5 text-xs text-ink-3 mt-1 min-w-0">
-                <ClubBadge squad={leader.player.squad} size={12} />
-                <span className="truncate">{formatShortClubName(leader.player.squad)}</span>
-              </div>
-            </div>
-            <span className="font-editorial text-name text-ink leading-[0.85] shrink-0">
-              {formatBoardValue(leader.value)}
-            </span>
-          </button>
-
-          <div className="border-t border-line-soft mt-1 pt-1">
-            {chasers.map((item, index) => (
-              <button
-                key={item.player.id}
-                type="button"
-                onClick={() => onOpenProfile(item.player)}
-                className="group w-full h-11 px-2 flex items-center gap-3 text-left rounded-lg hover:bg-raised transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
-              >
-                <span className="text-meta text-ink-4 tabular-nums w-3 shrink-0">
-                  {index + 2}
-                </span>
-                <PlayerAvatar player={item.player} size={28} />
-                <div className="min-w-0 flex-1 flex items-baseline gap-2">
-                  <span className="text-body font-medium text-ink truncate">
-                    {item.player.name}
-                  </span>
-                  <span className="text-meta text-ink-4 truncate shrink-[2]">
-                    {formatShortClubName(item.player.squad)}
-                  </span>
-                </div>
-                <span className="text-body font-medium text-ink tabular-nums text-right shrink-0">
-                  {formatBoardValue(item.value)}
-                </span>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      <button
-        type="button"
-        onClick={() => onExplore(card)}
-        className="self-start inline-flex items-center gap-1 h-11 sm:h-9 px-2 mt-1 text-xs font-medium text-ink-3 hover:text-ink transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60 rounded-lg"
-      >
-        <span>See the full chart</span>
-        <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.5} />
-      </button>
-    </article>
-  );
-}
+const UCL_NAME = 'Champions League';
 
 export function IndexView({
   metadata,
@@ -132,203 +39,98 @@ export function IndexView({
   onRemoveFromTray,
   onClearTray,
   onLaunchVs,
-  suggestedMatchups,
-  onOpenSuggested,
+  debate,
+  onOpenDebate,
+  onCompare,
 }: IndexViewProps) {
-  const [search, setSearch] = useState('');
+  const [scope, setScope] = useState<ScopeKind>('league');
   const [league, setLeague] = useState<string>('ALL');
   const [squad, setSquad] = useState<string>('ALL');
-
-  const [scatterPreset, setScatterPreset] = useState<ScatterPresetId>('scorers_creators');
-  const [chartTab, setChartTab] = useState<HomeChartTab>('ga');
-  const [mobileBoardId, setMobileBoardId] = useState<LeaderboardCardDef['id']>('scorers');
+  const [search, setSearch] = useState('');
+  const [scatterPreset, setScatterPreset] = useState<ScatterPresetId>('xg_xa');
+  const [chartTab, setChartTab] = useState<HomeChartTab>('npg');
   const [isPointerOverTray, setIsPointerOverTray] = useState(false);
 
+  const hasUcl = metadata.leagues.includes(UCL_NAME);
+  const scopeOptions = useMemo(
+    () => [
+      { value: 'league' as const, label: 'League' },
+      ...(hasUcl ? [{ value: 'ucl' as const, label: 'Champions League' }] : []),
+      { value: 'all' as const, label: 'All competitions' },
+    ],
+    [hasUcl]
+  );
 
-  const chartSectionRef = useRef<HTMLDivElement>(null);
-
-  const availableSquads = useMemo(() => {
-    if (league === 'ALL') return metadata.squads;
-    return metadata.squadsByLeague[league] || [];
-  }, [league, metadata]);
-
+  // The Champions League is its own toggle, so the league list is leagues only.
   const leagueOptions = useMemo<SelectOption<string>[]>(
     () => [
-      // With no league picked the page covers the big five.
       { value: 'ALL', label: 'Top 5 leagues' },
-      ...metadata.leagues.map((lg) => ({ value: lg, label: lg })),
+      ...metadata.leagues.filter((lg) => lg !== UCL_NAME).map((lg) => ({ value: lg, label: lg })),
     ],
     [metadata.leagues]
   );
 
+  const availableSquads = useMemo(() => {
+    if (scope === 'ucl') return metadata.squadsByLeague[UCL_NAME] ?? [];
+    if (league === 'ALL') return metadata.squads;
+    return metadata.squadsByLeague[league] ?? [];
+  }, [scope, league, metadata]);
+
   const squadOptions = useMemo<SelectOption<string>[]>(
     () => [
       { value: 'ALL', label: 'All clubs' },
-      ...availableSquads.map((sq) => ({
-        value: sq,
-        label: formatShortClubName(sq),
-      })),
+      ...availableSquads.map((sq) => ({ value: sq, label: formatShortClubName(sq) })),
     ],
     [availableSquads]
   );
 
   useEffect(() => {
-    if (squad !== 'ALL' && !availableSquads.includes(squad)) {
-      setSquad('ALL');
-    }
-  }, [league, squad, availableSquads]);
+    if (squad !== 'ALL' && !availableSquads.includes(squad)) setSquad('ALL');
+  }, [squad, availableSquads]);
 
   useEffect(() => {
-    if (compareTray.length === 0) {
-      setIsPointerOverTray(false);
-    }
+    if (compareTray.length === 0) setIsPointerOverTray(false);
   }, [compareTray.length]);
 
-  // Every position in the chosen league and club (all of the big five by default)
-  const poolPlayers = useMemo(() => getPlayers({ league, squad }), [league, squad]);
-  const loading = false;
+  // The boards a competition can fill; a board it cannot falls back to the first it can.
+  const tabs = useMemo(() => chartTabsFor(scope), [scope]);
+  const activeTab = tabs.includes(chartTab) ? chartTab : tabs[0];
 
-  // Determine active plotted count (for filtered subtitle) matching the scatter preset's scope & cap
-  const plottedCount = useMemo(() => {
-    const config = SCATTER_PRESETS[scatterPreset];
-    const scoped = config.isGK
-      ? poolPlayers.filter((p) => p.roleGroup === 'GK')
-      : poolPlayers.filter((p) => p.roleGroup !== 'GK');
-    const valid = scoped.filter((p) => config.getX(p) !== null && config.getY(p) !== null);
-    return Math.min(config.limit, valid.length);
-  }, [poolPlayers, scatterPreset]);
+  // Leaderboard pool: every position in the chosen competition, league and club
+  const poolPlayers = useMemo(() => getPlayers({ scope, league, squad }), [scope, league, squad]);
 
-  const searchMatchCount = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return 0;
-    const config = SCATTER_PRESETS[scatterPreset];
-    const scoped = config.isGK
-      ? poolPlayers.filter((p) => p.roleGroup === 'GK')
-      : poolPlayers.filter((p) => p.roleGroup !== 'GK');
+  // Stories and form read the big five, whatever the leaderboards are filtered to
+  const big5 = useMemo(() => getPlayers(), []);
+  const stories = useMemo(() => buildStoryRail(big5), [big5]);
+  const formLeaders = useMemo(() => inFormLeaders(big5), [big5]);
 
-    const topSet = scoped
-      .map((p) => {
-        const x = config.getX(p);
-        const y = config.getY(p);
-        if (x === null || y === null) return null;
-        return { p, score: config.getRankScore(p, x, y), x, y };
-      })
-      .filter((item): item is { p: Player; score: number; x: number; y: number } => item !== null)
-      .sort((a, b) => {
-        if (b.score !== a.score) return b.score - a.score;
-        if (b.x !== a.x) return b.x - a.x;
-        return b.y - a.y;
-      })
-      .slice(0, config.limit);
-
-    return topSet.filter(({ p }) => {
-      const shortClub = formatShortClubName(p.squad);
-      return `${p.name} ${p.squad} ${shortClub} ${p.league} ${p.roleGroup}`
-        .toLowerCase()
-        .includes(q);
-    }).length;
-  }, [poolPlayers, scatterPreset, search]);
-
-  // Compute the 4 Leaderboard Strip cards from real data (GK excluded from outfield cards)
-  const leaderboards: LeaderboardCardDef[] = useMemo(() => {
-    const outfieldPool = poolPlayers.filter((p) => p.roleGroup !== 'GK');
-    const gkPool = poolPlayers.filter((p) => p.roleGroup === 'GK');
-
-    const rankTop5 = (
-      pool: Player[],
-      valueOf: (player: Player) => number
-    ): Array<{ player: Player; value: number }> =>
-      pool
-        .map((player) => ({ player, value: valueOf(player) }))
-        .sort((a, b) => {
-          if (b.value !== a.value) return b.value - a.value;
-          return b.player.minutes - a.player.minutes;
-        })
-        .slice(0, 5);
-
-    return [
-      {
-        id: 'scorers',
-        title: 'Most goals',
-        targetChart: 'ga',
-        items: rankTop5(outfieldPool, (p) => p.line.goals),
-      },
-      {
-        id: 'creators',
-        title: 'Most assists',
-        targetChart: 'ga',
-        items: rankTop5(outfieldPool, (p) => p.line.assists),
-      },
-      {
-        id: 'defenders',
-        title: 'Most tackles & interceptions',
-        targetChart: 'winners',
-        items: rankTop5(outfieldPool, (p) => (p.line.tackles ?? 0) + (p.line.interceptions ?? 0)),
-      },
-      {
-        id: 'goalkeepers',
-        title: 'Most clean sheets',
-        targetChart: 'keepers',
-        // Same ranking as the Shot stoppers chart this column links to
-        items: RACE_CHARTS.keepers
-          .build(gkPool)
-          .slice(0, 5)
-          .map((row) => ({ player: row.player, value: row.total })),
-      },
-    ];
-  }, [poolPlayers]);
-
-  const handleExploreInChart = (card: LeaderboardCardDef) => {
-    setChartTab(card.targetChart);
-    requestAnimationFrame(() => {
-      chartSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    });
-  };
-
+  const isNarrowed = scope !== 'league' || league !== 'ALL' || squad !== 'ALL' || search.trim() !== '';
   const resetFilters = () => {
-    setSearch('');
+    setScope('league');
     setLeague('ALL');
     setSquad('ALL');
+    setSearch('');
   };
-
-  // Subtitle: show count ONLY when a filter narrows the list
-  const isNarrowed = league !== 'ALL' || squad !== 'ALL' || search.trim() !== '';
-
-  const subtitleCountLabel = useMemo(() => {
-    if (!isNarrowed) return null;
-    if (search.trim() !== '') {
-      return `Showing ${searchMatchCount.toLocaleString('en-US')} ${
-        searchMatchCount === 1 ? 'match' : 'matches'
-      }`;
-    }
-    const noun = SCATTER_PRESETS[scatterPreset].isGK ? 'goalkeepers' : 'players';
-    return `Showing ${plottedCount.toLocaleString('en-US')} ${noun}`;
-  }, [isNarrowed, search, searchMatchCount, scatterPreset, plottedCount]);
 
   return (
     <section
       aria-label="Europe's Best Players and Leaderboards"
-      className={`space-y-5 sm:space-y-6 ${compareTray.length > 0 ? 'pb-36 sm:pb-24' : 'pb-6'}`}
+      className={`space-y-6 sm:space-y-8 ${compareTray.length > 0 ? 'pb-36 sm:pb-24' : 'pb-6'}`}
     >
-      {/* 1. Header Block */}
+      {/* Header */}
       <div className="pb-4 sm:pb-5 border-b border-line">
         <div className="flex flex-wrap items-center gap-3 sm:gap-4">
           <h1 className="font-editorial text-figure sm:text-name text-ink leading-none">
             Europe&apos;s Best Players
           </h1>
-          <span
-            aria-label="Season 2026/27"
-            className="text-body text-ink-3 tabular-nums shrink-0"
-          >
+          <span aria-label="Season 2026/27" className="text-body text-ink-3 tabular-nums shrink-0">
             2026/27
           </span>
         </div>
         <div className="mt-3">
           <div className="flex items-center justify-between gap-3">
             <span className="label-quiet text-ink-4">Season progress</span>
-            <span className="text-meta tabular-nums text-ink-3">
-              {metadata.seasonProgress.pct}%
-            </span>
+            <span className="text-meta tabular-nums text-ink-3">{metadata.seasonProgress.pct}%</span>
           </div>
           <div
             role="progressbar"
@@ -339,68 +141,63 @@ export function IndexView({
             aria-valuetext={`${metadata.seasonProgress.pct}% of the season elapsed, August 2026 to May 2027`}
             className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full border border-line bg-sunken"
           >
-            <div
-              className="h-full rounded-full bg-ink-3"
-              style={{ width: `${metadata.seasonProgress.pct}%` }}
-            />
+            <div className="h-full rounded-full bg-ink-3" style={{ width: `${metadata.seasonProgress.pct}%` }} />
           </div>
-          <div className="mt-1.5 flex items-center justify-between text-meta tabular-nums text-ink-4 sm:text-meta">
+          <div className="mt-1.5 flex items-center justify-between text-meta tabular-nums text-ink-4">
             <span>Aug &rsquo;26</span>
             <span>May &rsquo;27</span>
           </div>
         </div>
-        {chartTab === 'scatter' && subtitleCountLabel && (
-          <p className="text-xs text-ink tabular-nums mt-1">
-            {subtitleCountLabel}
-          </p>
-        )}
       </div>
 
-      {suggestedMatchups.length > 0 && (
-        <MatchupTeaser matchups={suggestedMatchups} onOpen={onOpenSuggested} />
-      )}
+      {debate && <DebateOfTheWeek debate={debate} onOpen={onOpenDebate} onOpenProfile={onOpenProfile} />}
 
-      {/* The big debates: ranked charts first, the scatter kept as an explorer tab */}
-      <div ref={chartSectionRef} className="scroll-mt-20 space-y-4 min-w-0">
-        <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
-          <div className="min-w-0">
-            <h2 className="text-title font-medium text-ink">Popular debates</h2>
-          </div>
-          <div className="grid grid-cols-2 sm:flex sm:flex-nowrap items-center gap-2 min-w-0">
-            <SelectMenu
-              value={league}
-              options={leagueOptions}
-              onChange={setLeague}
-              ariaLabel="Filter by league"
-              className="w-full sm:w-auto min-w-0"
-            />
+      <StoryRail stories={stories} onOpenProfile={onOpenProfile} onCompare={onCompare} />
 
-            <SelectMenu
-              value={squad}
-              options={squadOptions}
-              onChange={setSquad}
-              ariaLabel="Filter by club"
-              align="end"
-              className="w-full sm:w-auto sm:max-w-[180px] min-w-0"
-            />
+      <InFormBoard leaders={formLeaders} onOpenProfile={onOpenProfile} />
 
-            {isNarrowed && (
-              <button
-                type="button"
-                onClick={resetFilters}
-                className="col-span-2 sm:col-span-1 inline-flex items-center justify-center gap-1.5 h-11 sm:h-9 px-3 text-xs text-ink-3 hover:text-ink bg-surface border border-line hover:border-line-strong rounded-lg transition-colors duration-150 whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
-                title="Reset filters"
-              >
-                <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.5} />
-                Reset
-              </button>
-            )}
+      {/* Leaderboards: ranked boards first, the scatter kept as an explorer tab */}
+      <section aria-label="Leaderboards" className="space-y-4 min-w-0">
+        <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-3">
+          <h2 className="text-title font-medium text-ink">Leaderboards</h2>
+          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 min-w-0">
+            <Segmented ariaLabel="Competition" options={scopeOptions} value={scope} onChange={setScope} />
+            <div className="grid grid-cols-2 sm:flex sm:flex-nowrap items-center gap-2 min-w-0">
+              {scope !== 'ucl' && (
+                <SelectMenu
+                  value={league}
+                  options={leagueOptions}
+                  onChange={setLeague}
+                  ariaLabel="Filter by league"
+                  className="w-full sm:w-auto min-w-0"
+                />
+              )}
+              <SelectMenu
+                value={squad}
+                options={squadOptions}
+                onChange={setSquad}
+                ariaLabel="Filter by club"
+                align="end"
+                className={`w-full sm:w-auto sm:max-w-[180px] min-w-0 ${scope === 'ucl' ? 'col-span-2' : ''}`}
+              />
+              {isNarrowed && (
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="col-span-2 sm:col-span-1 inline-flex items-center justify-center gap-1.5 h-11 sm:h-9 px-3 text-xs text-ink-3 hover:text-ink bg-surface border border-line hover:border-line-strong rounded-lg transition-colors duration-150 whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
+                  title="Reset filters"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.5} />
+                  Reset
+                </button>
+              )}
+            </div>
           </div>
         </div>
 
-        <ChartTabBar active={chartTab} onChange={setChartTab} />
+        <ChartTabBar active={activeTab} tabs={tabs} onChange={setChartTab} />
 
-        {chartTab === 'scatter' ? (
+        {activeTab === 'scatter' ? (
           <ScatterPlot
             players={poolPlayers}
             preset={scatterPreset}
@@ -410,83 +207,23 @@ export function IndexView({
             compareTray={compareTray}
             onToggleCompare={onToggleCompare}
             suppressTooltip={isPointerOverTray}
-            loading={loading}
           />
         ) : (
           <RaceChart
-            chart={chartTab}
+            chart={activeTab}
             players={poolPlayers}
             compareTray={compareTray}
             onOpenProfile={onOpenProfile}
             onToggleCompare={onToggleCompare}
-            loading={loading}
           />
         )}
-      </div>
 
-      {/* League leaders: one band, four columns split by hairlines */}
-      <section aria-label="Stat leaders" className="space-y-3 min-w-0">
-        <h2 className="text-title font-medium text-ink">Stat leaders</h2>
-
-        {/* Mobile: one column at a time */}
-        <div className="sm:hidden space-y-3">
-          <div
-            role="tablist"
-            aria-label="Leaderboard category"
-            className="grid grid-cols-4 gap-1 p-1 bg-sunken border border-line rounded-xl"
-          >
-            {(
-              [
-                { id: 'scorers', label: 'Goals' },
-                { id: 'creators', label: 'Assists' },
-                { id: 'defenders', label: 'Tackles' },
-                { id: 'goalkeepers', label: 'Clean sheets' },
-              ] as const
-            ).map((seg) => {
-              const active = mobileBoardId === seg.id;
-              return (
-                <button
-                  key={seg.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setMobileBoardId(seg.id)}
-                  className={`h-11 px-1.5 text-xs font-medium rounded-lg transition-colors duration-150 whitespace-nowrap truncate focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60 ${
-                    active ? 'bg-raised text-ink' : 'text-ink-3 hover:text-ink'
-                  }`}
-                >
-                  {seg.label}
-                </button>
-              );
-            })}
-          </div>
-
-          {(() => {
-            const card = leaderboards.find((c) => c.id === mobileBoardId) ?? leaderboards[0];
-            if (!card) return null;
-            return (
-              <div className="border border-line rounded-2xl overflow-hidden">
-                <LeaderColumn
-                  card={card}
-                  onOpenProfile={onOpenProfile}
-                  onExplore={handleExploreInChart}
-                />
-              </div>
-            );
-          })()}
-        </div>
-
-        {/* Tablet and up: the gap shows the hairline colour between columns */}
-        <div className="hidden sm:grid sm:grid-cols-2 xl:grid-cols-4 gap-px bg-line border border-line rounded-2xl overflow-hidden">
-          {leaderboards.map((card) => (
-            <LeaderColumn
-              key={card.id}
-              card={card}
-              onOpenProfile={onOpenProfile}
-              onExplore={handleExploreInChart}
-            />
-          ))}
-        </div>
+        {scope === 'all' && (
+          <p className="text-xs text-ink-4 leading-relaxed">
+            All-competitions totals carry goals, assists and ratings only, so the expected-goals boards and the
+            scatter are League and Champions League views.
+          </p>
+        )}
       </section>
 
       {/* Sticky Bottom Compare Tray */}
@@ -507,12 +244,8 @@ export function IndexView({
                 className="inline-flex items-center gap-1.5 pl-1 pr-1.5 py-1 bg-raised border border-line rounded-lg text-xs max-w-[220px]"
               >
                 <PlayerAvatar player={p} size={22} />
-                <span className="text-ink font-medium truncate">
-                  {p.lastName}
-                </span>
-                <span className="text-ink-4 text-meta shrink-0">
-                  {formatShortClubName(p.squad)}
-                </span>
+                <span className="text-ink font-medium truncate">{p.lastName}</span>
+                <span className="text-ink-4 text-meta shrink-0">{formatShortClubName(p.squad)}</span>
                 <button
                   type="button"
                   onClick={() => onRemoveFromTray(p.id)}
@@ -521,16 +254,12 @@ export function IndexView({
                 >
                   <X className="w-3.5 h-3.5" strokeWidth={1.5} />
                 </button>
-                {idx === 0 && compareTray.length === 2 && (
-                  <span className="sr-only">versus</span>
-                )}
+                {idx === 0 && compareTray.length === 2 && <span className="sr-only">versus</span>}
               </div>
             ))}
 
             {compareTray.length === 1 && (
-              <span className="text-xs text-ink-3 truncate">
-                Select 1 more player to compare
-              </span>
+              <span className="text-xs text-ink-3 truncate">Select 1 more player to compare</span>
             )}
           </div>
 

@@ -1,26 +1,21 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { ChevronDown, Search, Share, X } from 'lucide-react';
-import {
-  buildVsRows,
-  type ExportCardPayload,
-  type VsRadarAxis,
-} from '../lib/cardRenderer';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronDown, Search, Share } from 'lucide-react';
+import { buildVsRows, type ExportCardPayload, type VsComparisonRow, type VsRadarAxis } from '../lib/cardRenderer';
 import { formatShortClubName } from '../lib/clubs';
 import { GROUP_NAME, VS_SECTIONS, radarLabel, vsSectionOf } from '../lib/metrics';
-import { posterFields } from '../lib/poster';
-import { METRICS_BY_ID, RADAR_BY_GROUP, formatValue, per90, percentileIn } from '../lib/stats';
+import { CARD_SKILL_NAME, METRICS_BY_ID, RADAR_BY_GROUP, formatValue, per90, percentileIn } from '../lib/stats';
 import {
+  cardFor,
   referencePoolLabel,
   scoreMatchup,
   sharedScopeKinds,
   viewForKind,
 } from '../services/playerRepository';
 import type { Player, ScopeKind, StatMode } from '../types/player';
-import { getMinutesBreakdown } from '../lib/minutes';
-import { ClubBadge } from './ClubBadge';
+import { InfoPopover } from './InfoPopover';
 import { PlayerAvatar } from './PlayerAvatar';
-import { CopyLinkButton, PosterCrest, PosterCutout, useCountUp } from './Poster';
+import { PlayerCard } from './PlayerCard';
+import { CopyLinkButton, useCountUp } from './Poster';
 import { RadarPlot, type RadarAxisPoint } from './RadarPlot';
 import { Segmented } from './Segmented';
 
@@ -45,86 +40,114 @@ interface VsMatchupProps extends Omit<VsViewProps, 'playerB'> {
   sharedScopes: ScopeKind[];
 }
 
-interface VsStatRowProps {
-  label: string;
-  note?: string;
-  formattedA: string;
-  formattedB: string;
-  widthA: number;
-  widthB: number;
-  lead: 'A' | 'B' | 'none';
+type RowOutcome = VsComparisonRow['outcome'] | 'none';
+
+/** W for the round's winner, D for a draw; the side keeps its own colour. */
+function RoundMark({ side, outcome }: { side: 'A' | 'B'; outcome: RowOutcome }) {
+  const base = 'inline-flex items-center justify-center size-5 shrink-0 rounded text-meta font-semibold leading-none';
+  if (outcome === side) {
+    return (
+      <span className={`${base} ${side === 'A' ? 'bg-signal text-signal-ink' : 'bg-rival text-signal-ink'}`}>
+        W<span className="sr-only"> (won)</span>
+      </span>
+    );
+  }
+  if (outcome === 'draw') {
+    return (
+      <span className={`${base} border border-line-strong text-ink-3`}>
+        D<span className="sr-only"> (drawn)</span>
+      </span>
+    );
+  }
+  return <span aria-hidden="true" className={base} />;
 }
 
-/** One comparison row: label in the middle, a value and a bar on each side. */
-function VsStatRow({ label, note, formattedA, formattedB, widthA, widthB, lead }: VsStatRowProps) {
-  const aWins = lead === 'A';
-  const bWins = lead === 'B';
-  // Hue is the side (A yellow, B blue); the lead shows as strength.
-  const barColorA = aWins ? 'bg-signal' : 'bg-signal opacity-35';
-  const barColorB = bWins ? 'bg-rival' : 'bg-rival opacity-35';
-  const valColorA = aWins ? 'text-ink font-medium' : 'text-ink-3';
-  const valColorB = bWins ? 'text-ink font-medium' : 'text-ink-3';
-
+/** One side of a round: a bar as long as the player's percentile, growing out from the middle. */
+function SideBar({ side, pct, lead, median }: { side: 'A' | 'B'; pct: number | null; lead: boolean; median: boolean }) {
+  const colour = side === 'A' ? 'bg-signal' : 'bg-rival';
   return (
-    <div className="w-full min-h-[56px] px-1 py-2.5 flex flex-col justify-center gap-1.5 md:min-h-0 md:px-2 md:grid md:grid-cols-[66px_1fr_168px_1fr_66px] md:items-center md:gap-3">
-      {/* Centered Plain Metric Label (line 1 on mobile, center col on md+) */}
-      <div className="text-center px-1 min-w-0 md:order-3">
-        <div className="text-xs font-medium leading-snug text-ink">{label}</div>
-        {note && <div className="text-meta leading-snug text-ink-4">{note}</div>}
-      </div>
-
-      {/* Line 2 on mobile: left value, left bar, right bar, right value (md:contents flattens into 5-col grid) */}
-      <div className="flex items-center gap-1.5 w-full md:contents">
-        <div className={`w-10 md:w-auto shrink-0 text-meta md:text-body tabular-nums md:order-1 ${valColorA}`}>
-          {formattedA}
-        </div>
-
-        {/* Player A Bar (grows right-to-left) */}
-        <div className="flex-1 min-w-[100px] md:min-w-0 flex justify-end md:order-2">
-          <div className="w-full h-2 bg-raised rounded-l-full flex justify-end overflow-hidden">
-            {widthA > 0 && (
-              <div className={`h-full rounded-l-full ${barColorA}`} style={{ width: `${Math.max(4, widthA)}%` }} />
-            )}
-          </div>
-        </div>
-
-        {/* Player B Bar (grows left-to-right) */}
-        <div className="flex-1 min-w-[100px] md:min-w-0 flex justify-start md:order-4">
-          <div className="w-full h-2 bg-raised rounded-r-full flex justify-start overflow-hidden">
-            {widthB > 0 && (
-              <div className={`h-full rounded-r-full ${barColorB}`} style={{ width: `${Math.max(4, widthB)}%` }} />
-            )}
-          </div>
-        </div>
-
-        <div className={`w-10 md:w-auto shrink-0 text-right text-meta md:text-body tabular-nums md:order-5 ${valColorB}`}>
-          {formattedB}
-        </div>
-      </div>
+    <div className={`relative h-2 bg-raised overflow-hidden ${side === 'A' ? 'rounded-l-full' : 'rounded-r-full'}`}>
+      {pct !== null && (
+        <div
+          className={`absolute inset-y-0 ${side === 'A' ? 'right-0 rounded-l-full' : 'left-0 rounded-r-full'} ${colour} ${lead ? '' : 'opacity-35'}`}
+          style={{ width: `${Math.max(3, pct)}%` }}
+        />
+      )}
+      {/* The median of the pool, on both sides */}
+      {median && <span aria-hidden="true" className="halfway-line absolute inset-y-0 left-1/2" />}
     </div>
   );
 }
 
-/** A plain, unscored row for the all-competitions comparison. */
+interface RoundRowProps {
+  /** Skill name above the stat ("Finishing"); left out on the unscored comparison. */
+  skill?: string;
+  label: string;
+  note?: string;
+  formattedA: string;
+  formattedB: string;
+  /** Bar lengths, 0–100. */
+  barA: number | null;
+  barB: number | null;
+  outcome: RowOutcome;
+  /** True when the bars are percentiles, so the median mark applies. */
+  percentiles?: boolean;
+}
+
+/** One round of the scorecard: mark, value and bar on each side, the skill in the middle. */
+function RoundRow({ skill, label, note, formattedA, formattedB, barA, barB, outcome, percentiles = false }: RoundRowProps) {
+  const valueClass = (side: 'A' | 'B') => (outcome === side ? 'text-ink font-semibold' : 'text-ink-3');
+  return (
+    <li className="px-1 md:px-2 py-2.5 flex flex-col gap-1.5 md:grid md:grid-cols-[20px_64px_1fr_176px_1fr_64px_20px] md:items-center md:gap-3">
+      <div className="text-center px-1 min-w-0 md:order-4">
+        {skill && <div className="text-meta leading-tight text-ink-4">{skill}</div>}
+        <div className="text-xs font-medium leading-snug text-ink">{label}</div>
+        {note && <div className="text-meta leading-snug text-ink-4">{note}</div>}
+      </div>
+
+      <div className="flex items-center gap-1.5 w-full md:contents">
+        <span className="inline-flex md:order-1">
+          <RoundMark side="A" outcome={outcome} />
+        </span>
+        <div className={`w-11 md:w-auto shrink-0 text-meta md:text-body tabular-nums md:order-2 ${valueClass('A')}`}>
+          {formattedA}
+        </div>
+        <div className="flex-1 min-w-0 md:order-3">
+          <SideBar side="A" pct={barA} lead={outcome === 'A'} median={percentiles} />
+        </div>
+        <div className="flex-1 min-w-0 md:order-5">
+          <SideBar side="B" pct={barB} lead={outcome === 'B'} median={percentiles} />
+        </div>
+        <div className={`w-11 md:w-auto shrink-0 text-right text-meta md:text-body tabular-nums md:order-6 ${valueClass('B')}`}>
+          {formattedB}
+        </div>
+        <span className="inline-flex md:order-7">
+          <RoundMark side="B" outcome={outcome} />
+        </span>
+      </div>
+    </li>
+  );
+}
+
+/** A plain, unscored row for the all-competitions comparison: bars are relative to the larger value. */
 function basicRow(
   label: string,
   a: number | null,
   b: number | null,
   format: 'integer' | 'decimal2',
-  opts: { note?: string; lead?: boolean } = {}
-): VsStatRowProps & { id: string } {
+  opts: { lead?: boolean } = {}
+): RoundRowProps & { id: string } {
   const max = Math.max(a ?? 0, b ?? 0);
-  const width = (v: number | null) => (v === null || max <= 0 ? 0 : (v / max) * 100);
+  const width = (v: number | null) => (v === null || max <= 0 ? null : (v / max) * 100);
   const lead = opts.lead === false || a === null || b === null || a === b ? 'none' : a > b ? 'A' : 'B';
   return {
     id: label,
     label,
-    note: opts.note,
     formattedA: formatValue(a, format),
     formattedB: formatValue(b, format),
-    widthA: width(a),
-    widthB: width(b),
-    lead,
+    barA: width(a),
+    barB: width(b),
+    outcome: lead,
   };
 }
 
@@ -133,7 +156,28 @@ function gaPer90(player: Player): number | null {
   return player.minutes >= 270 ? per90(player.line.goals + player.line.assists, player.minutes) : null;
 }
 
-const POPOVER_VIEWPORT_MARGIN = 16;
+/** Minutes and games under a card, with the low-sample flag when the player is under the bar. */
+function SampleLine({ player, scored, align }: { player: Player; scored: boolean; align: 'left' | 'right' }) {
+  return (
+    <div
+      className={`mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-meta sm:text-xs text-ink-3 tabular-nums ${
+        align === 'right' ? 'justify-end text-right' : ''
+      }`}
+    >
+      <span>
+        {player.minutes.toLocaleString('en-US')} min · {player.matchesPlayed} {player.matchesPlayed === 1 ? 'game' : 'games'}
+      </span>
+      {scored && !player.qualified && (
+        <span
+          title={`Rankings settle at ${player.minMinutes.toLocaleString('en-US')} minutes`}
+          className="inline-flex items-center h-5 px-2 rounded-full border border-line-strong text-meta font-medium text-ink-2"
+        >
+          Low sample
+        </span>
+      )}
+    </div>
+  );
+}
 
 function VsMatchupView({
   allPlayers,
@@ -151,102 +195,15 @@ function VsMatchupView({
   const scored = scope !== 'all';
   // Per 90 is the fair default; Totals only changes the figures shown, never who wins a round.
   const [mode, setMode] = useState<StatMode>('per90');
-  const [activePopover, setActivePopover] = useState<'stats' | 'radar' | null>(null);
-  const [isMobileViewport, setIsMobileViewport] = useState(() =>
-    typeof window !== 'undefined' ? window.innerWidth < 640 : false
-  );
-  const [popoverCoords, setPopoverCoords] = useState<{ top: number; left: number; width: number }>({
-    top: 16,
-    left: 16,
-    width: 352,
-  });
-
-  const statsInfoButtonRef = useRef<HTMLButtonElement>(null);
-  const radarInfoButtonRef = useRef<HTMLButtonElement>(null);
-  const popoverRef = useRef<HTMLDivElement>(null);
-
   const isGKMatchup = playerA.roleGroup === 'GK' && playerB.roleGroup === 'GK';
-
-  const updatePopoverPlacement = useCallback(() => {
-    if (typeof window === 'undefined') return;
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
-    const mobile = vw < 640;
-    setIsMobileViewport(mobile);
-
-    const anchorEl =
-      activePopover === 'stats'
-        ? statsInfoButtonRef.current
-        : activePopover === 'radar'
-          ? radarInfoButtonRef.current
-          : null;
-
-    if (mobile || !anchorEl) return;
-
-    const btnRect = anchorEl.getBoundingClientRect();
-    const width = Math.min(352, vw - POPOVER_VIEWPORT_MARGIN * 2);
-    const popHeight = popoverRef.current?.offsetHeight ?? 200;
-
-    const idealLeft = btnRect.left;
-    const clampedLeft = Math.max(
-      POPOVER_VIEWPORT_MARGIN,
-      Math.min(vw - width - POPOVER_VIEWPORT_MARGIN, idealLeft)
-    );
-
-    const idealTop = btnRect.bottom + 8;
-    const clampedTop = Math.max(
-      POPOVER_VIEWPORT_MARGIN,
-      Math.min(vh - popHeight - POPOVER_VIEWPORT_MARGIN, idealTop)
-    );
-
-    setPopoverCoords({ top: clampedTop, left: clampedLeft, width });
-  }, [activePopover]);
-
-  useLayoutEffect(() => {
-    if (!activePopover) return;
-    updatePopoverPlacement();
-    const raf = requestAnimationFrame(updatePopoverPlacement);
-    return () => cancelAnimationFrame(raf);
-  }, [activePopover, updatePopoverPlacement]);
-
-  useEffect(() => {
-    if (!activePopover) return;
-    const handlePointerDown = (e: PointerEvent) => {
-      const target = e.target as Node;
-      if (
-        statsInfoButtonRef.current?.contains(target) ||
-        radarInfoButtonRef.current?.contains(target) ||
-        popoverRef.current?.contains(target)
-      ) {
-        return;
-      }
-      setActivePopover(null);
-    };
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setActivePopover(null);
-      }
-    };
-    window.addEventListener('resize', updatePopoverPlacement);
-    window.addEventListener('scroll', updatePopoverPlacement, true);
-    document.addEventListener('pointerdown', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.removeEventListener('resize', updatePopoverPlacement);
-      window.removeEventListener('scroll', updatePopoverPlacement, true);
-      document.removeEventListener('pointerdown', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [activePopover, updatePopoverPlacement]);
 
   // The contest itself: rounds, score and verdict, always on per-90 / rate values.
   const { result, pool } = useMemo(() => scoreMatchup(playerA, playerB), [playerA, playerB]);
   const { score, verdict } = result;
   const decided = score.a + score.b + score.draws;
-  const poolLabel = useMemo(
-    () => referencePoolLabel(playerA, playerB, pool),
-    [playerA, playerB, pool]
-  );
+  const poolLabel = useMemo(() => referencePoolLabel(playerA, playerB, pool), [playerA, playerB, pool]);
+  const cardA = useMemo(() => cardFor(playerA), [playerA]);
+  const cardB = useMemo(() => cardFor(playerB), [playerB]);
 
   // FotMob publishes fewer Champions League stats; a round neither player has a number for is
   // left out there instead of being listed as void.
@@ -292,10 +249,6 @@ function VsMatchupView({
     ].filter((sec) => sec.rows.length > 0);
   }, [playerA, playerB]);
 
-  const [fieldA, fieldB] = useMemo(
-    () => posterFields(playerA.squad, playerB.squad),
-    [playerA.squad, playerB.squad]
-  );
   const matchupKey = `${playerA.id}|${playerB.id}|${scope}`;
   const shownA = useCountUp(score.a, matchupKey);
   const shownB = useCountUp(score.b, matchupKey);
@@ -333,12 +286,7 @@ function VsMatchupView({
   }, [playerA, playerB, result, pool, unpublished, scope]);
 
   const exportRadarAxes: VsRadarAxis[] = useMemo(
-    () =>
-      radarPoints.map((pt) => ({
-        label: pt.label,
-        pctA: pt.pctA,
-        pctB: pt.pctB ?? null,
-      })),
+    () => radarPoints.map((pt) => ({ label: pt.label, pctA: pt.pctA, pctB: pt.pctB ?? null })),
     [radarPoints]
   );
 
@@ -352,15 +300,14 @@ function VsMatchupView({
       verdict,
       radarAxes: exportRadarAxes,
       mode,
+      cardA,
+      cardB,
     });
 
   const compatiblePool = useMemo(
     () => allPlayers.filter((p) => (isGKMatchup ? p.roleGroup === 'GK' : p.roleGroup !== 'GK')),
     [allPlayers, isGKMatchup]
   );
-
-  // Who is still under the minutes bar, for the early-read note.
-  const lowSample = scored ? [playerA, playerB].filter((p) => !p.qualified) : [];
 
   const sameLeague = playerA.leagueId === playerB.leagueId;
   const scopeOptions = [
@@ -384,293 +331,176 @@ function VsMatchupView({
     },
   ];
 
-  const statsExplanation = !scored ? (
-    <>
-      <p className="text-xs leading-relaxed text-ink-2">
-        Season totals across every club match: league, cups and Europe. Friendlies and
-        internationals are left out.
-      </p>
-      <p className="text-xs leading-relaxed text-ink-2 mt-2">
-        This view is not scored. FotMob&apos;s match logs carry goals, assists, cards and ratings,
-        with no xG, passing or defensive numbers, so there is nothing fair to decide rounds on.
-      </p>
-    </>
-  ) : (
-    <>
-      <p className="text-xs leading-relaxed text-ink-2">
-        Each row is one round, and each round is one skill. Rounds are decided on per-90 values
-        and success rates, ranked among {poolLabel}, so the winner of a round never changes when
-        you switch to Totals.
-      </p>
-      <p className="text-xs leading-relaxed text-ink-2 mt-2">
-        A round is a draw when the gap is too small to matter, and void when a player doesn&apos;t
-        have enough data. Penalties, fouls, cards and team results never score. For stats
-        marked fewer-is-better, the lower number wins.
-      </p>
-    </>
-  );
+  const tally = [score.draws > 0 && `${score.draws} drawn`, voidShown > 0 && `${voidShown} void`].filter(Boolean);
 
-  const radarExplanation = (
-    <>
-      <p className="text-xs leading-relaxed text-ink-2">
-        The overlay puts both players&apos; profiles on one chart so you can see where each is
-        stronger.
-      </p>
-      <p className="text-xs leading-relaxed text-ink-2 mt-2">
-        Each axis shows a percentile: how a player&apos;s per-90 rate ranks among {poolLabel}.
-        Both players are ranked in the same pool, and per-90 rates keep playing time from
-        distorting the shape, so this chart doesn&apos;t change with the Totals / Per 90 toggle.
-      </p>
-      <p className="text-xs leading-relaxed text-ink-2 mt-2">
-        The wider a player&apos;s outline, the stronger he is across more areas. Where the two
-        outlines separate shows where one clearly leads.
-      </p>
-    </>
+  const side = (player: Player, card: typeof cardA, which: 'A' | 'B') => (
+    <div className="min-w-0">
+      <div className={`mb-2.5 flex ${which === 'B' ? 'justify-end' : ''}`}>
+        <PlayerCombobox
+          ariaLabel={which === 'A' ? 'Select first player' : 'Select second player'}
+          selected={player}
+          players={compatiblePool}
+          allPlayers={allPlayers}
+          isGKMatchup={isGKMatchup}
+          onSelect={which === 'A' ? onSelectPlayerA : onSelectPlayerB}
+          align={which === 'A' ? 'left' : 'right'}
+        />
+      </div>
+      {/* Tiles on a phone, where two full cards do not fit side by side */}
+      <div className="sm:hidden">
+        <PlayerCard card={card} density="tile" animate from={which === 'A' ? 'left' : 'right'} />
+      </div>
+      <div className="hidden sm:block">
+        <PlayerCard card={card} flippable animate from={which === 'A' ? 'left' : 'right'} />
+      </div>
+      <SampleLine player={player} scored={scored} align={which === 'A' ? 'left' : 'right'} />
+      <button
+        type="button"
+        onClick={() => onOpenProfile(player)}
+        className={`mt-1.5 flex items-center gap-1.5 min-h-[44px] sm:min-h-0 text-xs font-medium text-ink-2 hover:text-ink rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60 ${
+          which === 'B' ? 'ml-auto' : ''
+        }`}
+      >
+        <span aria-hidden="true" className={`size-2 shrink-0 ${which === 'A' ? 'bg-signal' : 'bg-rival'}`} />
+        Open {player.lastName}&apos;s profile
+      </button>
+    </div>
   );
 
   return (
     <section aria-label="VS Head-to-Head Comparison" className="space-y-6 min-w-0">
-      {/* The poster: two club colour fields, two cut-outs, the scoreline between them */}
-      <div className="relative bg-canvas border border-line rounded-2xl min-w-0">
-        <div className="relative h-[300px] min-[430px]:h-[330px] sm:h-[400px] lg:h-[460px] overflow-hidden rounded-t-2xl [container-type:inline-size]">
-          <div
-            aria-hidden="true"
-            className="absolute inset-y-0 left-0 w-[calc(50%+20px)] sm:w-[calc(50%+36px)] [clip-path:polygon(0_0,100%_0,calc(100%-40px)_100%,0_100%)] sm:[clip-path:polygon(0_0,100%_0,calc(100%-72px)_100%,0_100%)]"
-            style={{ backgroundColor: fieldA.fill }}
-          >
-            <PosterCrest
-              squad={playerA.squad}
-              className="absolute bottom-[14%] sm:bottom-[11%] left-[31%] sm:left-[42%] -translate-x-1/2 h-[70%] sm:h-[86%] w-auto"
-            />
-            <PosterCutout
-              player={playerA}
-              ink={fieldA.ink}
-              from="left"
-              className="absolute bottom-[52px] sm:bottom-[64px] left-[31%] sm:left-[42%] -translate-x-1/2 h-[52%] min-[430px]:h-[54%] sm:h-[60%] lg:h-[58%] w-auto max-w-none"
-            />
-          </div>
-          <div
-            aria-hidden="true"
-            className="absolute inset-y-0 right-0 w-[calc(50%+20px)] sm:w-[calc(50%+36px)] [clip-path:polygon(40px_0,100%_0,100%_100%,0_100%)] sm:[clip-path:polygon(72px_0,100%_0,100%_100%,0_100%)]"
-            style={{ backgroundColor: fieldB.fill }}
-          >
-            <PosterCrest
-              squad={playerB.squad}
-              className="absolute bottom-[14%] sm:bottom-[11%] left-[69%] sm:left-[58%] -translate-x-1/2 h-[70%] sm:h-[86%] w-auto"
-            />
-            <PosterCutout
-              player={playerB}
-              ink={fieldB.ink}
-              from="right"
-              className="absolute bottom-[52px] sm:bottom-[64px] left-[69%] sm:left-[58%] -translate-x-1/2 h-[52%] min-[430px]:h-[54%] sm:h-[60%] lg:h-[58%] w-auto max-w-none"
-            />
-          </div>
+      {/* The face-off: two season cards, the scoreline between them */}
+      <div className="bg-surface border border-line rounded-2xl p-4 sm:p-6 lg:p-8 min-w-0">
+        <div className="grid grid-cols-2 lg:grid-cols-[minmax(0,300px)_minmax(0,1fr)_minmax(0,300px)] gap-x-4 sm:gap-x-6 lg:gap-x-8 gap-y-6 items-start lg:items-center">
+          {side(playerA, cardA, 'A')}
 
-          {/* The score: one number on each club field, either side of the seam.
-              The seam itself is the divider, so the numbers lean with it and
-              take the colour that reads on their own field. A rim in the field's
-              colour keeps the digits clear where a crest runs behind them. */}
-          {scored && (
-          <div
-            role="img"
-            aria-label={`Rounds won out of ${decided}: ${playerA.lastName} ${score.a}, ${playerB.lastName} ${score.b}`}
-            className="absolute left-1/2 ml-[5px] sm:ml-[9px] top-[calc(50%-38px)] sm:top-[calc(50%-50px)] -translate-x-1/2 -translate-y-1/2 grid grid-cols-2 gap-x-[0.36em] skew-x-[-8deg] select-none pointer-events-none font-score leading-none"
-            // Sized from the poster's own width, so it fits a phone, a tablet or a wide screen alike
-            style={{ fontSize: 'clamp(3.25rem, 15cqw, 9.5rem)' }}
-          >
-            <span className="text-right" style={{ color: fieldA.ink, WebkitTextStroke: `0.11em ${fieldA.fill}`, paintOrder: 'stroke fill' }}>{shownA}</span>
-            <span className="text-left" style={{ color: fieldB.ink, WebkitTextStroke: `0.11em ${fieldB.fill}`, paintOrder: 'stroke fill' }}>{shownB}</span>
-          </div>
-          )}
-
-          {/* Black band with the names */}
-          <div className="absolute inset-x-0 bottom-0 h-[76px] sm:h-[100px] bg-canvas" />
-          <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 px-3 sm:px-6 pb-2.5 sm:pb-4">
-            <button
-              type="button"
-              onClick={() => onOpenProfile(playerA)}
-              title={`Open ${playerA.name}'s profile`}
-              className="group min-w-0 flex-1 text-left rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
-            >
-              <span className="block font-editorial text-title min-[430px]:text-figure sm:text-name lg:text-hero leading-[0.9] text-white truncate">
-                {playerA.lastName}
-              </span>
-              <span className="mt-1 sm:mt-1.5 flex items-center gap-1.5 text-meta sm:text-xs text-ink-3 min-w-0">
-                <span aria-hidden="true" className="size-2 shrink-0 bg-signal" />
-                <ClubBadge squad={playerA.squad} size={14} />
-                <span className="truncate text-ink-2">{formatShortClubName(playerA.squad)}</span>
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onOpenProfile(playerB)}
-              title={`Open ${playerB.name}'s profile`}
-              className="group min-w-0 flex-1 text-right rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
-            >
-              <span className="block font-editorial text-title min-[430px]:text-figure sm:text-name lg:text-hero leading-[0.9] text-white truncate">
-                {playerB.lastName}
-              </span>
-              <span className="mt-1 sm:mt-1.5 flex items-center justify-end gap-1.5 text-meta sm:text-xs text-ink-3 min-w-0">
-                <span className="truncate text-ink-2">{formatShortClubName(playerB.squad)}</span>
-                <ClubBadge squad={playerB.squad} size={14} />
-                <span aria-hidden="true" className="size-2 shrink-0 bg-rival" />
-              </span>
-            </button>
-          </div>
-        </div>
-
-        {/* Player pickers sit on the fields, outside the clipped area so their menus can open */}
-        <div className="absolute top-2.5 sm:top-3 left-2.5 sm:left-3 z-10">
-          <PlayerCombobox
-            ariaLabel="Select first player"
-            selected={playerA}
-            players={compatiblePool}
-            allPlayers={allPlayers}
-            isGKMatchup={isGKMatchup}
-            onSelect={onSelectPlayerA}
-            align="left"
-          />
-        </div>
-        <div className="absolute top-2.5 sm:top-3 right-2.5 sm:right-3 z-10">
-          <PlayerCombobox
-            ariaLabel="Select second player"
-            selected={playerB}
-            players={compatiblePool}
-            allPlayers={allPlayers}
-            isGKMatchup={isGKMatchup}
-            onSelect={onSelectPlayerB}
-            align="right"
-          />
-        </div>
-
-        {/* The result, and the two ways to pass it on */}
-        <div className="border-t border-line px-4 sm:px-6 py-4 sm:py-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-          <div className="min-w-0 text-center md:text-left">
-            <div className="mb-3.5 flex justify-center md:justify-start">
-              <Segmented
-                ariaLabel="Competition"
-                value={scope}
-                onChange={onSelectScope}
-                options={scopeOptions}
-              />
+          {/* Score and verdict: under the cards on small screens, between them on wide ones */}
+          <div className="order-last lg:order-none col-span-2 lg:col-span-1 min-w-0 text-center">
+            <div className="flex justify-center">
+              <Segmented ariaLabel="Competition" value={scope} onChange={onSelectScope} options={scopeOptions} />
             </div>
+
             {scored ? (
               <>
-                <p className="font-editorial text-figure min-[430px]:text-name leading-[0.95] text-signal">
+                <div
+                  role="img"
+                  aria-label={`Rounds won out of ${decided}: ${playerA.lastName} ${score.a}, ${playerB.lastName} ${score.b}${
+                    score.draws > 0 ? `, ${score.draws} drawn` : ''
+                  }`}
+                  className="mt-5 font-score text-ink leading-none tabular-nums select-none text-[clamp(4.5rem,13vw,8.5rem)]"
+                >
+                  {shownA}
+                  <span className="text-ink-4 mx-[0.08em]">–</span>
+                  {shownB}
+                </div>
+                {tally.length > 0 && <p className="mt-1 text-body text-ink-3 tabular-nums">({tally.join(', ')})</p>}
+                <p className="mt-4 font-editorial text-figure sm:text-name leading-[0.95] text-signal">
                   {verdict.headline}
                 </p>
-                <p className="mt-2 text-body text-ink-2 leading-snug">{verdict.line}</p>
-                <p className="mt-1 text-xs text-ink-4">
+                <p className="mt-2 text-lead text-ink-2 leading-snug max-w-[44ch] mx-auto">{verdict.line}</p>
+                <p className="mt-1.5 text-xs text-ink-4">
                   {scope === 'ucl' && 'Champions League · '}
                   {verdict.detail}
-                  {voidShown > 0 && `, ${voidShown} void`}
                 </p>
               </>
             ) : (
               <>
-                <p className="font-editorial text-figure min-[430px]:text-name leading-[0.95] text-ink">
-                  All competitions
-                </p>
-                <p className="mt-2 text-body text-ink-2 leading-snug">
+                <p className="mt-5 font-editorial text-figure sm:text-name leading-[0.95] text-ink">All competitions</p>
+                <p className="mt-2 text-lead text-ink-2 leading-snug max-w-[44ch] mx-auto">
                   Goals, assists and ratings across every club match, side by side.
                 </p>
-                <p className="mt-1 text-xs text-ink-4">Not scored: there is no xG in all competitions.</p>
+                <p className="mt-1.5 text-xs text-ink-4">Not scored: there is no xG in all competitions.</p>
               </>
             )}
-            {lowSample.length > 0 && (
-              <p className="mt-2 inline-flex flex-wrap items-center justify-center md:justify-start gap-x-2 gap-y-1 text-xs text-ink-3">
-                <span className="inline-flex items-center h-5 px-2 rounded-full border border-line-strong text-meta font-medium text-ink-2">
-                  Low sample
-                </span>
-                <span>
-                  {lowSample
-                    .map((p) => `${p.lastName} ${p.minutes.toLocaleString('en-US')} of ${p.minMinutes.toLocaleString('en-US')} min`)
-                    .join(' · ')}
-                </span>
-              </p>
-            )}
+
+            <div className="mt-5 flex items-center justify-center gap-2">
+              {scored && (
+                <button
+                  type="button"
+                  onClick={openShare}
+                  aria-label="Share this result"
+                  title="Share this result"
+                  className="inline-flex items-center justify-center gap-2 h-11 px-4 shrink-0 text-body font-medium text-signal-ink bg-ink hover:bg-white rounded-lg transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
+                >
+                  <Share className="w-[18px] h-[18px]" strokeWidth={2} />
+                  <span aria-hidden="true">Share</span>
+                </button>
+              )}
+              <CopyLinkButton />
+            </div>
           </div>
-          <div className="flex items-center justify-center gap-2 shrink-0">
-            {scored && (
-              <button
-                type="button"
-                onClick={openShare}
-                aria-label="Share this result"
-                title="Share this result"
-                className="inline-flex items-center justify-center size-11 shrink-0 text-signal-ink bg-ink hover:bg-white rounded-lg transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
-              >
-                <Share className="w-[18px] h-[18px]" strokeWidth={2} />
-              </button>
-            )}
-            <CopyLinkButton />
-          </div>
+
+          {side(playerB, cardB, 'B')}
         </div>
 
         {isGKMatchup && (
-          <p className="px-4 pb-4 text-xs text-ink-4 text-center">
-            Goalkeepers can only be compared with goalkeepers
-          </p>
+          <p className="mt-5 text-xs text-ink-4 text-center">Goalkeepers can only be compared with goalkeepers</p>
         )}
       </div>
 
-      {/* Main Comparison Card + Dual Radar Overlay (Mobile order: Comparison card -> Radar) */}
+      {/* Rounds scorecard + radar overlay */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start min-w-0">
-        {/* Head-to-Head Comparison Card */}
-        <div className={`${scored ? 'lg:col-span-7' : 'lg:col-span-12'} bg-surface border border-line rounded-2xl py-5 sm:py-6 px-2 sm:px-4 min-w-0`}>
-          {/* Card Header with "?" Popover + Totals / Per 90 Toggle */}
+        <div
+          className={`${scored ? 'lg:col-span-7' : 'lg:col-span-12'} bg-surface border border-line rounded-2xl py-5 sm:py-6 px-2 sm:px-4 min-w-0`}
+        >
           <div className="px-2 pb-4 border-b border-line flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-1 sm:gap-2">
-              <h2 className="text-title font-medium text-ink">Head-to-head stats</h2>
-              <button
-                ref={statsInfoButtonRef}
-                type="button"
-                onClick={() =>
-                  setActivePopover((prev) => (prev === 'stats' ? null : 'stats'))
-                }
-                aria-expanded={activePopover === 'stats'}
-                aria-label="How head-to-head comparison works"
-                className="group min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 p-1 rounded-md inline-flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
-              >
-                <span
-                  aria-hidden="true"
-                  className="w-4 h-4 rounded-full bg-ink-4 group-hover:bg-ink text-sunken text-meta font-semibold inline-flex items-center justify-center leading-none transition-colors duration-150"
-                >
-                  ?
-                </span>
-              </button>
+              <h2 className="text-title font-medium text-ink">{scored ? 'Rounds' : 'Side by side'}</h2>
+              <InfoPopover title={scored ? 'How the rounds are scored' : 'How to read this'} align="left">
+                {scored ? (
+                  <>
+                    <p>
+                      Each row is one round, and each round is one skill. Rounds are decided on per-90 values and
+                      success rates, so the winner never changes when you switch to Totals.
+                    </p>
+                    <p>
+                      A bar is the player&apos;s percentile among {poolLabel}; the dashed mark is the median. W marks
+                      the winner of a round and D a draw, when the gap is too small to matter. A round is void when
+                      a player does not have enough data.
+                    </p>
+                    <p>
+                      Penalties, fouls, cards and team results never score. For stats marked fewer-is-better, the
+                      lower number wins.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <p>
+                      Season totals across every club match: league, cups and Europe. Friendlies and internationals
+                      are left out.
+                    </p>
+                    <p>
+                      This view is not scored. FotMob&apos;s match logs carry goals, assists, cards and ratings, with
+                      no xG, passing or defensive numbers, so there is nothing fair to decide rounds on.
+                    </p>
+                  </>
+                )}
+              </InfoPopover>
             </div>
 
-            {/* Totals / Per 90 Toggle */}
-            <div
-              hidden={!scored}
-              className="inline-flex items-center gap-1 p-1 bg-sunken border border-line rounded-lg h-11 sm:h-9 shrink-0"
-              role="group"
-              aria-label="Comparison stat display mode"
-            >
-              <button
-                type="button"
-                onClick={() => setMode('total')}
-                className={`px-3 h-9 sm:h-7 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60 ${
-                  mode === 'total'
-                    ? 'bg-raised text-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                    : 'text-ink-3 hover:text-ink'
-                }`}
-              >
-                Totals
-              </button>
-              <button
-                type="button"
-                onClick={() => setMode('per90')}
-                className={`px-3 h-9 sm:h-7 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60 ${
-                  mode === 'per90'
-                    ? 'bg-raised text-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                    : 'text-ink-3 hover:text-ink'
-                }`}
-              >
-                Per 90
-              </button>
-            </div>
+            {scored && (
+              <Segmented
+                ariaLabel="Comparison stat display mode"
+                value={mode}
+                onChange={setMode}
+                options={[
+                  { value: 'total', label: 'Totals' },
+                  { value: 'per90', label: 'Per 90' },
+                ]}
+              />
+            )}
+          </div>
+
+          {/* Whose side is whose */}
+          <div className="px-2 pt-3 flex items-center justify-between gap-3 text-xs font-medium text-ink">
+            <span className="inline-flex items-center gap-1.5 min-w-0">
+              <span aria-hidden="true" className="size-2 shrink-0 bg-signal" />
+              <span className="truncate">{playerA.lastName}</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5 min-w-0">
+              <span className="truncate">{playerB.lastName}</span>
+              <span aria-hidden="true" className="size-2 shrink-0 bg-rival" />
+            </span>
           </div>
 
           {/* All competitions: plain rows, nothing scored */}
@@ -678,55 +508,51 @@ function VsMatchupView({
             <div className="divide-y divide-line">
               {basicSections.map((sec) => (
                 <div key={sec.id} className="py-4 first:pt-3 last:pb-1">
-                  <div className="px-2 pb-2">
-                    <h3 className="label-quiet text-ink-4">{sec.title}</h3>
-                  </div>
-                  <div>
+                  <h3 className="px-2 pb-2 label-quiet text-ink-4">{sec.title}</h3>
+                  <ul>
                     {sec.rows.map(({ id, ...row }) => (
-                      <VsStatRow key={id} {...row} />
+                      <RoundRow key={id} {...row} />
                     ))}
-                  </div>
+                  </ul>
                 </div>
               ))}
             </div>
           )}
 
-          {/* Grouped Stat Sections (identical non-interactive rows) */}
-          <div className="divide-y divide-line" hidden={!scored}>
-            {groupedSections.map((sec) => (
-              <div key={sec.id} className="py-4 first:pt-3 last:pb-1">
-                <div className="px-2 pb-2 flex flex-wrap items-baseline justify-between gap-2">
-                  <h3 className="label-quiet text-ink-4">
-                    {sec.title}
-                  </h3>
-
+          {/* One row per round, grouped by the part of the game */}
+          {scored && (
+            <div className="divide-y divide-line">
+              {groupedSections.map((sec) => (
+                <div key={sec.id} className="py-4 first:pt-3 last:pb-1">
+                  <h3 className="px-2 pb-2 label-quiet text-ink-4">{sec.title}</h3>
+                  <ul>
+                    {sec.rows.map((row) => (
+                      <RoundRow
+                        key={row.metric.id}
+                        skill={CARD_SKILL_NAME[row.metric.skill]}
+                        label={row.plainLabel}
+                        note={
+                          row.outcome === 'draw'
+                            ? 'Too close to call'
+                            : row.outcome === 'void'
+                              ? 'Void: not enough data'
+                              : row.metric.lowerIsBetter
+                                ? 'Fewer is better'
+                                : undefined
+                        }
+                        formattedA={row.formattedA}
+                        formattedB={row.formattedB}
+                        barA={percentileIn(pool, row.metric.id, playerA.ctx)}
+                        barB={percentileIn(pool, row.metric.id, playerB.ctx)}
+                        outcome={row.outcome}
+                        percentiles
+                      />
+                    ))}
+                  </ul>
                 </div>
-
-                <div>
-                  {sec.rows.map((row) => (
-                    <VsStatRow
-                      key={row.metric.id}
-                      label={row.plainLabel}
-                      note={
-                        row.outcome === 'draw'
-                          ? 'Too close to call'
-                          : row.outcome === 'void'
-                            ? 'Not enough data'
-                            : row.metric.lowerIsBetter
-                              ? 'Fewer is better'
-                              : undefined
-                      }
-                      formattedA={row.formattedA}
-                      formattedB={row.formattedB}
-                      widthA={row.widthA}
-                      widthB={row.widthB}
-                      lead={row.winner}
-                    />
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
 
           {/* What the rounds were ranked against, and any caveats */}
           <div className="mx-2 mt-3 pt-3 border-t border-line text-xs text-ink-3 space-y-1">
@@ -739,136 +565,57 @@ function VsMatchupView({
             )}
             {scored && (
               <p>
-                Rounds ranked among {pool.size.toLocaleString('en-US')} {poolLabel}.
+                Bars are percentiles among {pool.size.toLocaleString('en-US')} {poolLabel}, on per-90 rates.
               </p>
             )}
             {scope === 'ucl' && unpublished.size > 0 && (
               <p>
-                Champions League · {decided} {decided === 1 ? 'round' : 'rounds'}. FotMob publishes
-                fewer Champions League stats, so {unpublished.size}{' '}
-                {unpublished.size === 1 ? 'round is' : 'rounds are'} left out.
+                Champions League · {decided} {decided === 1 ? 'round' : 'rounds'}. FotMob publishes fewer
+                Champions League stats, so {unpublished.size} {unpublished.size === 1 ? 'round is' : 'rounds are'}{' '}
+                left out.
               </p>
             )}
             {scored && verdict.crossPosition && (
               <p>
                 Different positions: {playerA.lastName} ({GROUP_NAME[playerA.roleGroup].toLowerCase()}) vs{' '}
-                {playerB.lastName} ({GROUP_NAME[playerB.roleGroup].toLowerCase()}), judged on the
-                skills both are measured on.
+                {playerB.lastName} ({GROUP_NAME[playerB.roleGroup].toLowerCase()}), judged on the skills both are
+                measured on.
               </p>
             )}
-            {scope === 'league' && playerA.leagueId !== playerB.leagueId && (verdict.crossLeague || playerA.leagueTier === 'other') && (
-              <p>Different leagues: the numbers are not adjusted for league strength.</p>
-            )}
+            {scope === 'league' &&
+              playerA.leagueId !== playerB.leagueId &&
+              (verdict.crossLeague || playerA.leagueTier === 'other') && (
+                <p>Different leagues: the numbers are not adjusted for league strength.</p>
+              )}
           </div>
         </div>
 
-        {/* Dual Profile Overlay Radar */}
+        {/* Both profiles on one radar */}
         {scored && radarPoints.length >= 3 && (
-        <div className="lg:col-span-5 lg:sticky lg:top-20 bg-surface border border-line rounded-2xl p-4 sm:p-6 flex flex-col justify-between min-w-0">
-          <div className="pb-3 border-b border-line mb-3 flex items-center justify-between gap-3">
-            <h2 className="text-title font-medium text-ink">Dual profile overlay</h2>
-            <button
-              ref={radarInfoButtonRef}
-              type="button"
-              onClick={() =>
-                setActivePopover((prev) => (prev === 'radar' ? null : 'radar'))
-              }
-              aria-expanded={activePopover === 'radar'}
-              aria-label="Explain dual profile overlay"
-              className="group min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 -my-2 -mr-2 sm:my-0 sm:-mr-1 p-1 rounded-md inline-flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
-            >
-              <span
-                aria-hidden="true"
-                className="w-4 h-4 rounded-full bg-ink-4 group-hover:bg-ink text-sunken text-meta font-semibold inline-flex items-center justify-center leading-none transition-colors duration-150"
-              >
-                ?
-              </span>
-            </button>
-          </div>
+          <div className="lg:col-span-5 lg:sticky lg:top-20 bg-surface border border-line rounded-2xl p-4 sm:p-6 flex flex-col justify-between min-w-0">
+            <div className="pb-3 border-b border-line mb-3 flex items-center justify-between gap-3">
+              <h2 className="text-title font-medium text-ink">Profiles overlaid</h2>
+              <InfoPopover title="Profiles overlaid">
+                <p>Both players&apos; profiles on one chart, so you can see where each is stronger.</p>
+                <p>
+                  Each axis is a percentile: how a player&apos;s per-90 rate ranks among {poolLabel}. Both are
+                  ranked in the same pool, so this chart does not change with the Totals / Per 90 toggle.
+                </p>
+                <p>Where the two outlines separate shows where one clearly leads.</p>
+              </InfoPopover>
+            </div>
 
-          <RadarPlot
-            points={radarPoints}
-            nameA={playerA.lastName}
-            nameB={playerB.lastName}
-            usePlainLabels
-            interactive={false}
-            showLegend
-          />
-        </div>
+            <RadarPlot
+              points={radarPoints}
+              nameA={playerA.lastName}
+              nameB={playerB.lastName}
+              usePlainLabels
+              interactive={false}
+              showLegend
+            />
+          </div>
         )}
       </div>
-
-      {/* Portal Popover / Mobile Centered Modal for "?" Explanations */}
-      {activePopover &&
-        typeof document !== 'undefined' &&
-        createPortal(
-          isMobileViewport ? (
-            <div
-              className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-scrim/70"
-              onClick={() => setActivePopover(null)}
-              role="dialog"
-              aria-modal="true"
-              aria-label={
-                activePopover === 'radar'
-                  ? 'Dual profile overlay explanation'
-                  : 'How head-to-head comparison works'
-              }
-            >
-              <div
-                ref={popoverRef}
-                onClick={(e) => e.stopPropagation()}
-                className="w-full max-w-[90vw] sm:max-w-sm rounded-2xl bg-overlay border border-line-strong p-5 shadow-[0_18px_42px_rgba(0,0,0,0.68)] text-left"
-              >
-                <div className="flex items-start justify-between gap-3 mb-2.5">
-                  <h3 className="text-body font-semibold text-ink">
-                    {activePopover === 'radar' ? 'Dual profile overlay' : 'How to read this'}
-                  </h3>
-                  <button
-                    type="button"
-                    onClick={() => setActivePopover(null)}
-                    aria-label="Close explanation"
-                    className="w-11 h-11 sm:w-7 sm:h-7 -mt-2 -mr-2 sm:-mt-1 sm:-mr-1 rounded-lg border border-line-strong bg-surface hover:bg-hover text-ink-3 hover:text-ink inline-flex items-center justify-center transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
-                  >
-                    <X className="w-4 h-4 sm:w-3.5 sm:h-3.5" strokeWidth={1.75} />
-                  </button>
-                </div>
-                {activePopover === 'radar' ? radarExplanation : statsExplanation}
-              </div>
-            </div>
-          ) : (
-            <div
-              ref={popoverRef}
-              role="dialog"
-              aria-label={
-                activePopover === 'radar'
-                  ? 'Dual profile overlay explanation'
-                  : 'How head-to-head comparison works'
-              }
-              style={{
-                top: `${popoverCoords.top}px`,
-                left: `${popoverCoords.left}px`,
-                width: `${popoverCoords.width}px`,
-              }}
-              className="fixed z-50 rounded-2xl bg-overlay border border-line-strong p-5 shadow-[0_18px_42px_rgba(0,0,0,0.68)] text-left"
-            >
-              <div className="flex items-start justify-between gap-3 mb-2.5">
-                <h3 className="text-body font-semibold text-ink">
-                  {activePopover === 'radar' ? 'Dual profile overlay' : 'How to read this'}
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => setActivePopover(null)}
-                  aria-label="Close explanation"
-                  className="w-7 h-7 -mt-1 -mr-1 rounded-lg border border-line-strong bg-surface hover:bg-hover text-ink-3 hover:text-ink inline-flex items-center justify-center transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
-                >
-                  <X className="w-3.5 h-3.5" strokeWidth={1.75} />
-                </button>
-              </div>
-              {activePopover === 'radar' ? radarExplanation : statsExplanation}
-            </div>
-          ),
-          document.body
-        )}
     </section>
   );
 }
@@ -939,113 +686,68 @@ function VsOpponentPicker({
     () => compatiblePool.filter((p) => p.id !== playerA.id),
     [compatiblePool, playerA.id]
   );
-  const minutesA = useMemo(() => getMinutesBreakdown(playerA), [playerA]);
+  const cardA = useMemo(() => cardFor(playerA), [playerA]);
 
   return (
     <section aria-label="VS Head-to-Head Comparison" className="space-y-6 min-w-0">
-      {/* Dual Player Selector: A filled, B open */}
-      <div className="bg-surface border border-line rounded-2xl p-4 sm:p-6 min-w-0">
-        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-2.5 sm:gap-4 md:gap-5 items-start md:items-center">
-          {/* Player A Selector & Identity */}
-          <div className="min-w-0 space-y-2.5 sm:space-y-3">
-            <PlayerCombobox
-              ariaLabel="Select first player"
-              selected={playerA}
-              players={compatiblePool}
-              allPlayers={allPlayers}
-              isGKMatchup={isGK}
-              onSelect={onSelectPlayerA}
-              align="left"
-            />
-            <div className="pt-0.5 sm:pt-1 min-w-0">
-              <button
-                type="button"
-                onClick={() => onOpenProfile(playerA)}
-                className="text-left group focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60 rounded-md max-w-full"
-              >
-                <div className="flex mb-2 sm:mb-3">
-                  <PlayerAvatar player={playerA} size={56} className="sm:hidden" />
-                  <span className="hidden sm:contents"><PlayerAvatar player={playerA} size={88} /></span>
-                </div>
-                <div className="label-quiet text-ink-3 truncate mb-0.5">
-                  {playerA.firstName || ' '}
-                </div>
-                <div className="font-editorial text-title min-[430px]:text-figure md:text-name text-ink group-hover:text-white transition-colors duration-150 leading-[0.95] break-words">
-                  {playerA.lastName}
-                </div>
-              </button>
-              <div className="text-meta sm:text-xs text-ink-3 mt-1.5 sm:mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-                <ClubBadge squad={playerA.squad} size={16} />
-                <span className="text-ink font-medium">
-                  {formatShortClubName(playerA.squad)}
-                </span>
-                <span className="hidden sm:inline">·</span>
-                <span className="hidden sm:inline">{playerA.league}</span>
-                <span>·</span>
-                <span className="">{playerA.roleGroup}</span>
-              </div>
-
-              <div className="mt-2.5 sm:mt-3 w-full md:max-w-[240px]">
-                <div className="text-meta text-ink-4 tabular-nums truncate">
-                  {playerA.minutes.toLocaleString('en-US')} /{' '}
-                  {minutesA.totalPossible.toLocaleString('en-US')} min
-                </div>
-                <div className="mt-1.5 w-full h-1.5 bg-raised rounded-full overflow-hidden">
-                  <div
-                    className="h-full bg-neutral-bar rounded-full"
-                    style={{ width: `${minutesA.fillPct}%` }}
-                  />
-                </div>
-              </div>
+      {/* A's card is on the table; B's place is an empty card */}
+      <div className="bg-surface border border-line rounded-2xl p-4 sm:p-6 lg:p-8 min-w-0">
+        <div className="grid grid-cols-2 gap-x-4 sm:gap-x-10 max-w-[680px] mx-auto items-start">
+          <div className="min-w-0">
+            <div className="mb-2.5 flex">
+              <PlayerCombobox
+                ariaLabel="Select first player"
+                selected={playerA}
+                players={compatiblePool}
+                allPlayers={allPlayers}
+                isGKMatchup={isGK}
+                onSelect={onSelectPlayerA}
+                align="left"
+              />
             </div>
-          </div>
-
-          {/* Static VS Mark */}
-          <div className="flex items-center justify-center self-center pt-6 md:pt-0 px-0.5">
-            <div
-              aria-hidden="true"
-              className="font-editorial text-figure sm:text-name leading-none text-ink-3 select-none text-center"
+            <div className="sm:hidden">
+              <PlayerCard card={cardA} density="tile" />
+            </div>
+            <div className="hidden sm:block">
+              <PlayerCard card={cardA} flippable />
+            </div>
+            <button
+              type="button"
+              onClick={() => onOpenProfile(playerA)}
+              className="mt-2.5 min-h-[44px] sm:min-h-0 text-xs font-medium text-ink-2 hover:text-ink rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
             >
-              VS
-            </div>
+              Open {playerA.lastName}&apos;s profile
+            </button>
           </div>
 
-          {/* Player B Empty Slot */}
-          <div className="min-w-0 space-y-2.5 sm:space-y-3 text-right">
-            <PlayerCombobox
-              ariaLabel="Select second player"
-              selected={null}
-              placeholder="Select player"
-              players={opponentPool}
-              allPlayers={allPlayers}
-              isGKMatchup={isGK}
-              onSelect={onSelectPlayerB}
-              align="right"
-            />
-            <div className="pt-0.5 sm:pt-1 min-w-0">
-              <p className="font-editorial text-figure sm:text-name text-ink-4 leading-tight">
-                Opponent
+          <div className="min-w-0">
+            <div className="mb-2.5 h-11 sm:h-8" aria-hidden="true" />
+            <div className="aspect-[5/7] rounded-[1.125rem] border border-dashed border-line-strong bg-sunken flex flex-col items-center justify-center gap-3 p-3 sm:p-6 text-center">
+              <p className="font-editorial text-figure sm:text-name text-ink-4 leading-none">Opponent</p>
+              <p className="text-meta sm:text-xs text-ink-3 leading-relaxed max-w-[26ch]">
+                Choose {isGK ? 'a goalkeeper' : `a ${GROUP_NAME[playerA.roleGroup].toLowerCase()} or any outfield player`}{' '}
+                to compare.
               </p>
-              <p className="text-meta sm:text-xs text-ink-4 mt-1.5 sm:mt-2 leading-relaxed">
-                Choose {isGK ? 'a goalkeeper' : `a ${GROUP_NAME[playerA.roleGroup].toLowerCase()} or any outfield player`} to compare.
-              </p>
+              <div className="w-full max-w-[220px]">
+                <PlayerCombobox
+                  ariaLabel="Select second player"
+                  selected={null}
+                  placeholder="Select player"
+                  players={opponentPool}
+                  allPlayers={allPlayers}
+                  isGKMatchup={isGK}
+                  onSelect={onSelectPlayerB}
+                  align="right"
+                />
+              </div>
             </div>
           </div>
         </div>
 
-        {isGK && (
-          <p className="mt-4 pt-3 border-t border-line-soft text-xs text-ink-4 text-center">
-            Goalkeepers can only be compared with goalkeepers
-          </p>
-        )}
-      </div>
-
-      {/* Prompt until the matchup is complete */}
-      <div className="bg-surface border border-line rounded-2xl px-6 py-12 sm:py-16 text-center">
-        <p className="text-body font-medium text-ink">Choose an opponent</p>
-        <p className="text-xs text-ink-3 mt-1.5 max-w-sm mx-auto leading-relaxed">
-          Pick a second player above to unlock the head-to-head stats, the radar overlay and
-          the shareable card.
+        <p className="mt-6 text-xs text-ink-3 text-center max-w-sm mx-auto leading-relaxed">
+          {isGK
+            ? 'Goalkeepers can only be compared with goalkeepers.'
+            : 'Pick a second player to see the rounds, the radar overlay and the shareable card.'}
         </p>
       </div>
     </section>
@@ -1133,7 +835,7 @@ function PlayerCombobox({
         onClick={() => setOpen((o) => !o)}
         className={`h-11 sm:h-8 flex items-center gap-1.5 text-xs transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60 ${
           selected
-            ? `pl-3 pr-2.5 rounded-full bg-black/60 backdrop-blur-md ring-1 ring-inset ring-white/15 text-white/90 hover:bg-black/75 hover:text-white hover:ring-white/30 ${align === 'right' ? 'ml-auto' : ''}`
+            ? 'pl-3 pr-2.5 rounded-lg bg-raised border border-line hover:border-line-hover text-ink-2 hover:text-ink'
             : 'w-full justify-between px-3 rounded-lg bg-sunken border border-dashed border-line-strong hover:border-line-hover text-ink-3'
         }`}
         aria-expanded={open}
