@@ -6,7 +6,7 @@ import {
   type ExportCardPayload,
 } from '../lib/cardRenderer';
 import { absoluteUrl, displayUrl } from '../lib/playerLinks';
-import { buildClaim, resultHeadline } from '../lib/poster';
+import { buildClaim } from '../lib/poster';
 
 interface ExportCardModalProps {
   isOpen: boolean;
@@ -208,21 +208,16 @@ export function ExportCardModal({ isOpen, onClose, payload, sharePath }: ExportC
   // The post text is the result, not a credit line; the link travels separately.
   const caption = (() => {
     if (payload.kind === 'profile') {
-      const { player, evaluations, roleGroup } = payload.profile;
-      const claim = payload.claim ?? buildClaim(evaluations, roleGroup);
+      const { player, evaluations, peerLabel, meetsThreshold } = payload.profile;
+      const claim =
+        payload.claim !== undefined ? payload.claim : buildClaim(evaluations, peerLabel, meetsThreshold);
       return claim
         ? `${player.name}: ${claim.kicker.toLowerCase()} ${claim.line} this season.`
         : `${player.name}'s 2026/27 season in numbers.`;
     }
-    let a = 0;
-    let b = 0;
-    for (const r of payload.rows) {
-      if (r.winner === 'A') a += 1;
-      else if (r.winner === 'B') b += 1;
-    }
-    // The card carries the score; the post only names the winner.
-    if (a === b) return `${payload.playerA.name} vs ${payload.playerB.name}: dead level`;
-    return resultHeadline(payload.playerA.name, payload.playerB.name, a, b, payload.rows.length).headline;
+    // The card carries the score; the post only names the result.
+    const { verdict } = payload;
+    return `${payload.playerA.name} vs ${payload.playerB.name}: ${verdict.headline.toLowerCase()}`;
   })();
 
   /** Synchronous so it keeps the tap's permission; resolves true if it landed. */

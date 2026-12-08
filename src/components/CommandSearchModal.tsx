@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Search, X } from 'lucide-react';
-import { formatShortClubName } from '../lib/csvAdapter';
+import { formatShortClubName } from '../lib/clubs';
 import type { Player } from '../types/player';
 import { PlayerAvatar } from './PlayerAvatar';
 
@@ -16,11 +16,7 @@ interface CommandSearchModalProps {
 }
 
 function getGoalsPlusAssists(player: Player): number {
-  const ga = player.metrics['G+A'];
-  if (ga !== null && ga !== undefined && Number.isFinite(ga)) {
-    return Math.round(ga);
-  }
-  return Math.round((player.metrics['Gls'] ?? 0) + (player.metrics['Ast'] ?? 0));
+  return player.line.goals + player.line.assists;
 }
 
 function readRecentSearchIds(): string[] {
@@ -125,7 +121,9 @@ export function CommandSearchModal({
   }, [recentIds, playersById]);
 
   const topPlayers = useMemo(() => {
-    return [...players]
+    // Suggestions come from the big five; search reaches every league.
+    return players
+      .filter((p) => p.leagueTier === 'big5')
       .sort((a, b) => {
         const diff = getGoalsPlusAssists(b) - getGoalsPlusAssists(a);
         if (diff !== 0) return diff;
@@ -141,7 +139,7 @@ export function CommandSearchModal({
     if (!isTyping) return [];
     return players
       .filter((p) => {
-        const hay = `${p.name} ${p.squad} ${formatShortClubName(p.squad)} ${p.league} ${p.nation} ${p.roleGroup}`.toLowerCase();
+        const hay = `${p.name} ${p.squad} ${formatShortClubName(p.squad)} ${p.league} ${p.nationCode} ${p.roleGroup}`.toLowerCase();
         return hay.includes(trimmedQuery);
       })
       .sort((a, b) => {

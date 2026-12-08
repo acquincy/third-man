@@ -7,8 +7,7 @@
 # The FotMob player-page cache (scripts/fotmob/.cache) and the headshots are kept between runs
 # with actions/cache, so a daily run only re-fetches players whose minutes changed.
 #
-# Repository secrets VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY are still passed to the app
-# build: the current UI reads Supabase until phase 3 of the revamp switches it to public/data.
+# The app reads only that static data, so the build needs no secrets.
 name: Build and deploy
 
 on:
@@ -86,8 +85,6 @@ jobs:
       - name: Build
         env:
           BASE_PATH: ${{ steps.pages.outputs.base_path }}/
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
         run: npm run build
 
       # Per-page link previews (og:image) for every player and featured matchup,
@@ -97,8 +94,6 @@ jobs:
       - name: Link previews
         env:
           SITE_URL: ${{ steps.pages.outputs.base_url }}
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
         run: npm run build:og
 
       - uses: actions/upload-pages-artifact@v3

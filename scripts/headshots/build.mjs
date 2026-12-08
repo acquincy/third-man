@@ -11,15 +11,14 @@
  *
  * Where a photo comes from, first match wins:
  *   1. public/headshots/{id}.webp already exists (unless --force).
- *   2. A legacy `name--club` file that maps to this id (scripts/headshots/manifests/legacy-ids.json,
- *      made once from the retired FBref/FotMob merge). It is copied, not moved: the current app
- *      still reads the name keys until phase 3 of the revamp switches it over.
- *   3. FotMob's own photo, images.fotmob.com/.../playerimages/{id}_large.png (256px), else {id}.png.
+ *      About 2,300 of these are committed: photos from the league and club sites, renamed to
+ *      FotMob ids when the app moved off name-keyed files.
+ *   2. FotMob's own photo, images.fotmob.com/.../playerimages/{id}_large.png (256px), else {id}.png.
  *      FotMob answers 403 for players it has no photo of; those are remembered for 7 days in
  *      scripts/fotmob/.cache/headshots-missing.json so daily builds don't ask again.
  *
- * The league and club scrapers in scripts/headshots/scrapers produced the legacy files and are
- * kept for reference; this script does not run them.
+ * The league and club scrapers in scripts/headshots/scrapers produced the committed photos and
+ * are kept for reference; this script does not run them.
  *
  * Needs ffmpeg on PATH.
  */
@@ -32,7 +31,6 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const INDEX_FILE = path.join(ROOT, 'public/data/2026-27/index.json');
 const OUT_DIR = path.join(ROOT, 'public/headshots');
-const LEGACY_FILE = path.join(ROOT, 'scripts/headshots/manifests/legacy-ids.json');
 const MISSING_FILE = path.join(ROOT, 'scripts/fotmob/.cache/headshots-missing.json');
 const REPORT = path.join(ROOT, 'scripts/fotmob/report-v2.json');
 const MAX_HEIGHT = 320;
@@ -49,11 +47,6 @@ if (!fs.existsSync(INDEX_FILE)) {
   process.exit(1);
 }
 const index = JSON.parse(fs.readFileSync(INDEX_FILE, 'utf8'));
-const legacy = JSON.parse(fs.readFileSync(LEGACY_FILE, 'utf8'));
-const legacyById = new Map();
-for (const [key, id] of Object.entries(legacy)) {
-  if (!legacyById.has(id)) legacyById.set(id, key);
-}
 const missing = fs.existsSync(MISSING_FILE) ? JSON.parse(fs.readFileSync(MISSING_FILE, 'utf8')) : {};
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -99,7 +92,7 @@ async function download(url) {
 
 fs.mkdirSync(OUT_DIR, { recursive: true });
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'headshots-'));
-const stats = { existing: 0, legacy: 0, downloaded: 0, noPhoto: 0, skippedNoPhoto: 0, failed: 0 };
+const stats = { existing: 0, downloaded: 0, noPhoto: 0, skippedNoPhoto: 0, failed: 0 };
 const failures = [];
 
 const todo = [];
@@ -109,13 +102,6 @@ for (const p of index.players) {
     stats.existing++;
     continue;
   }
-  const key = legacyById.get(p.id);
-  const legacyFile = key ? path.join(OUT_DIR, `${key}.webp`) : null;
-  if (!force && legacyFile && fs.existsSync(legacyFile)) {
-    fs.copyFileSync(legacyFile, out);
-    stats.legacy++;
-    continue;
-  }
   const seen = missing[p.id];
   if (!force && seen && Date.now() - Date.parse(seen) < RECHECK_MS) {
     stats.skippedNoPhoto++;
@@ -123,7 +109,7 @@ for (const p of index.players) {
   }
   todo.push(p);
 }
-console.log(`Headshots: ${stats.existing} present, ${stats.legacy} copied from legacy names, ${todo.length} to fetch`);
+console.log(`Headshots: ${stats.existing} present, ${todo.length} to fetch`);
 
 let cursor = 0;
 let done = 0;
@@ -178,7 +164,7 @@ if (fs.existsSync(REPORT)) {
   fs.writeFileSync(REPORT, JSON.stringify(report, null, 1) + '\n');
 }
 console.log(
-  `Headshots: ${withPhoto}/${index.players.length} players have one · copied ${stats.legacy} · downloaded ${stats.downloaded} · ` +
+  `Headshots: ${withPhoto}/${index.players.length} players have one · downloaded ${stats.downloaded} · ` +
     `FotMob has none ${stats.noPhoto + stats.skippedNoPhoto} · failed ${stats.failed}`
 );
 if (failures.length) {

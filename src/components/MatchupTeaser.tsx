@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { formatShortClubName } from '../lib/csvAdapter';
+import { formatShortClubName } from '../lib/clubs';
 import type { SuggestedMatchup } from '../lib/homeMatchups';
 import { posterFields, posterSurname } from '../lib/poster';
 import { ClubBadge } from './ClubBadge';

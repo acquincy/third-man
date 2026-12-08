@@ -1,7 +1,8 @@
 import { Fragment, useMemo, useState } from 'react';
 import { ChartScatter, Check, Plus } from 'lucide-react';
 import { median } from '../lib/halfway';
-import { formatShortClubName } from '../lib/csvAdapter';
+import { formatShortClubName } from '../lib/clubs';
+import { npGoals, npShots } from '../lib/stats';
 import type { Player } from '../types/player';
 import { ClubBadge } from './ClubBadge';
 import { PlayerAvatar } from './PlayerAvatar';
@@ -35,7 +36,6 @@ interface RaceChartDef {
 }
 
 const TOP_N = 10;
-const num = (p: Player, key: string) => p.metrics[key] ?? 0;
 const outfield = (players: Player[]) => players.filter((p) => p.roleGroup !== 'GK');
 const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
 
@@ -52,8 +52,8 @@ function goalsAndAssists(players: Player[]): RaceRow[] {
   return rank(
     outfield(players)
       .map((player) => {
-        const g = num(player, 'Gls');
-        const a = num(player, 'Ast');
+        const g = player.line.goals;
+        const a = player.line.assists;
         return {
           player,
           total: g + a,
@@ -100,9 +100,9 @@ export const RACE_CHARTS: Record<RaceChartId, RaceChartDef> = {
     build: (players) =>
       rank(
         outfield(players)
-          .filter((p) => num(p, 'Gls') >= 4 && p.minutes >= 360)
+          .filter((p) => p.line.goals >= 4 && p.minutes >= 360)
           .map((player) => {
-            const g = num(player, 'Gls');
+            const g = player.line.goals;
             const per90 = (g / player.minutes) * 90;
             return {
               player,
@@ -128,14 +128,14 @@ export const RACE_CHARTS: Record<RaceChartId, RaceChartDef> = {
     tab: 'Most clinical',
     title: 'Shots turned into goals',
     question: 'Who needs the fewest shots to score?',
-    qualifier: 'Players with 15+ shots and 3+ goals.',
+    qualifier: 'Players with 15+ shots and 3+ goals. Penalties are left out of both.',
     build: (players) =>
       rank(
         outfield(players)
-          .filter((p) => num(p, 'Sh') >= 15 && num(p, 'Gls') >= 3)
+          .filter((p) => (npShots(p.line) ?? 0) >= 15 && (npGoals(p.line) ?? 0) >= 3)
           .map((player) => {
-            const g = num(player, 'Gls');
-            const sh = num(player, 'Sh');
+            const g = npGoals(player.line) ?? 0;
+            const sh = npShots(player.line) ?? 0;
             const pct = (g / sh) * 100;
             return {
               player,
@@ -174,23 +174,23 @@ export const RACE_CHARTS: Record<RaceChartId, RaceChartDef> = {
   winners: {
     id: 'winners',
     tab: 'Ball winners',
-    title: 'Tackles won + interceptions',
+    title: 'Tackles + interceptions',
     question: 'Who wins the ball back the most?',
-    legend: ['Tackles won', 'Interceptions'],
+    legend: ['Tackles', 'Interceptions'],
     build: (players) =>
       rank(
         outfield(players)
           .map((player) => {
-            const t = num(player, 'TklW');
-            const i = num(player, 'Int');
+            const t = player.line.tackles ?? 0;
+            const i = player.line.interceptions ?? 0;
             return {
               player,
               total: t + i,
               parts: [t, i],
               valueText: fmt(t + i),
-              detail: `${fmt(t)} tackles won · ${fmt(i)} interceptions`,
+              detail: `${fmt(t)} tackles · ${fmt(i)} interceptions`,
               stats: [
-                { label: 'TklW', value: fmt(t) },
+                { label: 'Tkl', value: fmt(t) },
                 { label: 'Int', value: fmt(i) },
                 { label: 'Min', value: fmt(player.minutes) },
               ],
@@ -209,10 +209,11 @@ export const RACE_CHARTS: Record<RaceChartId, RaceChartDef> = {
     qualifier: 'Goalkeepers only. Ties split by save percentage.',
     build: (players) =>
       players
-        .filter((p) => p.roleGroup === 'GK' && p.metrics['CS'] != null)
+        .filter((p) => p.roleGroup === 'GK' && p.line.cleanSheets !== null)
         .map((player) => {
-          const cs = num(player, 'CS');
-          const savePct = player.metrics['Save%'];
+          const cs = player.line.cleanSheets ?? 0;
+          const savePct = player.line.savePct;
+          const saves = player.line.saves ?? 0;
           return {
             player,
             total: cs,
@@ -220,19 +221,19 @@ export const RACE_CHARTS: Record<RaceChartId, RaceChartDef> = {
             valueText: fmt(cs),
             detail:
               savePct != null
-                ? `Saves ${Math.round(savePct)}% of shots faced · ${fmt(num(player, 'Saves'))} saves`
-                : `${fmt(num(player, 'Saves'))} saves`,
+                ? `Saves ${Math.round(savePct)}% of shots faced · ${fmt(saves)} saves`
+                : `${fmt(saves)} saves`,
             stats: [
               { label: 'CS', value: fmt(cs) },
               { label: 'Save%', value: savePct != null ? `${Math.round(savePct)}%` : '–' },
-              { label: 'Saves', value: fmt(num(player, 'Saves')) },
+              { label: 'Saves', value: fmt(saves) },
             ],
           };
         })
         .filter((r) => r.total > 0)
         .sort((a, b) => {
           if (b.total !== a.total) return b.total - a.total;
-          return (b.player.metrics['Save%'] ?? 0) - (a.player.metrics['Save%'] ?? 0);
+          return (b.player.line.savePct ?? 0) - (a.player.line.savePct ?? 0);
         }),
     headline: (rows) =>
       rows[0]

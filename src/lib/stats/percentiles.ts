@@ -127,10 +127,14 @@ export function buildPeerPool(
 }
 
 /** A position's pool, widened to neighbouring groups when it has fewer than 20 players. */
-export function poolForGroup(candidates: PlayerCtx[], group: PosGroup): PeerPool {
-  const pool = buildPeerPool(candidates, [group]);
+export function poolForGroup(
+  candidates: PlayerCtx[],
+  group: PosGroup,
+  metricIds: readonly string[] = RANKED_METRIC_IDS
+): PeerPool {
+  const pool = buildPeerPool(candidates, [group], metricIds);
   if (pool.size >= MIN_POOL_SIZE || MERGE_WITH[group].length === 0) return pool;
-  return { ...buildPeerPool(candidates, [group, ...MERGE_WITH[group]]), merged: true };
+  return { ...buildPeerPool(candidates, [group, ...MERGE_WITH[group]], metricIds), merged: true };
 }
 
 /** Percentile of one player on one metric against a pool. */

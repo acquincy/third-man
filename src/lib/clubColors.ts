@@ -1,7 +1,8 @@
 /**
  * Kit colours per club, used for the two-tone ClubBadge and for accents on
  * profile and VS headers. These are plain colour pairs, not club crests.
- * Keys are normalised (lowercase, no diacritics) squad names from the CSV.
+ * Keys are normalised (lowercase, no diacritics) squad names (see clubs.ts). Clubs without an
+ * entry use the single colour FotMob publishes, registered by the repository at load.
  */
 export interface ClubColors {
   primary: string;
@@ -135,11 +136,23 @@ function hashHue(text: string): number {
   return h;
 }
 
+let registered: Record<string, string> = {};
+
+/** FotMob's team colours, keyed by squad name, for clubs with no kit pair above. */
+export function registerTeamColors(colors: Record<string, string>): void {
+  registered = {};
+  for (const [squad, color] of Object.entries(colors)) {
+    if (/^#[0-9a-f]{6}$/i.test(color)) registered[normalise(squad)] = color;
+  }
+}
+
 /** Colour pair for a squad; unknown clubs get a stable hue derived from the name. */
 export function getClubColors(squad: string): ClubColors {
   const key = normalise(squad || '');
   const hit = RAW[key];
   if (hit) return { primary: hit[0], secondary: hit[1] };
+  const fotmob = registered[key];
+  if (fotmob) return { primary: fotmob, secondary: luminance(fotmob) > 0.6 ? '#111111' : '#FFFFFF' };
   const hue = hashHue(key);
   return {
     primary: `hsl(${hue} 55% 42%)`,

@@ -1,4 +1,4 @@
-# Data pipeline (revamp phase 2)
+# Data pipeline
 
 FotMob is the only data source. The site's player data is static JSON, rebuilt daily by
 `.github/workflows/build-deploy.yml` and published with the site to GitHub Pages.
@@ -77,7 +77,13 @@ It writes the report first. CI then skips the deploy, so the live site keeps the
 
 ## Headshots
 
-Files are named by FotMob id. Existing `name--club` files were copied to their ids through
-`scripts/headshots/manifests/legacy-ids.json`. The name-keyed files stay until the app stops
-reading them in phase 3. New players get FotMob's photo on the next build. Downloaded photos are
-not committed; CI keeps them in its cache.
+Files are named by FotMob id (`public/headshots/{id}.webp`). About 2,300 are committed: photos
+from the league and club sites, renamed to FotMob ids. New players get FotMob's photo on the
+next build. Downloaded photos are not committed; CI keeps them in its cache.
+
+## How the app reads it
+
+`src/services/playerRepository.ts` fetches `index.json` once and builds one `Player` per FotMob
+id from the league line. Peer pools, percentiles and VS scores are computed in the browser by
+`src/lib/stats`. `players/{id}.json` is fetched only when a page needs a match log or shots.
+Players with no league line (Champions League only) are not shown yet.

@@ -3,8 +3,8 @@ import { withBase } from './base';
 
 /**
  * Shareable addresses: /profile/<player> and /vs/<a>-vs-<b>.
- * A slug is the player's name; the club is appended only when two rows share
- * a name (the row with the most minutes keeps the bare name).
+ * A slug is the player's name; the club is appended only when two players share
+ * a name (the one with the most minutes keeps the bare name).
  */
 
 function slugify(input: string): string {
@@ -37,7 +37,7 @@ export function buildPlayerLinkIndex(players: Player[]): PlayerLinkIndex {
     const ordered = [...list].sort((a, b) => b.minutes - a.minutes);
     ordered.forEach((p, i) => {
       let slug = i === 0 ? base : `${base}--${slugify(p.squad)}`;
-      if (bySlugMap.has(slug)) slug = `${slug}-${p.rk}`;
+      if (bySlugMap.has(slug)) slug = `${slug}-${p.id}`;
       byId.set(p.id, slug);
       bySlugMap.set(slug, p);
     });
