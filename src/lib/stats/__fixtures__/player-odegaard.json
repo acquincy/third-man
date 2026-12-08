@@ -1,0 +1,1825 @@
+{
+ "id": 534670,
+ "name": "Martin Ødegaard",
+ "birthDate": {
+  "utcTime": "1998-12-17T00:00:00.000Z",
+  "timezone": "UTC"
+ },
+ "primaryTeam": {
+  "teamId": 9825,
+  "teamName": "Arsenal",
+  "onLoan": false,
+  "teamColors": {
+   "color": "#bd0510",
+   "colorAlternate": "#bd0510",
+   "colorAway": "#101010",
+   "colorAwayAlternate": "#ffffff"
+  }
+ },
+ "positionDescription": {
+  "positions": [
+   {
+    "strPos": {
+     "label": "Defensive Midfielder",
+     "key": "centerdefensivemidfielder"
+    },
+    "strPosShort": {
+     "label": "DM",
+     "key": "centerdefensivemidfielder_short"
+    },
+    "occurences": 1,
+    "position": "64",
+    "isMainPosition": false,
+    "pitchPositionData": null
+   },
+   {
+    "strPos": {
+     "label": "Central Midfielder",
+     "key": "centermidfielder"
+    },
+    "strPosShort": {
+     "label": "CM",
+     "key": "centermidfielder_short"
+    },
+    "occurences": 24,
+    "position": "73",
+    "isMainPosition": true,
+    "pitchPositionData": {
+     "right": 0.5,
+     "top": 0.42
+    }
+   },
+   {
+    "strPos": {
+     "label": "Attacking Midfielder",
+     "key": "centerattackingmidfielder"
+    },
+    "strPosShort": {
+     "label": "AM",
+     "key": "centerattackingmidfielder_short"
+    },
+    "occurences": 23,
+    "position": "84",
+    "isMainPosition": false,
+    "pitchPositionData": {
+     "right": 0.5,
+     "top": 0.26,
+     "ratio": 0.6791666666666667
+    }
+   }
+  ],
+  "primaryPosition": {
+   "label": "Central Midfielder",
+   "key": "centermidfielder"
+  },
+  "nonPrimaryPositions": [
+   {
+    "label": "Attacking Midfielder",
+    "key": "centerattackingmidfielder"
+   }
+  ]
+ },
+ "injuryInformation": null,
+ "mainLeague": {
+  "leagueId": 47,
+  "leagueName": "Premier League",
+  "season": "2026/2027",
+  "stats": [
+   {
+    "title": "Goals",
+    "localizedTitleId": "goals",
+    "value": 3
+   },
+   {
+    "title": "Assists",
+    "localizedTitleId": "assists",
+    "value": 1
+   },
+   {
+    "title": "Started",
+    "localizedTitleId": "player_started_matches",
+    "value": 14
+   },
+   {
+    "title": "Matches",
+    "localizedTitleId": "matches_uppercase",
+    "value": 14
+   },
+   {
+    "title": "Minutes played",
+    "localizedTitleId": "minutes_played",
+    "value": 1128
+   },
+   {
+    "title": "Rating",
+    "localizedTitleId": "rating",
+    "value": 7.48
+   },
+   {
+    "title": "Yellow cards",
+    "localizedTitleId": "yellow_cards",
+    "value": 1
+   },
+   {
+    "title": "Red cards",
+    "localizedTitleId": "red_cards",
+    "value": 0
+   }
+  ]
+ },
+ "recentMatches": [
+  {
+   "teamId": 9825,
+   "teamName": "Arsenal",
+   "opponentTeamId": 8586,
+   "opponentTeamName": "Tottenham Hotspur",
+   "isHomeTeam": false,
+   "id": 5795554,
+   "matchDate": {
+    "utcTime": "2026-12-06T16:30:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/tottenham-hotspur-vs-arsenal/2sx06r#5795554",
+   "leagueId": 47,
+   "leagueName": "Premier League",
+   "stage": null,
+   "homeScore": 1,
+   "awayScore": 1,
+   "minutesPlayed": 62,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "6.5",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 85,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 9825,
+   "teamName": "Arsenal",
+   "opponentTeamId": 9937,
+   "opponentTeamName": "Brentford",
+   "isHomeTeam": false,
+   "id": 5795537,
+   "matchDate": {
+    "utcTime": "2026-12-02T20:15:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/arsenal-vs-brentford/389pak#5795537",
+   "leagueId": 47,
+   "leagueName": "Premier League",
+   "stage": null,
+   "homeScore": 1,
+   "awayScore": 1,
+   "minutesPlayed": 90,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "8.1",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 85,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 9825,
+   "teamName": "Arsenal",
+   "opponentTeamId": 8456,
+   "opponentTeamName": "Manchester City",
+   "isHomeTeam": true,
+   "id": 5795525,
+   "matchDate": {
+    "utcTime": "2026-11-29T16:30:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/manchester-city-vs-arsenal/2rhvvi#5795525",
+   "leagueId": 47,
+   "leagueName": "Premier League",
+   "stage": null,
+   "homeScore": 2,
+   "awayScore": 2,
+   "minutesPlayed": 58,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "7.2",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 85,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 9825,
+   "teamName": "Arsenal",
+   "opponentTeamId": 9789,
+   "opponentTeamName": "Borussia Dortmund",
+   "isHomeTeam": true,
+   "id": 6106259,
+   "matchDate": {
+    "utcTime": "2026-11-24T20:00:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/borussia-dortmund-vs-arsenal/36j8tu#6106259",
+   "leagueId": 42,
+   "leagueName": "Champions League",
+   "stage": null,
+   "homeScore": 1,
+   "awayScore": 1,
+   "minutesPlayed": 90,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "8.3",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 85,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 9825,
+   "teamName": "Arsenal",
+   "opponentTeamId": 10261,
+   "opponentTeamName": "Newcastle United",
+   "isHomeTeam": false,
+   "id": 5795523,
+   "matchDate": {
+    "utcTime": "2026-11-21T17:30:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/arsenal-vs-newcastle-united/3c42by#5795523",
+   "leagueId": 47,
+   "leagueName": "Premier League",
+   "stage": null,
+   "homeScore": 2,
+   "awayScore": 2,
+   "minutesPlayed": 89,
+   "goals": 0,
+   "assists": 1,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "6.9",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 85,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 8492,
+   "teamName": "Norway",
+   "opponentTeamId": 8238,
+   "opponentTeamName": "Denmark",
+   "isHomeTeam": false,
+   "id": 5181871,
+   "matchDate": {
+    "utcTime": "2026-11-17T19:45:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/denmark-vs-norway/2bbwdn#5181871",
+   "leagueId": 9806,
+   "leagueName": "UEFA Nations League A",
+   "stage": null,
+   "homeScore": 2,
+   "awayScore": 3,
+   "minutesPlayed": 90,
+   "goals": 1,
+   "assists": 1,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "8.9",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 85,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 8492,
+   "teamName": "Norway",
+   "opponentTeamId": 5790,
+   "opponentTeamName": "Wales",
+   "isHomeTeam": true,
+   "id": 5181869,
+   "matchDate": {
+    "utcTime": "2026-11-14T17:00:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/wales-vs-norway/1oqabn#5181869",
+   "leagueId": 9806,
+   "leagueName": "UEFA Nations League A",
+   "stage": null,
+   "homeScore": 3,
+   "awayScore": 1,
+   "minutesPlayed": 89,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "7.6",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 85,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 9825,
+   "teamName": "Arsenal",
+   "opponentTeamId": 8667,
+   "opponentTeamName": "Hull City",
+   "isHomeTeam": true,
+   "id": 5795505,
+   "matchDate": {
+    "utcTime": "2026-11-07T15:00:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/hull-city-vs-arsenal/2tt1fr#5795505",
+   "leagueId": 47,
+   "leagueName": "Premier League",
+   "stage": null,
+   "homeScore": 1,
+   "awayScore": 0,
+   "minutesPlayed": 90,
+   "goals": 1,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "8.5",
+    "isTopRating": true
+   },
+   "playerOfTheMatch": true,
+   "onBench": false,
+   "lineupPositionId": 85,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 9825,
+   "teamName": "Arsenal",
+   "opponentTeamId": 7787,
+   "opponentTeamName": "Slavia Prague",
+   "isHomeTeam": false,
+   "id": 6106389,
+   "matchDate": {
+    "utcTime": "2026-11-04T20:00:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/slavia-prague-vs-arsenal/2kcjkf#6106389",
+   "leagueId": 42,
+   "leagueName": "Champions League",
+   "stage": null,
+   "homeScore": 1,
+   "awayScore": 2,
+   "minutesPlayed": 12,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "6.0",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "playedInMatch": true,
+   "subbedIn": true
+  },
+  {
+   "teamId": 9825,
+   "teamName": "Arsenal",
+   "opponentTeamId": 8650,
+   "opponentTeamName": "Liverpool",
+   "isHomeTeam": false,
+   "id": 5795501,
+   "matchDate": {
+    "utcTime": "2026-11-01T16:30:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/liverpool-vs-arsenal/2tmaz7#5795501",
+   "leagueId": 47,
+   "leagueName": "Premier League",
+   "stage": null,
+   "homeScore": 0,
+   "awayScore": 1,
+   "minutesPlayed": 88,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "7.6",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 85,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 9825,
+   "teamName": "Arsenal",
+   "opponentTeamId": 45723,
+   "opponentTeamName": "Fleetwood Town",
+   "isHomeTeam": false,
+   "id": 6275367,
+   "matchDate": {
+    "utcTime": "2026-10-27T20:00:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/arsenal-vs-fleetwood-town/pik5if#6275367",
+   "leagueId": 133,
+   "leagueName": "EFL Cup",
+   "stage": null,
+   "homeScore": 1,
+   "awayScore": 1,
+   "minutesPlayed": 45,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "7.5",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "playedInMatch": true,
+   "subbedIn": true
+  },
+  {
+   "teamId": 9825,
+   "teamName": "Arsenal",
+   "opponentTeamId": 8668,
+   "opponentTeamName": "Everton",
+   "isHomeTeam": true,
+   "id": 5795485,
+   "matchDate": {
+    "utcTime": "2026-10-24T14:00:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/everton-vs-arsenal/2ttfpg#5795485",
+   "leagueId": 47,
+   "leagueName": "Premier League",
+   "stage": null,
+   "homeScore": 2,
+   "awayScore": 0,
+   "minutesPlayed": 90,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "7.5",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 85,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 9825,
+   "teamName": "Arsenal",
+   "opponentTeamId": 9823,
+   "opponentTeamName": "Bayern München",
+   "isHomeTeam": false,
+   "id": 6106238,
+   "matchDate": {
+    "utcTime": "2026-10-21T19:00:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/bayern-munchen-vs-arsenal/36xjup#6106238",
+   "leagueId": 42,
+   "leagueName": "Champions League",
+   "stage": null,
+   "homeScore": 2,
+   "awayScore": 2,
+   "minutesPlayed": 85,
+   "goals": 0,
+   "assists": 1,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "8.0",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 85,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 9825,
+   "teamName": "Arsenal",
+   "opponentTeamId": 10203,
+   "opponentTeamName": "Nottingham Forest",
+   "isHomeTeam": false,
+   "id": 5795483,
+   "matchDate": {
+    "utcTime": "2026-10-18T15:30:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/arsenal-vs-nottingham-forest/3bf4p3#5795483",
+   "leagueId": 47,
+   "leagueName": "Premier League",
+   "stage": null,
+   "homeScore": 0,
+   "awayScore": 1,
+   "minutesPlayed": 90,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "7.2",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 85,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 9825,
+   "teamName": "Arsenal",
+   "opponentTeamId": 8639,
+   "opponentTeamName": "Lille",
+   "isHomeTeam": true,
+   "id": 6106260,
+   "matchDate": {
+    "utcTime": "2026-10-13T19:00:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/lille-vs-arsenal/2thy7l#6106260",
+   "leagueId": 42,
+   "leagueName": "Champions League",
+   "stage": null,
+   "homeScore": 3,
+   "awayScore": 0,
+   "minutesPlayed": 25,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "6.8",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "playedInMatch": true,
+   "subbedIn": true
+  },
+  {
+   "teamId": 9825,
+   "teamName": "Arsenal",
+   "opponentTeamId": 8463,
+   "opponentTeamName": "Leeds United",
+   "isHomeTeam": true,
+   "id": 5795465,
+   "matchDate": {
+    "utcTime": "2026-10-10T11:30:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/leeds-united-vs-arsenal/2rkmmx#5795465",
+   "leagueId": 47,
+   "leagueName": "Premier League",
+   "stage": null,
+   "homeScore": 2,
+   "awayScore": 1,
+   "minutesPlayed": 89,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 1,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "7.3",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 85,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 8492,
+   "teamName": "Norway",
+   "opponentTeamId": 8361,
+   "opponentTeamName": "Portugal",
+   "isHomeTeam": false,
+   "id": 5181867,
+   "matchDate": {
+    "utcTime": "2026-10-04T18:45:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/portugal-vs-norway/2ck62b#5181867",
+   "leagueId": 9806,
+   "leagueName": "UEFA Nations League A",
+   "stage": null,
+   "homeScore": 2,
+   "awayScore": 1,
+   "minutesPlayed": 90,
+   "goals": 0,
+   "assists": 1,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "7.7",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 73,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 8492,
+   "teamName": "Norway",
+   "opponentTeamId": 5790,
+   "opponentTeamName": "Wales",
+   "isHomeTeam": false,
+   "id": 5181866,
+   "matchDate": {
+    "utcTime": "2026-10-01T18:45:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/wales-vs-norway/1oqabn#5181866",
+   "leagueId": 9806,
+   "leagueName": "UEFA Nations League A",
+   "stage": null,
+   "homeScore": 2,
+   "awayScore": 1,
+   "minutesPlayed": 90,
+   "goals": 0,
+   "assists": 1,
+   "yellowCards": 1,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "7.8",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 73,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 8492,
+   "teamName": "Norway",
+   "opponentTeamId": 8361,
+   "opponentTeamName": "Portugal",
+   "isHomeTeam": true,
+   "id": 5181864,
+   "matchDate": {
+    "utcTime": "2026-09-27T18:45:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/portugal-vs-norway/2ck62b#5181864",
+   "leagueId": 9806,
+   "leagueName": "UEFA Nations League A",
+   "stage": null,
+   "homeScore": 1,
+   "awayScore": 2,
+   "minutesPlayed": 90,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "7.4",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 73,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 8492,
+   "teamName": "Norway",
+   "opponentTeamId": 8238,
+   "opponentTeamName": "Denmark",
+   "isHomeTeam": true,
+   "id": 5181861,
+   "matchDate": {
+    "utcTime": "2026-09-24T18:45:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/denmark-vs-norway/2bbwdn#5181861",
+   "leagueId": 9806,
+   "leagueName": "UEFA Nations League A",
+   "stage": null,
+   "homeScore": 3,
+   "awayScore": 2,
+   "minutesPlayed": 90,
+   "goals": 0,
+   "assists": 2,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "8.6",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 73,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 9825,
+   "teamName": "Arsenal",
+   "opponentTeamId": 10204,
+   "opponentTeamName": "Brighton & Hove Albion",
+   "isHomeTeam": false,
+   "id": 5795457,
+   "matchDate": {
+    "utcTime": "2026-09-19T14:00:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/arsenal-vs-brighton-hove-albion/3bfk5g#5795457",
+   "leagueId": 47,
+   "leagueName": "Premier League",
+   "stage": null,
+   "homeScore": 3,
+   "awayScore": 0,
+   "minutesPlayed": 73,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "6.0",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 85,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 9825,
+   "teamName": "Arsenal",
+   "opponentTeamId": 9902,
+   "opponentTeamName": "Ipswich Town",
+   "isHomeTeam": false,
+   "id": 6099332,
+   "matchDate": {
+    "utcTime": "2026-09-15T19:00:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/arsenal-vs-ipswich-town/37uw12#6099332",
+   "leagueId": 133,
+   "leagueName": "EFL Cup",
+   "stage": null,
+   "homeScore": 2,
+   "awayScore": 4,
+   "minutesPlayed": 14,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "6.2",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "playedInMatch": true,
+   "subbedIn": true
+  },
+  {
+   "teamId": 9825,
+   "teamName": "Arsenal",
+   "opponentTeamId": 8472,
+   "opponentTeamName": "Sunderland",
+   "isHomeTeam": false,
+   "id": 5795453,
+   "matchDate": {
+    "utcTime": "2026-09-12T19:00:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/sunderland-vs-arsenal/2ro5o6#5795453",
+   "leagueId": 47,
+   "leagueName": "Premier League",
+   "stage": null,
+   "homeScore": 0,
+   "awayScore": 2,
+   "minutesPlayed": 85,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "8.0",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 85,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 9825,
+   "teamName": "Arsenal",
+   "opponentTeamId": 9875,
+   "opponentTeamName": "Napoli",
+   "isHomeTeam": false,
+   "id": 6106318,
+   "matchDate": {
+    "utcTime": "2026-09-09T19:00:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/arsenal-vs-napoli/37jhat#6106318",
+   "leagueId": 42,
+   "leagueName": "Champions League",
+   "stage": null,
+   "homeScore": 0,
+   "awayScore": 1,
+   "minutesPlayed": 90,
+   "goals": 1,
+   "assists": 0,
+   "yellowCards": 1,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "9.0",
+    "isTopRating": true
+   },
+   "playerOfTheMatch": true,
+   "onBench": false,
+   "lineupPositionId": 85,
+   "playedInMatch": true
+  }
+ ],
+ "statsSection": {
+  "id": "stats-section",
+  "items": [
+   {
+    "display": "stats-group",
+    "items": [
+     {
+      "localizedTitleId": "goals",
+      "per90": 0.23936170212765956,
+      "percentileRank": 75.51020408163265,
+      "percentileRankPer90": 62.244897959183675,
+      "statFormat": "number",
+      "statValue": "3",
+      "title": "Goals"
+     },
+     {
+      "localizedTitleId": "expected_goals",
+      "per90": 0.2105026549481331,
+      "percentileRank": 74.48979591836735,
+      "percentileRankPer90": 44.89795918367347,
+      "statFormat": "fraction",
+      "statValue": "2.64",
+      "title": "xG"
+     },
+     {
+      "localizedTitleId": "expected_goals_on_target",
+      "per90": 0.16510371832137413,
+      "percentileRank": 64.28571428571429,
+      "percentileRankPer90": 48.97959183673469,
+      "statFormat": "fraction",
+      "statValue": "2.07",
+      "title": "xGOT"
+     },
+     {
+      "localizedTitleId": "non_penalty_xg",
+      "per90": 0.2105026549481331,
+      "percentileRank": 78.57142857142857,
+      "percentileRankPer90": 50,
+      "statFormat": "fraction",
+      "statValue": "2.64",
+      "title": "xG excl. penalty"
+     },
+     {
+      "localizedTitleId": "shots",
+      "per90": 1.675531914893617,
+      "percentileRank": 72.44897959183673,
+      "percentileRankPer90": 25.510204081632654,
+      "statFormat": "number",
+      "statValue": "21",
+      "title": "Shots"
+     },
+     {
+      "localizedTitleId": "ShotsOnTarget",
+      "per90": 0.5585106382978724,
+      "percentileRank": 71.42857142857143,
+      "percentileRankPer90": 34.69387755102041,
+      "statFormat": "number",
+      "statValue": "7",
+      "title": "Shots on target"
+     },
+     {
+      "localizedTitleId": "headed_shots",
+      "per90": 0.0797872340425532,
+      "percentileRank": 44.89795918367347,
+      "percentileRankPer90": 46.93877551020408,
+      "statFormat": "number",
+      "statValue": "1",
+      "title": "Headed shots"
+     }
+    ],
+    "localizedTitleId": "shooting",
+    "title": "Shooting",
+    "type": "stat-values"
+   },
+   {
+    "display": "stats-group",
+    "items": [
+     {
+      "localizedTitleId": "physical_metrics_topspeed",
+      "per90": 32,
+      "percentileRank": 20.408163265306122,
+      "percentileRankPer90": 20.408163265306122,
+      "statFormat": "kph",
+      "statValue": "32.0",
+      "title": "Top Speed"
+     },
+     {
+      "localizedTitleId": "physical_metrics_distance_covered",
+      "per90": 11799.34881981383,
+      "percentileRank": 93.87755102040816,
+      "percentileRankPer90": 70.40816326530613,
+      "statFormat": "meter",
+      "statValue": "147885.2",
+      "title": "Total Distance Covered"
+     },
+     {
+      "localizedTitleId": "physical_metrics_running",
+      "per90": 2977.7469196725397,
+      "percentileRank": 97.95918367346938,
+      "percentileRankPer90": 78.57142857142857,
+      "statFormat": "meter",
+      "statValue": "37321.1",
+      "title": "Running"
+     },
+     {
+      "localizedTitleId": "physical_metrics_sprinting",
+      "per90": 236.998219591506,
+      "percentileRank": 75.51020408163265,
+      "percentileRankPer90": 28.57142857142857,
+      "statFormat": "meter",
+      "statValue": "2970.4",
+      "title": "Sprinting"
+     },
+     {
+      "localizedTitleId": "physical_metrics_number_of_sprints",
+      "per90": 11.01063829787234,
+      "percentileRank": 77.55102040816327,
+      "percentileRankPer90": 23.46938775510204,
+      "statFormat": "number",
+      "statValue": "138",
+      "title": "Number of Sprints"
+     }
+    ],
+    "localizedTitleId": "physical_metrics",
+    "title": "Physical",
+    "type": "stat-values"
+   },
+   {
+    "display": "stats-group",
+    "items": [
+     {
+      "localizedTitleId": "assists",
+      "per90": 0.0797872340425532,
+      "percentileRank": 46.93877551020408,
+      "percentileRankPer90": 48.97959183673469,
+      "statFormat": "number",
+      "statValue": "1",
+      "title": "Assists"
+     },
+     {
+      "localizedTitleId": "expected_assists",
+      "per90": 0.26811247176312386,
+      "percentileRank": 97.95918367346938,
+      "percentileRankPer90": 89.79591836734694,
+      "statFormat": "fraction",
+      "statValue": "3.36",
+      "title": "xA"
+     },
+     {
+      "localizedTitleId": "successful_passes",
+      "per90": 55.45212765957447,
+      "percentileRank": 100,
+      "percentileRankPer90": 96.93877551020408,
+      "statFormat": "number",
+      "statValue": "695",
+      "title": "Accurate passes"
+     },
+     {
+      "localizedTitleId": "successful_passes_accuracy",
+      "per90": 89.33161953727506,
+      "percentileRank": 95.91836734693877,
+      "percentileRankPer90": 95.91836734693877,
+      "statFormat": "percent",
+      "statValue": "89.3",
+      "title": "Pass accuracy"
+     },
+     {
+      "localizedTitleId": "long_balls_accurate",
+      "per90": 1.9946808510638299,
+      "percentileRank": 94.89795918367348,
+      "percentileRankPer90": 87.75510204081633,
+      "statFormat": "number",
+      "statValue": "25",
+      "title": "Accurate long balls"
+     },
+     {
+      "localizedTitleId": "long_ball_succeeeded_accuracy",
+      "per90": 54.34782608695652,
+      "percentileRank": 54.08163265306123,
+      "percentileRankPer90": 54.08163265306123,
+      "statFormat": "percent",
+      "statValue": "54.3",
+      "title": "Long ball accuracy"
+     },
+     {
+      "localizedTitleId": "line_breaking_passes",
+      "per90": 15.638297872340425,
+      "percentileRank": 100,
+      "percentileRankPer90": 97.95918367346938,
+      "statFormat": "number",
+      "statValue": "196",
+      "title": "Line-breaking passes"
+     },
+     {
+      "localizedTitleId": "chances_created",
+      "per90": 2.3138297872340425,
+      "percentileRank": 91.83673469387756,
+      "percentileRankPer90": 83.6734693877551,
+      "statFormat": "number",
+      "statValue": "29",
+      "title": "Chances created"
+     },
+     {
+      "localizedTitleId": "big_chance_created_team_title",
+      "per90": 0.398936170212766,
+      "percentileRank": 83.6734693877551,
+      "percentileRankPer90": 60.204081632653065,
+      "statFormat": "number",
+      "statValue": "5",
+      "title": "Big chances created"
+     },
+     {
+      "localizedTitleId": "crosses_succeeeded",
+      "per90": 0.4787234042553191,
+      "percentileRank": 62.244897959183675,
+      "percentileRankPer90": 41.83673469387755,
+      "statFormat": "number",
+      "statValue": "6",
+      "title": "Successful crosses"
+     },
+     {
+      "localizedTitleId": "crosses_succeeeded_accuracy",
+      "per90": 16.666666666666668,
+      "percentileRank": 30.612244897959183,
+      "percentileRankPer90": 30.612244897959183,
+      "statFormat": "percent",
+      "statValue": "16.7",
+      "title": "Cross accuracy"
+     }
+    ],
+    "localizedTitleId": "passing",
+    "title": "Passing",
+    "type": "stat-values"
+   },
+   {
+    "display": "stats-group",
+    "items": [
+     {
+      "localizedTitleId": "dribbles_succeeded",
+      "per90": 0.4787234042553191,
+      "percentileRank": 37.755102040816325,
+      "percentileRankPer90": 15.306122448979592,
+      "statFormat": "number",
+      "statValue": "6",
+      "title": "Dribbles"
+     },
+     {
+      "localizedTitleId": "won_contest_subtitle",
+      "per90": 37.5,
+      "percentileRank": 27.55102040816326,
+      "percentileRankPer90": 27.55102040816326,
+      "statFormat": "percent",
+      "statValue": "37.5",
+      "title": "Dribbles success rate"
+     },
+     {
+      "localizedTitleId": "duel_won",
+      "per90": 2.473404255319149,
+      "percentileRank": 45.91836734693878,
+      "percentileRankPer90": 3.061224489795918,
+      "statFormat": "number",
+      "statValue": "31",
+      "title": "Duels won"
+     },
+     {
+      "localizedTitleId": "duel_won_percent",
+      "per90": 44.285714285714285,
+      "percentileRank": 43.87755102040816,
+      "percentileRankPer90": 43.87755102040816,
+      "statFormat": "percent",
+      "statValue": "44.3",
+      "title": "Duels won %"
+     },
+     {
+      "localizedTitleId": "aerials_won",
+      "per90": 0.0797872340425532,
+      "percentileRank": 12.244897959183673,
+      "percentileRankPer90": 13.26530612244898,
+      "statFormat": "number",
+      "statValue": "1",
+      "title": "Aerials won"
+     },
+     {
+      "localizedTitleId": "aerials_won_percent",
+      "per90": 14.285714285714286,
+      "percentileRank": 16.3265306122449,
+      "percentileRankPer90": 16.3265306122449,
+      "statFormat": "percent",
+      "statValue": "14.3",
+      "title": "Aerials won %"
+     },
+     {
+      "localizedTitleId": "touches",
+      "per90": 76.51595744680851,
+      "percentileRank": 97.95918367346938,
+      "percentileRankPer90": 91.83673469387756,
+      "statFormat": "number",
+      "statValue": "959",
+      "title": "Touches"
+     },
+     {
+      "localizedTitleId": "touches_opp_box",
+      "per90": 3.670212765957447,
+      "percentileRank": 76.53061224489795,
+      "percentileRankPer90": 33.6734693877551,
+      "statFormat": "number",
+      "statValue": "46",
+      "title": "Touches in opposition box"
+     },
+     {
+      "localizedTitleId": "dispossessed",
+      "per90": 0.6382978723404256,
+      "percentileRank": 50,
+      "percentileRankPer90": 87.75510204081633,
+      "statFormat": "number",
+      "statValue": "8",
+      "title": "Dispossessed"
+     },
+     {
+      "localizedTitleId": "fouls_won",
+      "per90": 1.1170212765957448,
+      "percentileRank": 67.3469387755102,
+      "percentileRankPer90": 29.591836734693878,
+      "statFormat": "number",
+      "statValue": "14",
+      "title": "Fouls won"
+     }
+    ],
+    "localizedTitleId": "possession",
+    "title": "Possession",
+    "type": "stat-values"
+   },
+   {
+    "display": "stats-group",
+    "items": [
+     {
+      "localizedTitleId": "defensive_actions",
+      "per90": 4.627659574468085,
+      "percentileRank": 67.3469387755102,
+      "percentileRankPer90": 5.1020408163265305,
+      "statFormat": "number",
+      "statValue": "58",
+      "title": "Defensive actions"
+     },
+     {
+      "localizedTitleId": "matchstats.headers.tackles",
+      "per90": 0.797872340425532,
+      "percentileRank": 50,
+      "percentileRankPer90": 14.285714285714285,
+      "statFormat": "number",
+      "statValue": "10",
+      "title": "Tackles"
+     },
+     {
+      "localizedTitleId": "interceptions",
+      "per90": 0.23936170212765956,
+      "percentileRank": 38.775510204081634,
+      "percentileRankPer90": 17.346938775510203,
+      "statFormat": "number",
+      "statValue": "3",
+      "title": "Interceptions"
+     },
+     {
+      "localizedTitleId": "fouls",
+      "per90": 0.4787234042553191,
+      "percentileRank": 53.06122448979592,
+      "percentileRankPer90": 90.81632653061224,
+      "statFormat": "number",
+      "statValue": "6",
+      "title": "Fouls committed"
+     },
+     {
+      "localizedTitleId": "recoveries",
+      "per90": 2.952127659574468,
+      "percentileRank": 73.46938775510205,
+      "percentileRankPer90": 16.3265306122449,
+      "statFormat": "number",
+      "statValue": "37",
+      "title": "Recoveries"
+     },
+     {
+      "localizedTitleId": "poss_won_att_3rd_team_title",
+      "per90": 0.6382978723404256,
+      "percentileRank": 83.6734693877551,
+      "percentileRankPer90": 59.183673469387756,
+      "statFormat": "number",
+      "statValue": "8",
+      "title": "Possession won final 3rd"
+     },
+     {
+      "localizedTitleId": "dribbled_past",
+      "per90": 0.7180851063829786,
+      "percentileRank": 16.3265306122449,
+      "percentileRankPer90": 54.08163265306123,
+      "statFormat": "number",
+      "statValue": "9",
+      "title": "Dribbled past"
+     },
+     {
+      "localizedTitleId": "clearances",
+      "per90": 0.6382978723404256,
+      "percentileRank": 72.44897959183673,
+      "percentileRankPer90": 40.816326530612244,
+      "statFormat": "number",
+      "statValue": "8",
+      "title": "Clearances"
+     },
+     {
+      "localizedTitleId": "clean_sheet_team_title",
+      "per90": 0.23936170212765956,
+      "percentileRank": 89.79591836734694,
+      "percentileRankPer90": 88.77551020408163,
+      "statFormat": "number",
+      "statValue": "3",
+      "title": "Clean sheets"
+     },
+     {
+      "localizedTitleId": "goals_conceded_while_on_pitch",
+      "per90": 0.8776595744680851,
+      "percentileRank": 30.612244897959183,
+      "percentileRankPer90": 72.44897959183673,
+      "statFormat": "number",
+      "statValue": "11",
+      "title": "Goals conceded while on pitch"
+     },
+     {
+      "localizedTitleId": "expected_goals_against_while_on_pitch",
+      "per90": 0.8831409444200232,
+      "percentileRank": 38.775510204081634,
+      "percentileRankPer90": 91.83673469387756,
+      "statFormat": "fraction",
+      "statValue": "11.07",
+      "title": "xG against while on pitch"
+     }
+    ],
+    "localizedTitleId": "defending",
+    "title": "Defending",
+    "type": "stat-values"
+   },
+   {
+    "display": "stats-group",
+    "items": [
+     {
+      "localizedTitleId": "yellow_cards",
+      "per90": 0.0797872340425532,
+      "percentileRank": 35.714285714285715,
+      "percentileRankPer90": 56.12244897959183,
+      "statFormat": "number",
+      "statValue": "1",
+      "title": "Yellow cards"
+     },
+     {
+      "localizedTitleId": "red_cards",
+      "per90": 0,
+      "percentileRank": 100,
+      "percentileRankPer90": 100,
+      "statFormat": "number",
+      "statValue": "0",
+      "title": "Red cards"
+     }
+    ],
+    "localizedTitleId": "discipline",
+    "title": "Discipline",
+    "type": "stat-values"
+   }
+  ],
+  "localizedTitleId": "season_performance",
+  "title": "Season performance",
+  "type": "grouped-stat-values"
+ },
+ "shotmapTotal": 21,
+ "shotmap": [
+  {
+   "id": 2957495331,
+   "playerName": "Martin Ødegaard",
+   "eventType": "AttemptSaved",
+   "shotType": "LeftFoot",
+   "situation": "FromCorner",
+   "teamId": 9825,
+   "playerId": 534670,
+   "x": 85.0647058816,
+   "y": 19.6552866269,
+   "min": 45,
+   "minAdded": 1,
+   "period": "FirstHalf",
+   "isOwnGoal": false,
+   "isBlocked": true,
+   "isOnTarget": true,
+   "isSavedOffLine": false,
+   "isFromInsideBox": false,
+   "blockedX": 91,
+   "blockedY": 23.9992356735,
+   "goalCrossedY": 34.915,
+   "goalCrossedZ": 1.219999994,
+   "expectedGoals": 0.0259160902351141,
+   "expectedGoalsOnTarget": 0,
+   "onGoalShot": {
+    "x": 0.757936507936506,
+    "y": 0.322751321164021,
+    "zoomRatio": 1
+   },
+   "box": "OutsideBox",
+   "homeTeamId": 9825,
+   "awayTeamId": 8669,
+   "homeTeamName": "Arsenal",
+   "awayTeamName": "Coventry City",
+   "homeScore": 3,
+   "awayScore": 0,
+   "matchId": 5795363,
+   "matchDate": "2026-08-21T19:00:00Z",
+   "teamColor": "#bd0510",
+   "teamColorDark": "#bd0510"
+  },
+  {
+   "id": 2957511241,
+   "playerName": "Martin Ødegaard",
+   "eventType": "Goal",
+   "shotType": "RightFoot",
+   "situation": "RegularPlay",
+   "teamId": 9825,
+   "playerId": 534670,
+   "x": 96.5087719289,
+   "y": 26.774047619,
+   "min": 49,
+   "period": "SecondHalf",
+   "isOwnGoal": false,
+   "isBlocked": false,
+   "isOnTarget": true,
+   "isSavedOffLine": false,
+   "isFromInsideBox": true,
+   "goalCrossedY": 32.3225,
+   "goalCrossedZ": 0.449473682,
+   "expectedGoals": 0.121648497879505,
+   "expectedGoalsOnTarget": 0.155576378107071,
+   "onGoalShot": {
+    "x": 1.44378306878307,
+    "y": 0.118908381481481,
+    "zoomRatio": 1
+   },
+   "box": "InsideBox",
+   "homeTeamId": 9825,
+   "awayTeamId": 8669,
+   "homeTeamName": "Arsenal",
+   "awayTeamName": "Coventry City",
+   "homeScore": 3,
+   "awayScore": 0,
+   "matchId": 5795363,
+   "matchDate": "2026-08-21T19:00:00Z",
+   "teamColor": "#bd0510",
+   "teamColorDark": "#bd0510"
+  },
+  {
+   "id": 2957529223,
+   "playerName": "Martin Ødegaard",
+   "eventType": "AttemptSaved",
+   "shotType": "LeftFoot",
+   "situation": "RegularPlay",
+   "teamId": 9825,
+   "playerId": 534670,
+   "x": 86.2455882348,
+   "y": 31.255,
+   "min": 72,
+   "period": "SecondHalf",
+   "isOwnGoal": false,
+   "isBlocked": true,
+   "isOnTarget": true,
+   "isSavedOffLine": false,
+   "isFromInsideBox": false,
+   "blockedX": 97.8596491223,
+   "blockedY": 33.695,
+   "goalCrossedY": 35.29625,
+   "goalCrossedZ": 1.219999994,
+   "expectedGoals": 0.0575101003050804,
+   "expectedGoalsOnTarget": 0,
+   "onGoalShot": {
+    "x": 0.657076719576718,
+    "y": 0.322751321164021,
+    "zoomRatio": 1
+   },
+   "box": "OutsideBox",
+   "homeTeamId": 9825,
+   "awayTeamId": 8669,
+   "homeTeamName": "Arsenal",
+   "awayTeamName": "Coventry City",
+   "homeScore": 3,
+   "awayScore": 0,
+   "matchId": 5795363,
+   "matchDate": "2026-08-21T19:00:00Z",
+   "teamColor": "#bd0510",
+   "teamColorDark": "#bd0510"
+  },
+  {
+   "id": 2962941419,
+   "playerName": "Martin Ødegaard",
+   "eventType": "Miss",
+   "shotType": "LeftFoot",
+   "situation": "FreeKick",
+   "teamId": 9825,
+   "playerId": 534670,
+   "x": 86.9970588232,
+   "y": 22.1075159274,
+   "min": 57,
+   "period": "SecondHalf",
+   "isOwnGoal": false,
+   "isBlocked": false,
+   "isOnTarget": false,
+   "isSavedOffLine": false,
+   "isFromInsideBox": false,
+   "goalCrossedY": 30.05190476,
+   "goalCrossedZ": 1.4254736772,
+   "expectedGoals": 0.0780745223164558,
+   "expectedGoalsOnTarget": 0,
+   "onGoalShot": {
+    "x": 2,
+    "y": 0.361053518354334,
+    "zoomRatio": 0.957423711997383
+   },
+   "box": "OutsideBox",
+   "homeTeamId": 10252,
+   "awayTeamId": 9825,
+   "homeTeamName": "Aston Villa",
+   "awayTeamName": "Arsenal",
+   "homeScore": 0,
+   "awayScore": 1,
+   "matchId": 5795426,
+   "matchDate": "2026-08-31T19:00:00Z",
+   "teamColor": "#bd0510",
+   "teamColorDark": "#bd0510"
+  },
+  {
+   "id": 2965682491,
+   "playerName": "Martin Ødegaard",
+   "eventType": "AttemptSaved",
+   "shotType": "LeftFoot",
+   "situation": "FastBreak",
+   "teamId": 9825,
+   "playerId": 534670,
+   "x": 95.3508771917,
+   "y": 25.880625,
+   "min": 23,
+   "period": "FirstHalf",
+   "isOwnGoal": false,
+   "isBlocked": true,
+   "isOnTarget": true,
+   "isSavedOffLine": false,
+   "isFromInsideBox": true,
+   "blockedX": 96.9912280694,
+   "blockedY": 26.774047619,
+   "goalCrossedY": 31.94125,
+   "goalCrossedZ": 1.219999994,
+   "expectedGoals": 0.111724190413952,
+   "expectedGoalsOnTarget": 0,
+   "onGoalShot": {
+    "x": 1.54464285714286,
+    "y": 0.322751321164021,
+    "zoomRatio": 1
+   },
+   "box": "InsideBox",
+   "homeTeamId": 9825,
+   "awayTeamId": 8455,
+   "homeTeamName": "Arsenal",
+   "awayTeamName": "Chelsea",
+   "homeScore": 2,
+   "awayScore": 1,
+   "matchId": 5795435,
+   "matchDate": "2026-09-06T15:30:00Z",
+   "teamColor": "#bd0510",
+   "teamColorDark": "#bd0510"
+  },
+  {
+   "id": 2965741919,
+   "playerName": "Martin Ødegaard",
+   "eventType": "Goal",
+   "shotType": "LeftFoot",
+   "situation": "FastBreak",
+   "teamId": 9825,
+   "playerId": 534670,
+   "x": 95.640350876,
+   "y": 35.22,
+   "min": 50,
+   "period": "SecondHalf",
+   "isOwnGoal": false,
+   "isBlocked": false,
+   "isOnTarget": true,
+   "isSavedOffLine": false,
+   "isFromInsideBox": true,
+   "goalCrossedY": 33.92375,
+   "goalCrossedZ": 1.4254736772,
+   "expectedGoals": 0.606114149093628,
+   "expectedGoalsOnTarget": 0.227997899055481,
+   "onGoalShot": {
+    "x": 1.02017195767196,
+    "y": 0.377109438412698,
+    "zoomRatio": 1
+   },
+   "box": "InsideBox",
+   "homeTeamId": 9825,
+   "awayTeamId": 8455,
+   "homeTeamName": "Arsenal",
+   "awayTeamName": "Chelsea",
+   "homeScore": 2,
+   "awayScore": 1,
+   "matchId": 5795435,
+   "matchDate": "2026-09-06T15:30:00Z",
+   "teamColor": "#bd0510",
+   "teamColorDark": "#bd0510"
+  },
+  {
+   "id": 2971964321,
+   "playerName": "Martin Ødegaard",
+   "eventType": "AttemptSaved",
+   "shotType": "LeftFoot",
+   "situation": "FastBreak",
+   "teamId": 9825,
+   "playerId": 534670,
+   "x": 90.5,
+   "y": 22.3877707046,
+   "min": 45,
+   "minAdded": 0,
+   "period": "FirstHalf",
+   "isOwnGoal": false,
+   "isBlocked": true,
+   "isOnTarget": true,
+   "isSavedOffLine": false,
+   "isFromInsideBox": true,
+   "blockedX": 94.675438595,
+   "blockedY": 25.99625,
+   "goalCrossedY": 36.44,
+   "goalCrossedZ": 1.219999994,
+   "expectedGoals": 0.0694595947861672,
+   "expectedGoalsOnTarget": 0,
+   "onGoalShot": {
+    "x": 0.354497354497353,
+    "y": 0.322751321164021,
+    "zoomRatio": 1
+   },
+   "box": "InsideBox",
+   "homeTeamId": 10204,
+   "awayTeamId": 9825,
+   "homeTeamName": "Brighton & Hove Albion",
+   "awayTeamName": "Arsenal",
+   "homeScore": 3,
+   "awayScore": 0,
+   "matchId": 5795457,
+   "matchDate": "2026-09-19T14:00:00Z",
+   "teamColor": "#bd0510",
+   "teamColorDark": "#bd0510"
+  },
+  {
+   "id": 2979116711,
+   "playerName": "Martin Ødegaard",
+   "eventType": "AttemptSaved",
+   "shotType": "LeftFoot",
+   "situation": "RegularPlay",
+   "teamId": 9825,
+   "playerId": 534670,
+   "x": 89.9,
+   "y": 37.43125,
+   "min": 51,
+   "period": "SecondHalf",
+   "isOwnGoal": false,
+   "isBlocked": false,
+   "isOnTarget": true,
+   "isSavedOffLine": false,
+   "isFromInsideBox": true,
+   "blockedX": 104.1465517242,
+   "blockedY": 34.83875,
+   "goalCrossedY": 32.6275,
+   "goalCrossedZ": 0.2439999988,
+   "expectedGoals": 0.110263720154762,
+   "expectedGoalsOnTarget": 0.223763227462769,
+   "onGoalShot": {
+    "x": 1.36309523809524,
+    "y": 0.0645502642328042,
+    "zoomRatio": 1
+   },
+   "box": "InsideBox",
+   "homeTeamId": 9825,
+   "awayTeamId": 8463,
+   "homeTeamName": "Arsenal",
+   "awayTeamName": "Leeds United",
+   "homeScore": 2,
+   "awayScore": 1,
+   "matchId": 5795465,
+   "matchDate": "2026-10-10T11:30:00Z",
+   "teamColor": "#bd0510",
+   "teamColorDark": "#bd0510"
+  },
+  {
+   "id": 2979154175,
+   "playerName": "Martin Ødegaard",
+   "eventType": "AttemptSaved",
+   "shotType": "RightFoot",
+   "situation": "RegularPlay",
+   "teamId": 9825,
+   "playerId": 534670,
+   "x": 102.155172414,
+   "y": 36.2875,
+   "min": 83,
+   "period": "SecondHalf",
+   "isOwnGoal": false,
+   "isBlocked": false,
+   "isOnTarget": true,
+   "isSavedOffLine": false,
+   "isFromInsideBox": true,
+   "blockedX": 104.9051724138,
+   "blockedY": 37.708,
+   "goalCrossedY": 37.5075,
+   "goalCrossedZ": 0.2054736832,
+   "expectedGoals": 0.70642077922821,
+   "expectedGoalsOnTarget": 0.192689090967178,
+   "onGoalShot": {
+    "x": 0.0720899470899452,
+    "y": 0.0543581172486773,
+    "zoomRatio": 1
+   },
+   "box": "InsideBox",
+   "homeTeamId": 9825,
+   "awayTeamId": 8463,
+   "homeTeamName": "Arsenal",
+   "awayTeamName": "Leeds United",
+   "homeScore": 2,
+   "awayScore": 1,
+   "matchId": 5795465,
+   "matchDate": "2026-10-10T11:30:00Z",
+   "teamColor": "#bd0510",
+   "teamColorDark": "#bd0510"
+  },
+  {
+   "id": 2986696937,
+   "playerName": "Martin Ødegaard",
+   "eventType": "AttemptSaved",
+   "shotType": "LeftFoot",
+   "situation": "RegularPlay",
+   "teamId": 9825,
+   "playerId": 534670,
+   "x": 86.9970588232,
+   "y": 30.645,
+   "min": 20,
+   "period": "FirstHalf",
+   "isOwnGoal": false,
+   "isBlocked": true,
+   "isOnTarget": true,
+   "isSavedOffLine": false,
+   "isFromInsideBox": false,
+   "blockedX": 90,
+   "blockedY": 31.1025,
+   "goalCrossedY": 33.61875,
+   "goalCrossedZ": 1.219999994,
+   "expectedGoals": 0.062610425055027,
+   "expectedGoalsOnTarget": 0,
+   "onGoalShot": {
+    "x": 1.10085978835979,
+    "y": 0.322751321164021,
+    "zoomRatio": 1
+   },
+   "box": "OutsideBox",
+   "homeTeamId": 9825,
+   "awayTeamId": 8668,
+   "homeTeamName": "Arsenal",
+   "awayTeamName": "Everton",
+   "homeScore": 2,
+   "awayScore": 0,
+   "matchId": 5795485,
+   "matchDate": "2026-10-24T14:00:00Z",
+   "teamColor": "#bd0510",
+   "teamColorDark": "#bd0510"
+  },
+  {
+   "id": 2986753357,
+   "playerName": "Martin Ødegaard",
+   "eventType": "AttemptSaved",
+   "shotType": "RightFoot",
+   "situation": "FastBreak",
+   "teamId": 9825,
+   "playerId": 534670,
+   "x": 92.3,
+   "y": 28.118809523,
+   "min": 40,
+   "period": "FirstHalf",
+   "isOwnGoal": false,
+   "isBlocked": true,
+   "isOnTarget": true,
+   "isSavedOffLine": false,
+   "isFromInsideBox": true,
+   "blockedX": 94.5789473669,
+   "blockedY": 29.043333332,
+   "goalCrossedY": 32.3225,
+   "goalCrossedZ": 1.219999994,
+   "expectedGoals": 0.129054382443428,
+   "expectedGoalsOnTarget": 0,
+   "onGoalShot": {
+    "x": 1.44378306878307,
+    "y": 0.322751321164021,
+    "zoomRatio": 1
+   },
+   "box": "InsideBox",
+   "homeTeamId": 9825,
+   "awayTeamId": 8668,
+   "homeTeamName": "Arsenal",
+   "awayTeamName": "Everton",
+   "homeScore": 2,
+   "awayScore": 0,
+   "matchId": 5795485,
+   "matchDate": "2026-10-24T14:00:00Z",
+   "teamColor": "#bd0510",
+   "teamColorDark": "#bd0510"
+  },
+  {
+   "id": 2986805743,
+   "playerName": "Martin Ødegaard",
+   "eventType": "AttemptSaved",
+   "shotType": "LeftFoot",
+   "situation": "RegularPlay",
+   "teamId": 9825,
+   "playerId": 534670,
+   "x": 75.0519417496,
+   "y": 34.83875,
+   "min": 51,
+   "period": "SecondHalf",
+   "isOwnGoal": false,
+   "isBlocked": false,
+   "isOnTarget": true,
+   "isSavedOffLine": false,
+   "isFromInsideBox": false,
+   "blockedX": 103.4827586208,
+   "blockedY": 34.305,
+   "goalCrossedY": 34,
+   "goalCrossedZ": 0.9374736796,
+   "expectedGoals": 0.0212648473680019,
+   "expectedGoalsOnTarget": 0.00861000642180443,
+   "onGoalShot": {
+    "x": 1,
+    "y": 0.24800890994709,
+    "zoomRatio": 1
+   },
+   "box": "OutsideBox",
+   "homeTeamId": 9825,
+   "awayTeamId": 8668,
+   "homeTeamName": "Arsenal",
+   "awayTeamName": "Everton",
+   "homeScore": 2,
+   "awayScore": 0,
+   "matchId": 5795485,
+   "matchDate": "2026-10-24T14:00:00Z",
+   "teamColor": "#bd0510",
+   "teamColorDark": "#bd0510"
+  }
+ ]
+}

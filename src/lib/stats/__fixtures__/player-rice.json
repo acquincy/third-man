@@ -1,0 +1,1832 @@
+{
+ "id": 654096,
+ "name": "Declan Rice",
+ "birthDate": {
+  "utcTime": "1999-01-14T00:00:00.000Z",
+  "timezone": "UTC"
+ },
+ "primaryTeam": {
+  "teamId": 9825,
+  "teamName": "Arsenal",
+  "onLoan": false,
+  "teamColors": {
+   "color": "#bd0510",
+   "colorAlternate": "#bd0510",
+   "colorAway": "#101010",
+   "colorAwayAlternate": "#ffffff"
+  }
+ },
+ "positionDescription": {
+  "positions": [
+   {
+    "strPos": {
+     "label": "Right Back",
+     "key": "rightback"
+    },
+    "strPosShort": {
+     "label": "RB",
+     "key": "rightback_short"
+    },
+    "occurences": 1,
+    "position": "32",
+    "isMainPosition": false,
+    "pitchPositionData": null
+   },
+   {
+    "strPos": {
+     "label": "Defensive Midfielder",
+     "key": "centerdefensivemidfielder"
+    },
+    "strPosShort": {
+     "label": "DM",
+     "key": "centerdefensivemidfielder_short"
+    },
+    "occurences": 46,
+    "position": "64",
+    "isMainPosition": true,
+    "pitchPositionData": {
+     "right": 0.5,
+     "top": 0.58
+    }
+   },
+   {
+    "strPos": {
+     "label": "Central Midfielder",
+     "key": "centermidfielder"
+    },
+    "strPosShort": {
+     "label": "CM",
+     "key": "centermidfielder_short"
+    },
+    "occurences": 12,
+    "position": "75",
+    "isMainPosition": false,
+    "pitchPositionData": {
+     "right": 0.5,
+     "top": 0.42,
+     "ratio": 0.4033898305084746
+    }
+   }
+  ],
+  "primaryPosition": {
+   "label": "Defensive Midfielder",
+   "key": "centerdefensivemidfielder"
+  },
+  "nonPrimaryPositions": [
+   {
+    "label": "Central Midfielder",
+    "key": "centermidfielder"
+   }
+  ]
+ },
+ "injuryInformation": null,
+ "mainLeague": {
+  "leagueId": 47,
+  "leagueName": "Premier League",
+  "season": "2026/2027",
+  "stats": [
+   {
+    "title": "Goals",
+    "localizedTitleId": "goals",
+    "value": 0
+   },
+   {
+    "title": "Assists",
+    "localizedTitleId": "assists",
+    "value": 6
+   },
+   {
+    "title": "Started",
+    "localizedTitleId": "player_started_matches",
+    "value": 12
+   },
+   {
+    "title": "Matches",
+    "localizedTitleId": "matches_uppercase",
+    "value": 13
+   },
+   {
+    "title": "Minutes played",
+    "localizedTitleId": "minutes_played",
+    "value": 1036
+   },
+   {
+    "title": "Rating",
+    "localizedTitleId": "rating",
+    "value": 7.61
+   },
+   {
+    "title": "Yellow cards",
+    "localizedTitleId": "yellow_cards",
+    "value": 2
+   },
+   {
+    "title": "Red cards",
+    "localizedTitleId": "red_cards",
+    "value": 0
+   }
+  ]
+ },
+ "recentMatches": [
+  {
+   "teamId": 9825,
+   "teamName": "Arsenal",
+   "opponentTeamId": 8586,
+   "opponentTeamName": "Tottenham Hotspur",
+   "isHomeTeam": false,
+   "id": 5795554,
+   "matchDate": {
+    "utcTime": "2026-12-06T16:30:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/tottenham-hotspur-vs-arsenal/2sx06r#5795554",
+   "leagueId": 47,
+   "leagueName": "Premier League",
+   "stage": null,
+   "homeScore": 1,
+   "awayScore": 1,
+   "minutesPlayed": 90,
+   "goals": 0,
+   "assists": 1,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "8.0",
+    "isTopRating": true
+   },
+   "playerOfTheMatch": true,
+   "onBench": false,
+   "lineupPositionId": 64,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 9825,
+   "teamName": "Arsenal",
+   "opponentTeamId": 9937,
+   "opponentTeamName": "Brentford",
+   "isHomeTeam": false,
+   "id": 5795537,
+   "matchDate": {
+    "utcTime": "2026-12-02T20:15:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/arsenal-vs-brentford/389pak#5795537",
+   "leagueId": 47,
+   "leagueName": "Premier League",
+   "stage": null,
+   "homeScore": 1,
+   "awayScore": 1,
+   "minutesPlayed": 29,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "6.3",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "playedInMatch": true,
+   "subbedIn": true
+  },
+  {
+   "teamId": 9825,
+   "teamName": "Arsenal",
+   "opponentTeamId": 9789,
+   "opponentTeamName": "Borussia Dortmund",
+   "isHomeTeam": true,
+   "id": 6106259,
+   "matchDate": {
+    "utcTime": "2026-11-24T20:00:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/borussia-dortmund-vs-arsenal/36j8tu#6106259",
+   "leagueId": 42,
+   "leagueName": "Champions League",
+   "stage": null,
+   "homeScore": 1,
+   "awayScore": 1,
+   "minutesPlayed": 90,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "7.6",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 64,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 9825,
+   "teamName": "Arsenal",
+   "opponentTeamId": 10261,
+   "opponentTeamName": "Newcastle United",
+   "isHomeTeam": false,
+   "id": 5795523,
+   "matchDate": {
+    "utcTime": "2026-11-21T17:30:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/arsenal-vs-newcastle-united/3c42by#5795523",
+   "leagueId": 47,
+   "leagueName": "Premier League",
+   "stage": null,
+   "homeScore": 2,
+   "awayScore": 2,
+   "minutesPlayed": 90,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 1,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "7.0",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 64,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 8491,
+   "teamName": "England",
+   "opponentTeamId": 6720,
+   "opponentTeamName": "Spain",
+   "isHomeTeam": false,
+   "id": 5181860,
+   "matchDate": {
+    "utcTime": "2026-11-15T19:45:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/spain-vs-england/1wvxa5#5181860",
+   "leagueId": 9806,
+   "leagueName": "UEFA Nations League A",
+   "stage": null,
+   "homeScore": 2,
+   "awayScore": 3,
+   "minutesPlayed": 90,
+   "goals": 0,
+   "assists": 1,
+   "yellowCards": 1,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "8.1",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 66,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 8491,
+   "teamName": "England",
+   "opponentTeamId": 10155,
+   "opponentTeamName": "Croatia",
+   "isHomeTeam": true,
+   "id": 5181858,
+   "matchDate": {
+    "utcTime": "2026-11-12T19:45:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/england-vs-croatia/2viayw#5181858",
+   "leagueId": 9806,
+   "leagueName": "UEFA Nations League A",
+   "stage": null,
+   "homeScore": 2,
+   "awayScore": 1,
+   "minutesPlayed": 77,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "7.1",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 66,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 9825,
+   "teamName": "Arsenal",
+   "opponentTeamId": 8667,
+   "opponentTeamName": "Hull City",
+   "isHomeTeam": true,
+   "id": 5795505,
+   "matchDate": {
+    "utcTime": "2026-11-07T15:00:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/hull-city-vs-arsenal/2tt1fr#5795505",
+   "leagueId": 47,
+   "leagueName": "Premier League",
+   "stage": null,
+   "homeScore": 1,
+   "awayScore": 0,
+   "minutesPlayed": 63,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "7.5",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 66,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 9825,
+   "teamName": "Arsenal",
+   "opponentTeamId": 7787,
+   "opponentTeamName": "Slavia Prague",
+   "isHomeTeam": false,
+   "id": 6106389,
+   "matchDate": {
+    "utcTime": "2026-11-04T20:00:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/slavia-prague-vs-arsenal/2kcjkf#6106389",
+   "leagueId": 42,
+   "leagueName": "Champions League",
+   "stage": null,
+   "homeScore": 1,
+   "awayScore": 2,
+   "minutesPlayed": 90,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 1,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "7.6",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 66,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 9825,
+   "teamName": "Arsenal",
+   "opponentTeamId": 8650,
+   "opponentTeamName": "Liverpool",
+   "isHomeTeam": false,
+   "id": 5795501,
+   "matchDate": {
+    "utcTime": "2026-11-01T16:30:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/liverpool-vs-arsenal/2tmaz7#5795501",
+   "leagueId": 47,
+   "leagueName": "Premier League",
+   "stage": null,
+   "homeScore": 0,
+   "awayScore": 1,
+   "minutesPlayed": 90,
+   "goals": 0,
+   "assists": 1,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "8.1",
+    "isTopRating": true
+   },
+   "playerOfTheMatch": true,
+   "onBench": false,
+   "lineupPositionId": 66,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 9825,
+   "teamName": "Arsenal",
+   "opponentTeamId": 8668,
+   "opponentTeamName": "Everton",
+   "isHomeTeam": true,
+   "id": 5795485,
+   "matchDate": {
+    "utcTime": "2026-10-24T14:00:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/everton-vs-arsenal/2ttfpg#5795485",
+   "leagueId": 47,
+   "leagueName": "Premier League",
+   "stage": null,
+   "homeScore": 2,
+   "awayScore": 0,
+   "minutesPlayed": 80,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "7.9",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 64,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 9825,
+   "teamName": "Arsenal",
+   "opponentTeamId": 9823,
+   "opponentTeamName": "Bayern München",
+   "isHomeTeam": false,
+   "id": 6106238,
+   "matchDate": {
+    "utcTime": "2026-10-21T19:00:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/bayern-munchen-vs-arsenal/36xjup#6106238",
+   "leagueId": 42,
+   "leagueName": "Champions League",
+   "stage": null,
+   "homeScore": 2,
+   "awayScore": 2,
+   "minutesPlayed": 90,
+   "goals": 1,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "8.5",
+    "isTopRating": true
+   },
+   "playerOfTheMatch": true,
+   "onBench": false,
+   "lineupPositionId": 64,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 9825,
+   "teamName": "Arsenal",
+   "opponentTeamId": 10203,
+   "opponentTeamName": "Nottingham Forest",
+   "isHomeTeam": false,
+   "id": 5795483,
+   "matchDate": {
+    "utcTime": "2026-10-18T15:30:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/arsenal-vs-nottingham-forest/3bf4p3#5795483",
+   "leagueId": 47,
+   "leagueName": "Premier League",
+   "stage": null,
+   "homeScore": 0,
+   "awayScore": 1,
+   "minutesPlayed": 90,
+   "goals": 0,
+   "assists": 1,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "8.1",
+    "isTopRating": true
+   },
+   "playerOfTheMatch": true,
+   "onBench": false,
+   "lineupPositionId": 66,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 9825,
+   "teamName": "Arsenal",
+   "opponentTeamId": 8639,
+   "opponentTeamName": "Lille",
+   "isHomeTeam": true,
+   "id": 6106260,
+   "matchDate": {
+    "utcTime": "2026-10-13T19:00:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/lille-vs-arsenal/2thy7l#6106260",
+   "leagueId": 42,
+   "leagueName": "Champions League",
+   "stage": null,
+   "homeScore": 3,
+   "awayScore": 0,
+   "minutesPlayed": 90,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "7.7",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 64,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 9825,
+   "teamName": "Arsenal",
+   "opponentTeamId": 8463,
+   "opponentTeamName": "Leeds United",
+   "isHomeTeam": true,
+   "id": 5795465,
+   "matchDate": {
+    "utcTime": "2026-10-10T11:30:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/leeds-united-vs-arsenal/2rkmmx#5795465",
+   "leagueId": 47,
+   "leagueName": "Premier League",
+   "stage": null,
+   "homeScore": 2,
+   "awayScore": 1,
+   "minutesPlayed": 90,
+   "goals": 0,
+   "assists": 1,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "8.3",
+    "isTopRating": true
+   },
+   "playerOfTheMatch": true,
+   "onBench": false,
+   "lineupPositionId": 64,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 9825,
+   "teamName": "Arsenal",
+   "opponentTeamId": 10204,
+   "opponentTeamName": "Brighton & Hove Albion",
+   "isHomeTeam": false,
+   "id": 5795457,
+   "matchDate": {
+    "utcTime": "2026-09-19T14:00:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/arsenal-vs-brighton-hove-albion/3bfk5g#5795457",
+   "leagueId": 47,
+   "leagueName": "Premier League",
+   "stage": null,
+   "homeScore": 3,
+   "awayScore": 0,
+   "minutesPlayed": 90,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 1,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "6.7",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 64,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 9825,
+   "teamName": "Arsenal",
+   "opponentTeamId": 8472,
+   "opponentTeamName": "Sunderland",
+   "isHomeTeam": false,
+   "id": 5795453,
+   "matchDate": {
+    "utcTime": "2026-09-12T19:00:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/sunderland-vs-arsenal/2ro5o6#5795453",
+   "leagueId": 47,
+   "leagueName": "Premier League",
+   "stage": null,
+   "homeScore": 0,
+   "awayScore": 2,
+   "minutesPlayed": 81,
+   "goals": 0,
+   "assists": 1,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "8.3",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 64,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 9825,
+   "teamName": "Arsenal",
+   "opponentTeamId": 9875,
+   "opponentTeamName": "Napoli",
+   "isHomeTeam": false,
+   "id": 6106318,
+   "matchDate": {
+    "utcTime": "2026-09-09T19:00:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/arsenal-vs-napoli/37jhat#6106318",
+   "leagueId": 42,
+   "leagueName": "Champions League",
+   "stage": null,
+   "homeScore": 0,
+   "awayScore": 1,
+   "minutesPlayed": 90,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "7.3",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 64,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 9825,
+   "teamName": "Arsenal",
+   "opponentTeamId": 8455,
+   "opponentTeamName": "Chelsea",
+   "isHomeTeam": true,
+   "id": 5795435,
+   "matchDate": {
+    "utcTime": "2026-09-06T15:30:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/chelsea-vs-arsenal/2rhhrp#5795435",
+   "leagueId": 47,
+   "leagueName": "Premier League",
+   "stage": null,
+   "homeScore": 2,
+   "awayScore": 1,
+   "minutesPlayed": 90,
+   "goals": 0,
+   "assists": 1,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "7.9",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 64,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 9825,
+   "teamName": "Arsenal",
+   "opponentTeamId": 10252,
+   "opponentTeamName": "Aston Villa",
+   "isHomeTeam": false,
+   "id": 5795426,
+   "matchDate": {
+    "utcTime": "2026-08-31T19:00:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/arsenal-vs-aston-villa/3c06vg#5795426",
+   "leagueId": 47,
+   "leagueName": "Premier League",
+   "stage": null,
+   "homeScore": 0,
+   "awayScore": 1,
+   "minutesPlayed": 85,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "7.7",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 64,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 9825,
+   "teamName": "Arsenal",
+   "opponentTeamId": 8669,
+   "opponentTeamName": "Coventry City",
+   "isHomeTeam": true,
+   "id": 5795363,
+   "matchDate": {
+    "utcTime": "2026-08-21T19:00:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/coventry-city-vs-arsenal/2tttz6#5795363",
+   "leagueId": 47,
+   "leagueName": "Premier League",
+   "stage": null,
+   "homeScore": 3,
+   "awayScore": 0,
+   "minutesPlayed": 68,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "7.2",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 77,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 9825,
+   "teamName": "Arsenal",
+   "opponentTeamId": 8456,
+   "opponentTeamName": "Manchester City",
+   "isHomeTeam": true,
+   "id": 5793186,
+   "matchDate": {
+    "utcTime": "2026-08-16T14:00:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/manchester-city-vs-arsenal/2rhvvi#5793186",
+   "leagueId": 247,
+   "leagueName": "Community Shield",
+   "stage": "final",
+   "homeScore": 3,
+   "awayScore": 0,
+   "minutesPlayed": 45,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "6.8",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "playedInMatch": true,
+   "subbedIn": true
+  },
+  {
+   "teamId": 8491,
+   "teamName": "England",
+   "opponentTeamId": 6723,
+   "opponentTeamName": "France",
+   "isHomeTeam": false,
+   "id": 4653857,
+   "matchDate": {
+    "utcTime": "2026-07-18T21:00:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/france-vs-england/1wwwhw#4653857",
+   "leagueId": 77,
+   "leagueName": "World Cup",
+   "stage": "bronze",
+   "homeScore": 4,
+   "awayScore": 6,
+   "minutesPlayed": 90,
+   "goals": 1,
+   "assists": 1,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "8.3",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 65,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 8491,
+   "teamName": "England",
+   "opponentTeamId": 6706,
+   "opponentTeamName": "Argentina",
+   "isHomeTeam": true,
+   "id": 4653856,
+   "matchDate": {
+    "utcTime": "2026-07-15T19:00:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/argentina-vs-england/1wrd1a#4653856",
+   "leagueId": 77,
+   "leagueName": "World Cup",
+   "stage": "1/2",
+   "homeScore": 1,
+   "awayScore": 2,
+   "minutesPlayed": 82,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "7.6",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 64,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 8491,
+   "teamName": "England",
+   "opponentTeamId": 8492,
+   "opponentTeamName": "Norway",
+   "isHomeTeam": false,
+   "id": 4653852,
+   "matchDate": {
+    "utcTime": "2026-07-11T21:00:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/england-vs-norway/2dvb4w#4653852",
+   "leagueId": 77,
+   "leagueName": "World Cup",
+   "stage": "1/4",
+   "homeScore": 1,
+   "awayScore": 2,
+   "minutesPlayed": 45,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "6.7",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 64,
+   "playedInMatch": true
+  }
+ ],
+ "statsSection": {
+  "id": "stats-section",
+  "items": [
+   {
+    "display": "stats-group",
+    "items": [
+     {
+      "localizedTitleId": "goals",
+      "per90": 0,
+      "percentileRank": 0,
+      "percentileRankPer90": 0,
+      "statFormat": "number",
+      "statValue": "0",
+      "title": "Goals"
+     },
+     {
+      "localizedTitleId": "expected_goals",
+      "per90": 0.05347008007833856,
+      "percentileRank": 64.1025641025641,
+      "percentileRankPer90": 44.871794871794876,
+      "statFormat": "fraction",
+      "statValue": "0.62",
+      "title": "xG"
+     },
+     {
+      "localizedTitleId": "expected_goals_on_target",
+      "per90": 0.012110039073988277,
+      "percentileRank": 38.46153846153847,
+      "percentileRankPer90": 30.76923076923077,
+      "statFormat": "fraction",
+      "statValue": "0.14",
+      "title": "xGOT"
+     },
+     {
+      "localizedTitleId": "non_penalty_xg",
+      "per90": 0.05347008007833856,
+      "percentileRank": 64.1025641025641,
+      "percentileRankPer90": 44.871794871794876,
+      "statFormat": "fraction",
+      "statValue": "0.62",
+      "title": "xG excl. penalty"
+     },
+     {
+      "localizedTitleId": "shots",
+      "per90": 1.2162162162162162,
+      "percentileRank": 83.33333333333334,
+      "percentileRankPer90": 57.692307692307686,
+      "statFormat": "number",
+      "statValue": "14",
+      "title": "Shots"
+     },
+     {
+      "localizedTitleId": "ShotsOnTarget",
+      "per90": 0.2606177606177606,
+      "percentileRank": 62.82051282051282,
+      "percentileRankPer90": 53.84615384615385,
+      "statFormat": "number",
+      "statValue": "3",
+      "title": "Shots on target"
+     },
+     {
+      "localizedTitleId": "headed_shots",
+      "per90": 0.08687258687258688,
+      "percentileRank": 57.692307692307686,
+      "percentileRankPer90": 67.94871794871796,
+      "statFormat": "number",
+      "statValue": "1",
+      "title": "Headed shots"
+     }
+    ],
+    "localizedTitleId": "shooting",
+    "title": "Shooting",
+    "type": "stat-values"
+   },
+   {
+    "display": "stats-group",
+    "items": [
+     {
+      "localizedTitleId": "physical_metrics_topspeed",
+      "per90": 32.70000076293945,
+      "percentileRank": 69.23076923076923,
+      "percentileRankPer90": 69.23076923076923,
+      "statFormat": "kph",
+      "statValue": "32.7",
+      "title": "Top Speed"
+     },
+     {
+      "localizedTitleId": "physical_metrics_distance_covered",
+      "per90": 11050.076993846526,
+      "percentileRank": 75.64102564102564,
+      "percentileRankPer90": 12.82051282051282,
+      "statFormat": "meter",
+      "statValue": "127198.7",
+      "title": "Total Distance Covered"
+     },
+     {
+      "localizedTitleId": "physical_metrics_running",
+      "per90": 2168.4523888076133,
+      "percentileRank": 65.38461538461539,
+      "percentileRankPer90": 6.41025641025641,
+      "statFormat": "meter",
+      "statValue": "24961.3",
+      "title": "Running"
+     },
+     {
+      "localizedTitleId": "physical_metrics_sprinting",
+      "per90": 221.23724624457046,
+      "percentileRank": 89.74358974358975,
+      "percentileRankPer90": 67.94871794871796,
+      "statFormat": "meter",
+      "statValue": "2546.7",
+      "title": "Sprinting"
+     },
+     {
+      "localizedTitleId": "physical_metrics_number_of_sprints",
+      "per90": 9.903474903474903,
+      "percentileRank": 88.46153846153845,
+      "percentileRankPer90": 67.94871794871796,
+      "statFormat": "number",
+      "statValue": "114",
+      "title": "Number of Sprints"
+     }
+    ],
+    "localizedTitleId": "physical_metrics",
+    "title": "Physical",
+    "type": "stat-values"
+   },
+   {
+    "display": "stats-group",
+    "items": [
+     {
+      "localizedTitleId": "assists",
+      "per90": 0.5212355212355212,
+      "percentileRank": 100,
+      "percentileRankPer90": 97.43589743589743,
+      "statFormat": "number",
+      "statValue": "6",
+      "title": "Assists"
+     },
+     {
+      "localizedTitleId": "expected_assists",
+      "per90": 0.23432846695299775,
+      "percentileRank": 97.43589743589743,
+      "percentileRankPer90": 97.43589743589743,
+      "statFormat": "fraction",
+      "statValue": "2.70",
+      "title": "xA"
+     },
+     {
+      "localizedTitleId": "successful_passes",
+      "per90": 64.89382239382239,
+      "percentileRank": 94.87179487179486,
+      "percentileRankPer90": 92.3076923076923,
+      "statFormat": "number",
+      "statValue": "747",
+      "title": "Accurate passes"
+     },
+     {
+      "localizedTitleId": "successful_passes_accuracy",
+      "per90": 90.21739130434783,
+      "percentileRank": 82.05128205128204,
+      "percentileRankPer90": 82.05128205128204,
+      "statFormat": "percent",
+      "statValue": "90.2",
+      "title": "Pass accuracy"
+     },
+     {
+      "localizedTitleId": "long_balls_accurate",
+      "per90": 2.77992277992278,
+      "percentileRank": 89.74358974358975,
+      "percentileRankPer90": 83.33333333333334,
+      "statFormat": "number",
+      "statValue": "32",
+      "title": "Accurate long balls"
+     },
+     {
+      "localizedTitleId": "long_ball_succeeeded_accuracy",
+      "per90": 50.79365079365079,
+      "percentileRank": 44.871794871794876,
+      "percentileRankPer90": 44.871794871794876,
+      "statFormat": "percent",
+      "statValue": "50.8",
+      "title": "Long ball accuracy"
+     },
+     {
+      "localizedTitleId": "line_breaking_passes",
+      "per90": 20.328185328185327,
+      "percentileRank": 97.43589743589743,
+      "percentileRankPer90": 96.15384615384616,
+      "statFormat": "number",
+      "statValue": "234",
+      "title": "Line-breaking passes"
+     },
+     {
+      "localizedTitleId": "chances_created",
+      "per90": 1.7374517374517373,
+      "percentileRank": 93.58974358974359,
+      "percentileRankPer90": 87.17948717948718,
+      "statFormat": "number",
+      "statValue": "20",
+      "title": "Chances created"
+     },
+     {
+      "localizedTitleId": "big_chance_created_team_title",
+      "per90": 0.4343629343629343,
+      "percentileRank": 94.87179487179486,
+      "percentileRankPer90": 91.02564102564102,
+      "statFormat": "number",
+      "statValue": "5",
+      "title": "Big chances created"
+     },
+     {
+      "localizedTitleId": "crosses_succeeeded",
+      "per90": 1.1293436293436292,
+      "percentileRank": 92.3076923076923,
+      "percentileRankPer90": 93.58974358974359,
+      "statFormat": "number",
+      "statValue": "13",
+      "title": "Successful crosses"
+     },
+     {
+      "localizedTitleId": "crosses_succeeeded_accuracy",
+      "per90": 31.70731707317073,
+      "percentileRank": 73.07692307692307,
+      "percentileRankPer90": 73.07692307692307,
+      "statFormat": "percent",
+      "statValue": "31.7",
+      "title": "Cross accuracy"
+     }
+    ],
+    "localizedTitleId": "passing",
+    "title": "Passing",
+    "type": "stat-values"
+   },
+   {
+    "display": "stats-group",
+    "items": [
+     {
+      "localizedTitleId": "dribbles_succeeded",
+      "per90": 0.6081081081081081,
+      "percentileRank": 71.7948717948718,
+      "percentileRankPer90": 55.12820512820513,
+      "statFormat": "number",
+      "statValue": "7",
+      "title": "Dribbles"
+     },
+     {
+      "localizedTitleId": "won_contest_subtitle",
+      "per90": 70,
+      "percentileRank": 78.2051282051282,
+      "percentileRankPer90": 78.2051282051282,
+      "statFormat": "percent",
+      "statValue": "70.0",
+      "title": "Dribbles success rate"
+     },
+     {
+      "localizedTitleId": "duel_won",
+      "per90": 3.3011583011583014,
+      "percentileRank": 51.28205128205128,
+      "percentileRankPer90": 11.538461538461538,
+      "statFormat": "number",
+      "statValue": "38",
+      "title": "Duels won"
+     },
+     {
+      "localizedTitleId": "duel_won_percent",
+      "per90": 52.77777777777778,
+      "percentileRank": 55.12820512820513,
+      "percentileRankPer90": 55.12820512820513,
+      "statFormat": "percent",
+      "statValue": "52.8",
+      "title": "Duels won %"
+     },
+     {
+      "localizedTitleId": "aerials_won",
+      "per90": 1.2162162162162162,
+      "percentileRank": 87.17948717948718,
+      "percentileRankPer90": 70.51282051282051,
+      "statFormat": "number",
+      "statValue": "14",
+      "title": "Aerials won"
+     },
+     {
+      "localizedTitleId": "aerials_won_percent",
+      "per90": 58.333333333333336,
+      "percentileRank": 67.94871794871796,
+      "percentileRankPer90": 67.94871794871796,
+      "statFormat": "percent",
+      "statValue": "58.3",
+      "title": "Aerials won %"
+     },
+     {
+      "localizedTitleId": "touches",
+      "per90": 85.65637065637065,
+      "percentileRank": 94.87179487179486,
+      "percentileRankPer90": 91.02564102564102,
+      "statFormat": "number",
+      "statValue": "986",
+      "title": "Touches"
+     },
+     {
+      "localizedTitleId": "touches_opp_box",
+      "per90": 0.9555984555984556,
+      "percentileRank": 64.1025641025641,
+      "percentileRankPer90": 37.17948717948718,
+      "statFormat": "number",
+      "statValue": "11",
+      "title": "Touches in opposition box"
+     },
+     {
+      "localizedTitleId": "dispossessed",
+      "per90": 0.3474903474903475,
+      "percentileRank": 56.41025641025641,
+      "percentileRankPer90": 83.33333333333334,
+      "statFormat": "number",
+      "statValue": "4",
+      "title": "Dispossessed"
+     },
+     {
+      "localizedTitleId": "fouls_won",
+      "per90": 0.2606177606177606,
+      "percentileRank": 16.666666666666664,
+      "percentileRankPer90": 8.974358974358974,
+      "statFormat": "number",
+      "statValue": "3",
+      "title": "Fouls won"
+     }
+    ],
+    "localizedTitleId": "possession",
+    "title": "Possession",
+    "type": "stat-values"
+   },
+   {
+    "display": "stats-group",
+    "items": [
+     {
+      "localizedTitleId": "defensive_actions",
+      "per90": 8.947876447876448,
+      "percentileRank": 67.94871794871796,
+      "percentileRankPer90": 23.076923076923077,
+      "statFormat": "number",
+      "statValue": "103",
+      "title": "Defensive actions"
+     },
+     {
+      "localizedTitleId": "matchstats.headers.tackles",
+      "per90": 1.2162162162162162,
+      "percentileRank": 43.58974358974359,
+      "percentileRankPer90": 10.256410256410255,
+      "statFormat": "number",
+      "statValue": "14",
+      "title": "Tackles"
+     },
+     {
+      "localizedTitleId": "interceptions",
+      "per90": 0.8687258687258687,
+      "percentileRank": 61.53846153846154,
+      "percentileRankPer90": 35.8974358974359,
+      "statFormat": "number",
+      "statValue": "10",
+      "title": "Interceptions"
+     },
+     {
+      "localizedTitleId": "blocked_shots",
+      "per90": 0.5212355212355212,
+      "percentileRank": 84.61538461538461,
+      "percentileRankPer90": 69.23076923076923,
+      "statFormat": "number",
+      "statValue": "6",
+      "title": "Blocked scoring attempt"
+     },
+     {
+      "localizedTitleId": "fouls",
+      "per90": 0.7818532818532818,
+      "percentileRank": 51.28205128205128,
+      "percentileRankPer90": 87.17948717948718,
+      "statFormat": "number",
+      "statValue": "9",
+      "title": "Fouls committed"
+     },
+     {
+      "localizedTitleId": "recoveries",
+      "per90": 4.343629343629344,
+      "percentileRank": 70.51282051282051,
+      "percentileRankPer90": 29.48717948717949,
+      "statFormat": "number",
+      "statValue": "50",
+      "title": "Recoveries"
+     },
+     {
+      "localizedTitleId": "poss_won_att_3rd_team_title",
+      "per90": 0.17374517374517376,
+      "percentileRank": 26.923076923076923,
+      "percentileRankPer90": 16.666666666666664,
+      "statFormat": "number",
+      "statValue": "2",
+      "title": "Possession won final 3rd"
+     },
+     {
+      "localizedTitleId": "dribbled_past",
+      "per90": 0.694980694980695,
+      "percentileRank": 30.76923076923077,
+      "percentileRankPer90": 65.38461538461539,
+      "statFormat": "number",
+      "statValue": "8",
+      "title": "Dribbled past"
+     },
+     {
+      "localizedTitleId": "clearances",
+      "per90": 1.9980694980694982,
+      "percentileRank": 87.17948717948718,
+      "percentileRankPer90": 75.64102564102564,
+      "statFormat": "number",
+      "statValue": "23",
+      "title": "Clearances"
+     },
+     {
+      "localizedTitleId": "clean_sheet_team_title",
+      "per90": 0.17374517374517376,
+      "percentileRank": 66.66666666666666,
+      "percentileRankPer90": 62.82051282051282,
+      "statFormat": "number",
+      "statValue": "2",
+      "title": "Clean sheets"
+     },
+     {
+      "localizedTitleId": "goals_conceded_while_on_pitch",
+      "per90": 0.7818532818532818,
+      "percentileRank": 47.43589743589743,
+      "percentileRankPer90": 85.8974358974359,
+      "statFormat": "number",
+      "statValue": "9",
+      "title": "Goals conceded while on pitch"
+     },
+     {
+      "localizedTitleId": "expected_goals_against_while_on_pitch",
+      "per90": 0.8946052297201856,
+      "percentileRank": 47.43589743589743,
+      "percentileRankPer90": 93.58974358974359,
+      "statFormat": "fraction",
+      "statValue": "10.30",
+      "title": "xG against while on pitch"
+     }
+    ],
+    "localizedTitleId": "defending",
+    "title": "Defending",
+    "type": "stat-values"
+   },
+   {
+    "display": "stats-group",
+    "items": [
+     {
+      "localizedTitleId": "yellow_cards",
+      "per90": 0.17374517374517376,
+      "percentileRank": 29.48717948717949,
+      "percentileRankPer90": 57.692307692307686,
+      "statFormat": "number",
+      "statValue": "2",
+      "title": "Yellow cards"
+     },
+     {
+      "localizedTitleId": "red_cards",
+      "per90": 0,
+      "percentileRank": 100,
+      "percentileRankPer90": 100,
+      "statFormat": "number",
+      "statValue": "0",
+      "title": "Red cards"
+     }
+    ],
+    "localizedTitleId": "discipline",
+    "title": "Discipline",
+    "type": "stat-values"
+   }
+  ],
+  "localizedTitleId": "season_performance",
+  "title": "Season performance",
+  "type": "grouped-stat-values"
+ },
+ "shotmapTotal": 14,
+ "shotmap": [
+  {
+   "id": 2957447121,
+   "playerName": "Declan Rice",
+   "eventType": "Miss",
+   "shotType": "RightFoot",
+   "situation": "RegularPlay",
+   "teamId": 9825,
+   "playerId": 654096,
+   "x": 77.1917475744,
+   "y": 42.92875,
+   "min": 9,
+   "period": "FirstHalf",
+   "isOwnGoal": false,
+   "isBlocked": false,
+   "isOnTarget": false,
+   "isSavedOffLine": false,
+   "isFromInsideBox": false,
+   "goalCrossedY": 31.4075,
+   "goalCrossedZ": 6.0271724248,
+   "expectedGoals": 0.0228221267461777,
+   "expectedGoalsOnTarget": 0,
+   "onGoalShot": {
+    "x": 1.29130860576391,
+    "y": 0.677248677248677,
+    "zoomRatio": 0.424743116600808
+   },
+   "box": "OutsideBox",
+   "homeTeamId": 9825,
+   "awayTeamId": 8669,
+   "homeTeamName": "Arsenal",
+   "awayTeamName": "Coventry City",
+   "homeScore": 3,
+   "awayScore": 0,
+   "matchId": 5795363,
+   "matchDate": "2026-08-21T19:00:00Z",
+   "teamColor": "#bd0510",
+   "teamColorDark": "#bd0510"
+  },
+  {
+   "id": 2957496165,
+   "playerName": "Declan Rice",
+   "eventType": "Miss",
+   "shotType": "LeftFoot",
+   "situation": "FromCorner",
+   "teamId": 9825,
+   "playerId": 654096,
+   "x": 84.6247572816,
+   "y": 26.2853125,
+   "min": 45,
+   "minAdded": 2,
+   "period": "FirstHalf",
+   "isOwnGoal": false,
+   "isBlocked": false,
+   "isOnTarget": false,
+   "isSavedOffLine": false,
+   "isFromInsideBox": false,
+   "goalCrossedY": 39.797142858,
+   "goalCrossedZ": 1.9648420956,
+   "expectedGoals": 0.0500065237283707,
+   "expectedGoalsOnTarget": 0,
+   "onGoalShot": {
+    "x": -2.22044604925e-16,
+    "y": 0.338932840492026,
+    "zoomRatio": 0.652045342436859
+   },
+   "box": "OutsideBox",
+   "homeTeamId": 9825,
+   "awayTeamId": 8669,
+   "homeTeamName": "Arsenal",
+   "awayTeamName": "Coventry City",
+   "homeScore": 3,
+   "awayScore": 0,
+   "matchId": 5795363,
+   "matchDate": "2026-08-21T19:00:00Z",
+   "teamColor": "#bd0510",
+   "teamColorDark": "#bd0510"
+  },
+  {
+   "id": 2965749225,
+   "playerName": "Declan Rice",
+   "eventType": "AttemptSaved",
+   "shotType": "RightFoot",
+   "situation": "RegularPlay",
+   "teamId": 9825,
+   "playerId": 654096,
+   "x": 82.4849514568,
+   "y": 34.07625,
+   "min": 56,
+   "period": "SecondHalf",
+   "isOwnGoal": false,
+   "isBlocked": true,
+   "isOnTarget": true,
+   "isSavedOffLine": false,
+   "isFromInsideBox": false,
+   "blockedX": 87.3191176468,
+   "blockedY": 33.695,
+   "goalCrossedY": 32.24625,
+   "goalCrossedZ": 1.219999994,
+   "expectedGoals": 0.0274320598691702,
+   "expectedGoalsOnTarget": 0,
+   "onGoalShot": {
+    "x": 1.46395502645503,
+    "y": 0.322751321164021,
+    "zoomRatio": 1
+   },
+   "box": "OutsideBox",
+   "homeTeamId": 9825,
+   "awayTeamId": 8455,
+   "homeTeamName": "Arsenal",
+   "awayTeamName": "Chelsea",
+   "homeScore": 2,
+   "awayScore": 1,
+   "matchId": 5795435,
+   "matchDate": "2026-09-06T15:30:00Z",
+   "teamColor": "#bd0510",
+   "teamColorDark": "#bd0510"
+  },
+  {
+   "id": 2972103513,
+   "playerName": "Declan Rice",
+   "eventType": "Miss",
+   "shotType": "LeftFoot",
+   "situation": "RegularPlay",
+   "teamId": 9825,
+   "playerId": 654096,
+   "x": 79.5567961176,
+   "y": 27.782619047,
+   "min": 90,
+   "minAdded": 3,
+   "period": "SecondHalf",
+   "isOwnGoal": false,
+   "isBlocked": false,
+   "isOnTarget": false,
+   "isSavedOffLine": false,
+   "isFromInsideBox": false,
+   "blockedX": 85.9235294112,
+   "blockedY": 21.3368152901,
+   "goalCrossedY": 14.9610191088,
+   "goalCrossedZ": 0.8925263114,
+   "expectedGoals": 0.0155620314180851,
+   "expectedGoalsOnTarget": 0,
+   "onGoalShot": {
+    "x": 2,
+    "y": 0.046878891076178,
+    "zoomRatio": 0.198540038545191
+   },
+   "box": "OutsideBox",
+   "homeTeamId": 10204,
+   "awayTeamId": 9825,
+   "homeTeamName": "Brighton & Hove Albion",
+   "awayTeamName": "Arsenal",
+   "homeScore": 3,
+   "awayScore": 0,
+   "matchId": 5795457,
+   "matchDate": "2026-09-19T14:00:00Z",
+   "teamColor": "#bd0510",
+   "teamColorDark": "#bd0510"
+  },
+  {
+   "id": 2984123667,
+   "playerName": "Declan Rice",
+   "eventType": "Miss",
+   "shotType": "RightFoot",
+   "situation": "RegularPlay",
+   "teamId": 9825,
+   "playerId": 654096,
+   "x": 92.3,
+   "y": 27.446428571,
+   "min": 72,
+   "period": "SecondHalf",
+   "isOwnGoal": false,
+   "isBlocked": false,
+   "isOnTarget": false,
+   "isSavedOffLine": false,
+   "isFromInsideBox": true,
+   "goalCrossedY": 34.83875,
+   "goalCrossedZ": 5.0626206976,
+   "expectedGoals": 0.161536604166031,
+   "expectedGoalsOnTarget": 0,
+   "onGoalShot": {
+    "x": 0.887796783134154,
+    "y": 0.677248677248677,
+    "zoomRatio": 0.505666956486312
+   },
+   "box": "InsideBox",
+   "homeTeamId": 10203,
+   "awayTeamId": 9825,
+   "homeTeamName": "Nottingham Forest",
+   "awayTeamName": "Arsenal",
+   "homeScore": 0,
+   "awayScore": 1,
+   "matchId": 5795483,
+   "matchDate": "2026-10-18T15:30:00Z",
+   "teamColor": "#bd0510",
+   "teamColorDark": "#bd0510"
+  },
+  {
+   "id": 2986648943,
+   "playerName": "Declan Rice",
+   "eventType": "AttemptSaved",
+   "shotType": "RightFoot",
+   "situation": "RegularPlay",
+   "teamId": 9825,
+   "playerId": 654096,
+   "x": 87.3191176468,
+   "y": 23.0183439533,
+   "min": 4,
+   "period": "FirstHalf",
+   "isOwnGoal": false,
+   "isBlocked": true,
+   "isOnTarget": true,
+   "isSavedOffLine": false,
+   "isFromInsideBox": false,
+   "blockedX": 90.9,
+   "blockedY": 25.4759375,
+   "goalCrossedY": 33.085,
+   "goalCrossedZ": 1.219999994,
+   "expectedGoals": 0.0411797650158405,
+   "expectedGoalsOnTarget": 0,
+   "onGoalShot": {
+    "x": 1.24206349206349,
+    "y": 0.322751321164021,
+    "zoomRatio": 1
+   },
+   "box": "OutsideBox",
+   "homeTeamId": 9825,
+   "awayTeamId": 8668,
+   "homeTeamName": "Arsenal",
+   "awayTeamName": "Everton",
+   "homeScore": 2,
+   "awayScore": 0,
+   "matchId": 5795485,
+   "matchDate": "2026-10-24T14:00:00Z",
+   "teamColor": "#bd0510",
+   "teamColorDark": "#bd0510"
+  },
+  {
+   "id": 2991785281,
+   "playerName": "Declan Rice",
+   "eventType": "Miss",
+   "shotType": "RightFoot",
+   "situation": "RegularPlay",
+   "teamId": 9825,
+   "playerId": 654096,
+   "x": 78.9936893216,
+   "y": 47.15363057,
+   "min": 15,
+   "period": "FirstHalf",
+   "isOwnGoal": false,
+   "isBlocked": false,
+   "isOnTarget": false,
+   "isSavedOffLine": false,
+   "isFromInsideBox": false,
+   "goalCrossedY": 24.2794904507,
+   "goalCrossedZ": 7.2350344976,
+   "expectedGoals": 0.0216726902872324,
+   "expectedGoalsOnTarget": 0,
+   "onGoalShot": {
+    "x": 1.90990612921477,
+    "y": 0.677248677248677,
+    "zoomRatio": 0.35383383463468
+   },
+   "box": "OutsideBox",
+   "homeTeamId": 8650,
+   "awayTeamId": 9825,
+   "homeTeamName": "Liverpool",
+   "awayTeamName": "Arsenal",
+   "homeScore": 0,
+   "awayScore": 1,
+   "matchId": 5795501,
+   "matchDate": "2026-11-01T16:30:00Z",
+   "teamColor": "#bd0510",
+   "teamColorDark": "#bd0510"
+  },
+  {
+   "id": 2991799657,
+   "playerName": "Declan Rice",
+   "eventType": "AttemptSaved",
+   "shotType": "RightFoot",
+   "situation": "RegularPlay",
+   "teamId": 9825,
+   "playerId": 654096,
+   "x": 89.7,
+   "y": 23.8591082849,
+   "min": 25,
+   "period": "FirstHalf",
+   "isOwnGoal": false,
+   "isBlocked": false,
+   "isOnTarget": true,
+   "isSavedOffLine": false,
+   "isFromInsideBox": true,
+   "blockedX": 103.6724137932,
+   "blockedY": 33.16125,
+   "goalCrossedY": 32.55125,
+   "goalCrossedZ": 0.1219999994,
+   "expectedGoals": 0.0551671758294106,
+   "expectedGoalsOnTarget": 0.0954400524497032,
+   "onGoalShot": {
+    "x": 1.3832671957672,
+    "y": 0.0322751321164021,
+    "zoomRatio": 1
+   },
+   "box": "InsideBox",
+   "homeTeamId": 8650,
+   "awayTeamId": 9825,
+   "homeTeamName": "Liverpool",
+   "awayTeamName": "Arsenal",
+   "homeScore": 0,
+   "awayScore": 1,
+   "matchId": 5795501,
+   "matchDate": "2026-11-01T16:30:00Z",
+   "teamColor": "#bd0510",
+   "teamColorDark": "#bd0510"
+  },
+  {
+   "id": 2991826563,
+   "playerName": "Declan Rice",
+   "eventType": "AttemptSaved",
+   "shotType": "RightFoot",
+   "situation": "RegularPlay",
+   "teamId": 9825,
+   "playerId": 654096,
+   "x": 80.4577669912,
+   "y": 31.255,
+   "min": 45,
+   "minAdded": 1,
+   "period": "FirstHalf",
+   "isOwnGoal": false,
+   "isBlocked": true,
+   "isOnTarget": true,
+   "isSavedOffLine": false,
+   "isFromInsideBox": false,
+   "blockedX": 87.8558823528,
+   "blockedY": 32.78,
+   "goalCrossedY": 33.695,
+   "goalCrossedZ": 1.219999994,
+   "expectedGoals": 0.0466861613094807,
+   "expectedGoalsOnTarget": 0,
+   "onGoalShot": {
+    "x": 1.08068783068783,
+    "y": 0.322751321164021,
+    "zoomRatio": 1
+   },
+   "box": "OutsideBox",
+   "homeTeamId": 8650,
+   "awayTeamId": 9825,
+   "homeTeamName": "Liverpool",
+   "awayTeamName": "Arsenal",
+   "homeScore": 0,
+   "awayScore": 1,
+   "matchId": 5795501,
+   "matchDate": "2026-11-01T16:30:00Z",
+   "teamColor": "#bd0510",
+   "teamColorDark": "#bd0510"
+  },
+  {
+   "id": 2994379245,
+   "playerName": "Declan Rice",
+   "eventType": "Miss",
+   "shotType": "RightFoot",
+   "situation": "RegularPlay",
+   "teamId": 9825,
+   "playerId": 654096,
+   "x": 83.9490291264,
+   "y": 26.4009375,
+   "min": 28,
+   "period": "FirstHalf",
+   "isOwnGoal": false,
+   "isBlocked": false,
+   "isOnTarget": false,
+   "isSavedOffLine": false,
+   "isFromInsideBox": false,
+   "goalCrossedY": 40.46952381,
+   "goalCrossedZ": 0.0898947364,
+   "expectedGoals": 0.0521147511899471,
+   "expectedGoalsOnTarget": 0,
+   "onGoalShot": {
+    "x": 1.110223024625e-16,
+    "y": 0.0138951086726119,
+    "zoomRatio": 0.584277933123489
+   },
+   "box": "OutsideBox",
+   "homeTeamId": 9825,
+   "awayTeamId": 8667,
+   "homeTeamName": "Arsenal",
+   "awayTeamName": "Hull City",
+   "homeScore": 1,
+   "awayScore": 0,
+   "matchId": 5795505,
+   "matchDate": "2026-11-07T15:00:00Z",
+   "teamColor": "#bd0510",
+   "teamColorDark": "#bd0510"
+  },
+  {
+   "id": 2994392695,
+   "playerName": "Declan Rice",
+   "eventType": "AttemptSaved",
+   "shotType": "RightFoot",
+   "situation": "SetPiece",
+   "teamId": 9825,
+   "playerId": 654096,
+   "x": 83.723786408,
+   "y": 50.5867515907,
+   "min": 35,
+   "period": "FirstHalf",
+   "isOwnGoal": false,
+   "isBlocked": false,
+   "isOnTarget": true,
+   "isSavedOffLine": false,
+   "isFromInsideBox": false,
+   "blockedX": 105,
+   "blockedY": 34.68625,
+   "goalCrossedY": 34.22875,
+   "goalCrossedZ": 0.4045263138,
+   "expectedGoals": 0.0159279406070709,
+   "expectedGoalsOnTarget": 0.00961957778781652,
+   "onGoalShot": {
+    "x": 0.939484126984128,
+    "y": 0.107017543333333,
+    "zoomRatio": 1
+   },
+   "box": "OutsideBox",
+   "homeTeamId": 9825,
+   "awayTeamId": 8667,
+   "homeTeamName": "Arsenal",
+   "awayTeamName": "Hull City",
+   "homeScore": 1,
+   "awayScore": 0,
+   "matchId": 5795505,
+   "matchDate": "2026-11-07T15:00:00Z",
+   "teamColor": "#bd0510",
+   "teamColorDark": "#bd0510"
+  },
+  {
+   "id": 2994417715,
+   "playerName": "Declan Rice",
+   "eventType": "AttemptSaved",
+   "shotType": "Header",
+   "situation": "RegularPlay",
+   "teamId": 9825,
+   "playerId": 654096,
+   "x": 95.8333333322,
+   "y": 34.7625,
+   "min": 45,
+   "minAdded": 1,
+   "period": "FirstHalf",
+   "isOwnGoal": false,
+   "isBlocked": false,
+   "isOnTarget": true,
+   "isSavedOffLine": false,
+   "isFromInsideBox": true,
+   "blockedX": 104.525862069,
+   "blockedY": 34.38125,
+   "goalCrossedY": 33.77125,
+   "goalCrossedZ": 0.3659999982,
+   "expectedGoals": 0.0589025281369686,
+   "expectedGoalsOnTarget": 0.0344153232872486,
+   "onGoalShot": {
+    "x": 1.06051587301587,
+    "y": 0.0968253963492064,
+    "zoomRatio": 1
+   },
+   "box": "InsideBox",
+   "homeTeamId": 9825,
+   "awayTeamId": 8667,
+   "homeTeamName": "Arsenal",
+   "awayTeamName": "Hull City",
+   "homeScore": 1,
+   "awayScore": 0,
+   "matchId": 5795505,
+   "matchDate": "2026-11-07T15:00:00Z",
+   "teamColor": "#bd0510",
+   "teamColorDark": "#bd0510"
+  }
+ ]
+}

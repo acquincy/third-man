@@ -1,0 +1,1030 @@
+{
+ "id": 562727,
+ "name": "David Raya",
+ "birthDate": {
+  "utcTime": "1995-09-15T00:00:00.000Z",
+  "timezone": "UTC"
+ },
+ "primaryTeam": {
+  "teamId": 9825,
+  "teamName": "Arsenal",
+  "onLoan": false,
+  "teamColors": {
+   "color": "#bd0510",
+   "colorAlternate": "#bd0510",
+   "colorAway": "#101010",
+   "colorAwayAlternate": "#ffffff"
+  }
+ },
+ "positionDescription": {
+  "positions": [
+   {
+    "strPos": {
+     "label": "Keeper",
+     "key": "keeper_long"
+    },
+    "strPosShort": {
+     "label": "GK",
+     "key": "keeper"
+    },
+    "occurences": 52,
+    "position": "11",
+    "isMainPosition": true,
+    "pitchPositionData": {
+     "right": 0.5,
+     "top": 0.9
+    }
+   }
+  ],
+  "primaryPosition": {
+   "label": "Keeper",
+   "key": "keeper_long"
+  },
+  "nonPrimaryPositions": []
+ },
+ "injuryInformation": null,
+ "mainLeague": {
+  "leagueId": 47,
+  "leagueName": "Premier League",
+  "season": "2026/2027",
+  "stats": [
+   {
+    "title": "Clean sheets",
+    "localizedTitleId": "clean_sheet_title",
+    "value": 7
+   },
+   {
+    "title": "Goals conceded",
+    "localizedTitleId": "goals_conceded",
+    "value": 11
+   },
+   {
+    "title": "Saved penalties",
+    "localizedTitleId": "saved_penalties",
+    "value": "1/1"
+   },
+   {
+    "title": "Rating",
+    "localizedTitleId": "rating",
+    "value": 7.24
+   },
+   {
+    "title": "Matches",
+    "localizedTitleId": "matches_uppercase",
+    "value": 14
+   },
+   {
+    "title": "Minutes played",
+    "localizedTitleId": "minutes_played",
+    "value": 1240
+   },
+   {
+    "title": "Yellow cards",
+    "localizedTitleId": "yellow_cards",
+    "value": 1
+   },
+   {
+    "title": "Red cards",
+    "localizedTitleId": "red_cards",
+    "value": 0
+   }
+  ]
+ },
+ "recentMatches": [
+  {
+   "teamId": 9825,
+   "teamName": "Arsenal",
+   "opponentTeamId": 8586,
+   "opponentTeamName": "Tottenham Hotspur",
+   "isHomeTeam": false,
+   "id": 5795554,
+   "matchDate": {
+    "utcTime": "2026-12-06T16:30:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/tottenham-hotspur-vs-arsenal/2sx06r#5795554",
+   "leagueId": 47,
+   "leagueName": "Premier League",
+   "stage": null,
+   "homeScore": 1,
+   "awayScore": 1,
+   "minutesPlayed": 90,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "6.8",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 11,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 9825,
+   "teamName": "Arsenal",
+   "opponentTeamId": 9937,
+   "opponentTeamName": "Brentford",
+   "isHomeTeam": false,
+   "id": 5795537,
+   "matchDate": {
+    "utcTime": "2026-12-02T20:15:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/arsenal-vs-brentford/389pak#5795537",
+   "leagueId": 47,
+   "leagueName": "Premier League",
+   "stage": null,
+   "homeScore": 1,
+   "awayScore": 1,
+   "minutesPlayed": 90,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "7.2",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 11,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 9825,
+   "teamName": "Arsenal",
+   "opponentTeamId": 8456,
+   "opponentTeamName": "Manchester City",
+   "isHomeTeam": true,
+   "id": 5795525,
+   "matchDate": {
+    "utcTime": "2026-11-29T16:30:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/manchester-city-vs-arsenal/2rhvvi#5795525",
+   "leagueId": 47,
+   "leagueName": "Premier League",
+   "stage": null,
+   "homeScore": 2,
+   "awayScore": 2,
+   "minutesPlayed": 90,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "6.1",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 11,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 9825,
+   "teamName": "Arsenal",
+   "opponentTeamId": 10261,
+   "opponentTeamName": "Newcastle United",
+   "isHomeTeam": false,
+   "id": 5795523,
+   "matchDate": {
+    "utcTime": "2026-11-21T17:30:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/arsenal-vs-newcastle-united/3c42by#5795523",
+   "leagueId": 47,
+   "leagueName": "Premier League",
+   "stage": null,
+   "homeScore": 2,
+   "awayScore": 2,
+   "minutesPlayed": 70,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "5.9",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 11,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 6720,
+   "teamName": "Spain",
+   "opponentTeamId": 8491,
+   "opponentTeamName": "England",
+   "isHomeTeam": true,
+   "id": 5181860,
+   "matchDate": {
+    "utcTime": "2026-11-15T19:45:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/spain-vs-england/1wvxa5#5181860",
+   "leagueId": 9806,
+   "leagueName": "UEFA Nations League A",
+   "stage": null,
+   "homeScore": 2,
+   "awayScore": 3,
+   "minutesPlayed": 0,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": 0,
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": true,
+   "playedInMatch": false
+  },
+  {
+   "teamId": 6720,
+   "teamName": "Spain",
+   "opponentTeamId": 8496,
+   "opponentTeamName": "Czechia",
+   "isHomeTeam": false,
+   "id": 5181857,
+   "matchDate": {
+    "utcTime": "2026-11-12T19:45:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/spain-vs-czechia/1wxjzc#5181857",
+   "leagueId": 9806,
+   "leagueName": "UEFA Nations League A",
+   "stage": null,
+   "homeScore": 0,
+   "awayScore": 2,
+   "minutesPlayed": 0,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": 0,
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": true,
+   "playedInMatch": false
+  },
+  {
+   "teamId": 9825,
+   "teamName": "Arsenal",
+   "opponentTeamId": 8667,
+   "opponentTeamName": "Hull City",
+   "isHomeTeam": true,
+   "id": 5795505,
+   "matchDate": {
+    "utcTime": "2026-11-07T15:00:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/hull-city-vs-arsenal/2tt1fr#5795505",
+   "leagueId": 47,
+   "leagueName": "Premier League",
+   "stage": null,
+   "homeScore": 1,
+   "awayScore": 0,
+   "minutesPlayed": 90,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "8.2",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 11,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 9825,
+   "teamName": "Arsenal",
+   "opponentTeamId": 7787,
+   "opponentTeamName": "Slavia Prague",
+   "isHomeTeam": false,
+   "id": 6106389,
+   "matchDate": {
+    "utcTime": "2026-11-04T20:00:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/slavia-prague-vs-arsenal/2kcjkf#6106389",
+   "leagueId": 42,
+   "leagueName": "Champions League",
+   "stage": null,
+   "homeScore": 1,
+   "awayScore": 2,
+   "minutesPlayed": 90,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "8.4",
+    "isTopRating": true
+   },
+   "playerOfTheMatch": true,
+   "onBench": false,
+   "lineupPositionId": 11,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 9825,
+   "teamName": "Arsenal",
+   "opponentTeamId": 8650,
+   "opponentTeamName": "Liverpool",
+   "isHomeTeam": false,
+   "id": 5795501,
+   "matchDate": {
+    "utcTime": "2026-11-01T16:30:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/liverpool-vs-arsenal/2tmaz7#5795501",
+   "leagueId": 47,
+   "leagueName": "Premier League",
+   "stage": null,
+   "homeScore": 0,
+   "awayScore": 1,
+   "minutesPlayed": 90,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 1,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "7.2",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 11,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 9825,
+   "teamName": "Arsenal",
+   "opponentTeamId": 8668,
+   "opponentTeamName": "Everton",
+   "isHomeTeam": true,
+   "id": 5795485,
+   "matchDate": {
+    "utcTime": "2026-10-24T14:00:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/everton-vs-arsenal/2ttfpg#5795485",
+   "leagueId": 47,
+   "leagueName": "Premier League",
+   "stage": null,
+   "homeScore": 2,
+   "awayScore": 0,
+   "minutesPlayed": 90,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "7.7",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 11,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 9825,
+   "teamName": "Arsenal",
+   "opponentTeamId": 9823,
+   "opponentTeamName": "Bayern München",
+   "isHomeTeam": false,
+   "id": 6106238,
+   "matchDate": {
+    "utcTime": "2026-10-21T19:00:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/bayern-munchen-vs-arsenal/36xjup#6106238",
+   "leagueId": 42,
+   "leagueName": "Champions League",
+   "stage": null,
+   "homeScore": 2,
+   "awayScore": 2,
+   "minutesPlayed": 90,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "7.2",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 11,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 9825,
+   "teamName": "Arsenal",
+   "opponentTeamId": 10203,
+   "opponentTeamName": "Nottingham Forest",
+   "isHomeTeam": false,
+   "id": 5795483,
+   "matchDate": {
+    "utcTime": "2026-10-18T15:30:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/arsenal-vs-nottingham-forest/3bf4p3#5795483",
+   "leagueId": 47,
+   "leagueName": "Premier League",
+   "stage": null,
+   "homeScore": 0,
+   "awayScore": 1,
+   "minutesPlayed": 90,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "7.7",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 11,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 9825,
+   "teamName": "Arsenal",
+   "opponentTeamId": 8639,
+   "opponentTeamName": "Lille",
+   "isHomeTeam": true,
+   "id": 6106260,
+   "matchDate": {
+    "utcTime": "2026-10-13T19:00:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/lille-vs-arsenal/2thy7l#6106260",
+   "leagueId": 42,
+   "leagueName": "Champions League",
+   "stage": null,
+   "homeScore": 3,
+   "awayScore": 0,
+   "minutesPlayed": 90,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "6.7",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 11,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 9825,
+   "teamName": "Arsenal",
+   "opponentTeamId": 8463,
+   "opponentTeamName": "Leeds United",
+   "isHomeTeam": true,
+   "id": 5795465,
+   "matchDate": {
+    "utcTime": "2026-10-10T11:30:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/leeds-united-vs-arsenal/2rkmmx#5795465",
+   "leagueId": 47,
+   "leagueName": "Premier League",
+   "stage": null,
+   "homeScore": 2,
+   "awayScore": 1,
+   "minutesPlayed": 90,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "7.8",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 11,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 6720,
+   "teamName": "Spain",
+   "opponentTeamId": 10155,
+   "opponentTeamName": "Croatia",
+   "isHomeTeam": false,
+   "id": 5181855,
+   "matchDate": {
+    "utcTime": "2026-10-06T18:45:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/spain-vs-croatia/2cs2z6#5181855",
+   "leagueId": 9806,
+   "leagueName": "UEFA Nations League A",
+   "stage": null,
+   "homeScore": 1,
+   "awayScore": 2,
+   "minutesPlayed": 0,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": 0,
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": true,
+   "playedInMatch": false
+  },
+  {
+   "teamId": 6720,
+   "teamName": "Spain",
+   "opponentTeamId": 8496,
+   "opponentTeamName": "Czechia",
+   "isHomeTeam": true,
+   "id": 5181854,
+   "matchDate": {
+    "utcTime": "2026-10-03T18:45:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/spain-vs-czechia/1wxjzc#5181854",
+   "leagueId": 9806,
+   "leagueName": "UEFA Nations League A",
+   "stage": null,
+   "homeScore": 3,
+   "awayScore": 1,
+   "minutesPlayed": 90,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "6.1",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 11,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 6720,
+   "teamName": "Spain",
+   "opponentTeamId": 10155,
+   "opponentTeamName": "Croatia",
+   "isHomeTeam": true,
+   "id": 5181852,
+   "matchDate": {
+    "utcTime": "2026-09-29T18:45:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/spain-vs-croatia/2cs2z6#5181852",
+   "leagueId": 9806,
+   "leagueName": "UEFA Nations League A",
+   "stage": null,
+   "homeScore": 4,
+   "awayScore": 1,
+   "minutesPlayed": 0,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": 0,
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": true,
+   "playedInMatch": false
+  },
+  {
+   "teamId": 6720,
+   "teamName": "Spain",
+   "opponentTeamId": 8491,
+   "opponentTeamName": "England",
+   "isHomeTeam": false,
+   "id": 5181850,
+   "matchDate": {
+    "utcTime": "2026-09-26T18:45:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/spain-vs-england/1wvxa5#5181850",
+   "leagueId": 9806,
+   "leagueName": "UEFA Nations League A",
+   "stage": null,
+   "homeScore": 2,
+   "awayScore": 3,
+   "minutesPlayed": 0,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": 0,
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": true,
+   "playedInMatch": false
+  },
+  {
+   "teamId": 9825,
+   "teamName": "Arsenal",
+   "opponentTeamId": 10204,
+   "opponentTeamName": "Brighton & Hove Albion",
+   "isHomeTeam": false,
+   "id": 5795457,
+   "matchDate": {
+    "utcTime": "2026-09-19T14:00:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/arsenal-vs-brighton-hove-albion/3bfk5g#5795457",
+   "leagueId": 47,
+   "leagueName": "Premier League",
+   "stage": null,
+   "homeScore": 3,
+   "awayScore": 0,
+   "minutesPlayed": 90,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "6.1",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 11,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 9825,
+   "teamName": "Arsenal",
+   "opponentTeamId": 8472,
+   "opponentTeamName": "Sunderland",
+   "isHomeTeam": false,
+   "id": 5795453,
+   "matchDate": {
+    "utcTime": "2026-09-12T19:00:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/sunderland-vs-arsenal/2ro5o6#5795453",
+   "leagueId": 47,
+   "leagueName": "Premier League",
+   "stage": null,
+   "homeScore": 0,
+   "awayScore": 2,
+   "minutesPlayed": 90,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "8.9",
+    "isTopRating": true
+   },
+   "playerOfTheMatch": true,
+   "onBench": false,
+   "lineupPositionId": 11,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 9825,
+   "teamName": "Arsenal",
+   "opponentTeamId": 9875,
+   "opponentTeamName": "Napoli",
+   "isHomeTeam": false,
+   "id": 6106318,
+   "matchDate": {
+    "utcTime": "2026-09-09T19:00:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/arsenal-vs-napoli/37jhat#6106318",
+   "leagueId": 42,
+   "leagueName": "Champions League",
+   "stage": null,
+   "homeScore": 0,
+   "awayScore": 1,
+   "minutesPlayed": 90,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "7.4",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 11,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 9825,
+   "teamName": "Arsenal",
+   "opponentTeamId": 8455,
+   "opponentTeamName": "Chelsea",
+   "isHomeTeam": true,
+   "id": 5795435,
+   "matchDate": {
+    "utcTime": "2026-09-06T15:30:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/chelsea-vs-arsenal/2rhhrp#5795435",
+   "leagueId": 47,
+   "leagueName": "Premier League",
+   "stage": null,
+   "homeScore": 2,
+   "awayScore": 1,
+   "minutesPlayed": 90,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "7.2",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 11,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 9825,
+   "teamName": "Arsenal",
+   "opponentTeamId": 10252,
+   "opponentTeamName": "Aston Villa",
+   "isHomeTeam": false,
+   "id": 5795426,
+   "matchDate": {
+    "utcTime": "2026-08-31T19:00:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/arsenal-vs-aston-villa/3c06vg#5795426",
+   "leagueId": 47,
+   "leagueName": "Premier League",
+   "stage": null,
+   "homeScore": 0,
+   "awayScore": 1,
+   "minutesPlayed": 90,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "7.1",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 11,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 9825,
+   "teamName": "Arsenal",
+   "opponentTeamId": 8669,
+   "opponentTeamName": "Coventry City",
+   "isHomeTeam": true,
+   "id": 5795363,
+   "matchDate": {
+    "utcTime": "2026-08-21T19:00:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/coventry-city-vs-arsenal/2tttz6#5795363",
+   "leagueId": 47,
+   "leagueName": "Premier League",
+   "stage": null,
+   "homeScore": 3,
+   "awayScore": 0,
+   "minutesPlayed": 90,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "7.3",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 11,
+   "playedInMatch": true
+  }
+ ],
+ "statsSection": {
+  "id": "stats-section",
+  "items": [
+   {
+    "display": "stats-group",
+    "items": [
+     {
+      "localizedTitleId": "saves",
+      "per90": 2.1774193548387095,
+      "percentileRank": 24,
+      "percentileRankPer90": 4,
+      "statFormat": "number",
+      "statValue": "30",
+      "title": "Saves"
+     },
+     {
+      "localizedTitleId": "save_percentage",
+      "per90": 73.17073170731707,
+      "percentileRank": 80,
+      "percentileRankPer90": 80,
+      "statFormat": "percent",
+      "statValue": "73.2",
+      "title": "Save percentage"
+     },
+     {
+      "localizedTitleId": "goals_conceded",
+      "per90": 0.7983870967741935,
+      "percentileRank": 72,
+      "percentileRankPer90": 92,
+      "statFormat": "number",
+      "statValue": "11",
+      "title": "Goals conceded"
+     },
+     {
+      "localizedTitleId": "goals_prevented",
+      "per90": 0.042822583067801685,
+      "percentileRank": 52,
+      "percentileRankPer90": 48,
+      "statFormat": "fraction",
+      "statValue": "0.59",
+      "title": "Goals prevented"
+     },
+     {
+      "localizedTitleId": "clean_sheet_team_title",
+      "per90": 0.5080645161290323,
+      "percentileRank": 92,
+      "percentileRankPer90": 92,
+      "statFormat": "number",
+      "statValue": "7",
+      "title": "Clean sheets"
+     },
+     {
+      "localizedTitleId": "penalty_saves",
+      "per90": 0.07258064516129033,
+      "percentileRank": 100,
+      "percentileRankPer90": 100,
+      "statFormat": "number",
+      "statValue": "1",
+      "title": "Penalty saves"
+     },
+     {
+      "localizedTitleId": "penalty_goals_conceded",
+      "per90": 0,
+      "percentileRank": 100,
+      "percentileRankPer90": 100,
+      "statFormat": "number",
+      "statValue": "0",
+      "title": "Penalties conceded"
+     },
+     {
+      "localizedTitleId": "penalty_save_percent",
+      "per90": 100,
+      "percentileRank": 100,
+      "percentileRankPer90": 100,
+      "statFormat": "percent",
+      "statValue": "100.0",
+      "title": "Penalty saves %"
+     },
+     {
+      "localizedTitleId": "error_led_to_goal",
+      "per90": 0,
+      "percentileRank": 100,
+      "percentileRankPer90": 100,
+      "statFormat": "number",
+      "statValue": "0",
+      "title": "Error led to goal"
+     },
+     {
+      "localizedTitleId": "keeper_sweeper",
+      "per90": 1.0161290322580645,
+      "percentileRank": 80,
+      "percentileRankPer90": 76,
+      "statFormat": "number",
+      "statValue": "14",
+      "title": "Acted as sweeper"
+     },
+     {
+      "localizedTitleId": "keeper_high_claim",
+      "per90": 1.379032258064516,
+      "percentileRank": 80,
+      "percentileRankPer90": 68,
+      "statFormat": "number",
+      "statValue": "19",
+      "title": "High claims"
+     }
+    ],
+    "localizedTitleId": "goalkeeping",
+    "title": "Goalkeeping",
+    "type": "stat-values"
+   },
+   {
+    "display": "stats-group",
+    "items": [
+     {
+      "localizedTitleId": "successful_passes",
+      "per90": 21.846774193548388,
+      "percentileRank": 60,
+      "percentileRankPer90": 60,
+      "statFormat": "number",
+      "statValue": "301",
+      "title": "Accurate passes"
+     },
+     {
+      "localizedTitleId": "successful_passes_accuracy",
+      "per90": 65.72052401746726,
+      "percentileRank": 64,
+      "percentileRankPer90": 64,
+      "statFormat": "percent",
+      "statValue": "65.7",
+      "title": "Pass accuracy"
+     },
+     {
+      "localizedTitleId": "long_balls_accurate",
+      "per90": 6.75,
+      "percentileRank": 68,
+      "percentileRankPer90": 56.00000000000001,
+      "statFormat": "number",
+      "statValue": "93",
+      "title": "Accurate long balls"
+     },
+     {
+      "localizedTitleId": "long_ball_succeeeded_accuracy",
+      "per90": 38.114754098360656,
+      "percentileRank": 80,
+      "percentileRankPer90": 80,
+      "statFormat": "percent",
+      "statValue": "38.1",
+      "title": "Long ball accuracy"
+     },
+     {
+      "localizedTitleId": "expected_assists",
+      "per90": 0.002376810857845891,
+      "percentileRank": 60,
+      "percentileRankPer90": 52,
+      "statFormat": "fraction",
+      "statValue": "0.03",
+      "title": "xA"
+     }
+    ],
+    "localizedTitleId": "distribution",
+    "title": "Distribution",
+    "type": "stat-values"
+   },
+   {
+    "display": "stats-group",
+    "items": [
+     {
+      "localizedTitleId": "yellow_cards",
+      "per90": 0.07258064516129033,
+      "percentileRank": 4,
+      "percentileRankPer90": 20,
+      "statFormat": "number",
+      "statValue": "1",
+      "title": "Yellow cards"
+     },
+     {
+      "localizedTitleId": "red_cards",
+      "per90": 0,
+      "percentileRank": 100,
+      "percentileRankPer90": 100,
+      "statFormat": "number",
+      "statValue": "0",
+      "title": "Red cards"
+     }
+    ],
+    "localizedTitleId": "discipline",
+    "title": "Discipline",
+    "type": "stat-values"
+   }
+  ],
+  "localizedTitleId": "season_performance",
+  "title": "Season performance",
+  "type": "grouped-stat-values"
+ },
+ "shotmapTotal": 0,
+ "shotmap": []
+}

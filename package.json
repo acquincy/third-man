@@ -13,7 +13,9 @@
     "data:refresh": "node scripts/data/refresh.mjs",
     "data:fbref": "node scripts/data/fetch-fbref.mjs",
     "data:fotmob": "node scripts/fotmob/ingest.mjs",
-    "data:seed": "tsx scripts/seed-supabase.ts"
+    "data:seed": "tsx scripts/seed-supabase.ts",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
@@ -38,6 +40,7 @@
     "playwright": "^1.65.2",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
   }
 }
