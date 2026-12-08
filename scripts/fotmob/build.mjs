@@ -64,7 +64,7 @@
  *     fotmobPercentiles: { comp, items: { [statId]: [percentile, percentilePer90] } } | null }
  *                                                  // FotMob's own percentiles, cross-check only
  */
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync, cpSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync, gzipSync } from 'node:zlib';
@@ -517,7 +517,7 @@ function learnNumericPositions(samples) {
 // ---------- packing ----------
 
 const STAT_COLS = Object.keys(emptyStatLine('all')).filter((k) => k !== 'comp');
-const MATCH_COLS = ['matchId', 'date', 'compId', 'compName', 'teamId', 'opponent', 'home', 'homeScore', 'awayScore', 'minutes', 'goals', 'assists', 'yellow', 'red', 'rating', 'potm', 'onBench', 'played', 'lineupPosId'];
+const MATCH_COLS = ['matchId', 'date', 'compId', 'compName', 'teamId', 'opponent', 'home', 'homeScore', 'awayScore', 'minutes', 'goals', 'assists', 'yellow', 'red', 'rating', 'potm', 'onBench', 'played', 'lineupPosId', 'intl'];
 const SHOT_COLS = ['matchId', 'min', 'x', 'y', 'xg', 'xgot', 'situation', 'outcome', 'isPen', 'bodyPart'];
 
 function tidy(v) {
@@ -800,8 +800,10 @@ for (const p of players) {
   let matchLog = [];
   if (page) {
     const national = new Set(page.nationalTeamIds ?? []);
-    matchLog = matchLogFromRecent(page.recentMatches).filter((m) => m.date && m.date >= seasonStart);
-    const clubLog = matchLog.filter((m) => !national.has(m.teamId));
+    matchLog = matchLogFromRecent(page.recentMatches)
+      .filter((m) => m.date && m.date >= seasonStart)
+      .map((m) => ({ ...m, intl: national.has(m.teamId) }));
+    const clubLog = matchLog.filter((m) => !m.intl);
     const filter = { seasonStart };
     const all = allCompsLine(clubLog, filter);
     if (all.apps > 0) {
@@ -932,7 +934,18 @@ for (const e of entries.slice(0, 50)) {
 const indexJson = JSON.stringify(index);
 writeFileSync(resolve(tmpDir, 'index.json'), indexJson);
 rmSync(OUT_DIR, { recursive: true, force: true });
-renameSync(tmpDir, OUT_DIR);
+try {
+  renameSync(tmpDir, OUT_DIR);
+} catch (err) {
+  // Windows refuses to rename a folder another process is watching (a running dev server).
+  if (err.code !== 'EPERM' && err.code !== 'EBUSY') throw err;
+  cpSync(tmpDir, OUT_DIR, { recursive: true });
+  try {
+    rmSync(tmpDir, { recursive: true, force: true });
+  } catch {
+    console.warn(`Could not remove ${tmpDir}; delete it by hand.`);
+  }
+}
 
 report.outputs = {
   dir: `public/data/${SEASON_DIR}`,

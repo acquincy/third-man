@@ -21,28 +21,41 @@ import {
   HEADLINE_BY_GROUP,
   METRICS_BY_ID,
   RADAR_BY_GROUP,
+  formatValue,
   percentileIn,
   tierFor,
+  type CompKey,
   type MetricDef,
 } from '../lib/stats';
 import {
+  canRankAgainstBig5,
+  compLabelOf,
   getCompareSuggestions,
   peerLabelFor,
   peerLeaguePhrase,
   poolFor,
   roleScoreOf,
+  scopeKindOf,
+  viewIn,
+  type PoolChoice,
 } from '../services/playerRepository';
 import type { MetricEvaluation, PercentileProfile, Player, StatMode } from '../types/player';
 import { getMinutesBreakdown } from '../lib/minutes';
 import { buildClaim, posterField } from '../lib/poster';
 import { ClubBadge } from './ClubBadge';
+import { FormStrip } from './FormStrip';
 import { PlayerAvatar } from './PlayerAvatar';
 import { CopyLinkButton, PosterCrest, PosterCutout } from './Poster';
 import { RadarPlot, type RadarAxisPoint } from './RadarPlot';
+import { Segmented } from './Segmented';
 import { VsEmblemIcon } from './VsEmblemIcon';
 
 interface ProfileViewProps {
+  /** The player's default view. */
   player: Player;
+  /** The competition on screen. */
+  comp: CompKey;
+  onSelectComp: (comp: CompKey) => void;
   onOpenProfile: (player: Player) => void;
   onComparePlayer: (player: Player, opponent?: Player) => void;
   onExportCard: (payload: ExportCardPayload) => void;
@@ -74,13 +87,26 @@ function ordinal(n: number): string {
 }
 
 export function ProfileView({
-  player,
+  player: basePlayer,
+  comp,
+  onSelectComp,
   onOpenProfile,
   onComparePlayer,
   onExportCard,
 }: ProfileViewProps) {
+  // Everything below reads the player in the chosen competition.
+  const player = useMemo(() => viewIn(basePlayer, comp) ?? basePlayer, [basePlayer, comp]);
+  const scopeKind = scopeKindOf(player.comp);
+  /** All competitions has goals, assists and ratings only, so nothing there is ranked. */
+  const ranked = scopeKind !== 'all';
+  const minutesWord = scopeKind === 'ucl' ? 'Champions League' : 'league';
+
   // Counts read most naturally as season totals; rankings are always per 90 either way.
   const [mode, setMode] = useState<StatMode>('total');
+  // Players outside the big five are ranked in their own league unless asked otherwise.
+  const [against, setAgainst] = useState<PoolChoice>('own');
+  const poolToggle = canRankAgainstBig5(player);
+  const poolChoice: PoolChoice = poolToggle ? against : 'own';
   const [compareOpen, setCompareOpen] = useState(false);
   const [hoveredMetricId, setHoveredMetricId] = useState<string | null>(null);
   const [tappedMetricId, setTappedMetricId] = useState<string | null>(null);
@@ -93,10 +119,13 @@ export function ProfileView({
   const rankInfoRef = useRef<HTMLDivElement | null>(null);
   const shapeInfoRef = useRef<HTMLDivElement | null>(null);
 
-  // The player's peers: their position, in the big five or in their own league.
-  const pool = useMemo(() => poolFor(player), [player]);
-  const peerLabel = useMemo(() => peerLabelFor(player, pool), [player, pool]);
-  const comparePeers = useMemo(() => getCompareSuggestions(player), [player]);
+  // The player's peers: their position, in the big five, their own league or the Champions League.
+  const pool = useMemo(() => poolFor(player, poolChoice), [player, poolChoice]);
+  const peerLabel = useMemo(() => peerLabelFor(player, pool, poolChoice), [player, pool, poolChoice]);
+  const comparePeers = useMemo(
+    () => getCompareSuggestions(ranked ? player : basePlayer),
+    [player, basePlayer, ranked]
+  );
 
   useEffect(() => {
     const mq = window.matchMedia('(max-width: 639px)');
@@ -112,6 +141,7 @@ export function ProfileView({
     setRankInfoOpen(false);
     setShapeInfoOpen(false);
     setCompareOpen(false);
+    setAgainst('own');
   }, [player.id]);
 
   useEffect(() => {
@@ -200,7 +230,7 @@ export function ProfileView({
 
   // Shape profile radar: the position's radar axes from the catalog, as per-90 percentiles.
   const radarPoints: RadarAxisPoint[] = useMemo(() => {
-    return RADAR_BY_GROUP[player.roleGroup].map((id) => {
+    const points = RADAR_BY_GROUP[player.roleGroup].map((id) => {
       const def = METRICS_BY_ID[id];
       const ev = evaluateMetric(def);
       return {
@@ -211,11 +241,29 @@ export function ProfileView({
         valA: ev.formattedValue,
       };
     });
-  }, [player, mode, pool]);
+    // FotMob publishes fewer Champions League stats; an axis with nothing to plot is dropped.
+    const plotted = points.filter((pt) => pt.pctA !== null);
+    return scopeKind === 'ucl' && plotted.length >= 3 ? plotted : points;
+  }, [player, mode, pool, scopeKind]);
 
-  // The three stats this position is judged on first, with their percentiles.
+  // The three stats this position is judged on first, with their percentiles. All competitions
+  // has no such stats, so it leads with what the match log does carry.
   const headline = useMemo(() => {
-    return HEADLINE_BY_GROUP[player.roleGroup].map((id) => {
+    if (!ranked) {
+      const { line } = player;
+      const rating = { label: 'Average rating', value: formatValue(line.rating, 'decimal2'), percentile: null };
+      const plain = (label: string, n: number) => ({ label, value: n.toLocaleString('en-US'), percentile: null });
+      return player.roleGroup === 'GK'
+        ? [plain('Player of the match', player.allx?.potm ?? 0), plain('Yellow cards', line.yellow), rating]
+        : [plain('Goals', line.goals), plain('Assists', line.assists), rating];
+    }
+    // The position's headline stats; where FotMob has no number for one (the Champions League
+    // has no aerials, for instance) the next radar stat with a number steps in.
+    const preferred = HEADLINE_BY_GROUP[player.roleGroup];
+    const candidates = [...new Set([...preferred, ...RADAR_BY_GROUP[player.roleGroup]])];
+    const withValue = candidates.filter((id) => metricValue(player, METRICS_BY_ID[id], 'total') !== null);
+    const ids = [...new Set([...withValue, ...preferred])].slice(0, preferred.length);
+    return ids.map((id) => {
       const def = METRICS_BY_ID[id];
       const value = metricValue(player, def, 'total');
       return {
@@ -224,7 +272,7 @@ export function ProfileView({
         percentile: percentileIn(pool, id, player.ctx),
       };
     });
-  }, [player, pool]);
+  }, [player, pool, ranked]);
   const headlineStats: ProfileHeadlineStat[] = headline.map(({ label, value }) => ({ label, value }));
   const headlinePercentiles = headline.map((h) => h.percentile);
 
@@ -283,10 +331,10 @@ export function ProfileView({
         Each stat is adjusted to a per-90 basis and covers matches from the 2026/27 season so far.
       </p>
       <p className="text-xs leading-relaxed text-ink-2 mt-2">
-        Players are compared with positional peers across {peerLeaguePhrase(player)} and placed
+        Players are compared with positional peers across {peerLeaguePhrase(player, poolChoice)} and placed
         into a percentile ranking. For example, a player in the 90th percentile for non-penalty
         goals scores more per 90 than 90% of players in his position. Peers need at least{' '}
-        {player.minMinutes.toLocaleString('en-US')} league minutes to count.
+        {player.minMinutes.toLocaleString('en-US')} {minutesWord} minutes to count.
       </p>
       <p className="text-xs leading-relaxed text-ink-2 mt-2">
         The brightest axes mark the player&apos;s three strongest areas.
@@ -332,6 +380,7 @@ export function ProfileView({
   // Share is the primary action; Compare leads to VS with the opponent slot open.
   const heroActions = (
     <>
+      {ranked && (
       <button
         type="button"
         onClick={() => {
@@ -349,6 +398,7 @@ export function ProfileView({
       >
         <Share className="w-[18px] h-[18px]" strokeWidth={2} />
       </button>
+      )}
 
       <button
         type="button"
@@ -424,6 +474,21 @@ export function ProfileView({
                   </span>
                 </div>
 
+                {/* Competition: league, Champions League or everything */}
+                {player.scopes.length > 1 && (
+                  <div className="mt-3.5">
+                    <Segmented
+                      ariaLabel="Competition"
+                      value={player.comp}
+                      onChange={onSelectComp}
+                      options={player.scopes.map((key) => ({
+                        value: key,
+                        label: key === 'all' ? 'All comps' : compLabelOf(key),
+                      }))}
+                    />
+                  </div>
+                )}
+
                 {/* Availability: games, and minutes out of those the club has played */}
                 <div className="mt-4 sm:mt-5 flex flex-col sm:flex-row items-start sm:items-end gap-3 sm:gap-10 min-w-0 font-editorial leading-[0.86] tabular-nums whitespace-nowrap">
                   <div className="shrink-0 flex items-baseline gap-2">
@@ -438,16 +503,19 @@ export function ProfileView({
                         {player.minutes.toLocaleString('en-US')}
                       </span>
                       <span className="text-title sm:text-figure text-ink-4 uppercase">
-                        / {minutes.totalPossible.toLocaleString('en-US')} Minutes
+                        {ranked ? `/ ${minutes.totalPossible.toLocaleString('en-US')} Minutes` : 'Minutes'}
                       </span>
                     </div>
-                    <div
-                      role="img"
-                      aria-label={`${player.minutes.toLocaleString('en-US')} of ${minutes.totalPossible.toLocaleString('en-US')} possible minutes`}
-                      className="mt-2.5 h-1.5 bg-raised rounded-full overflow-hidden"
-                    >
-                      <div className="h-full bg-signal rounded-full" style={{ width: `${minutes.fillPct}%` }} />
-                    </div>
+                    {/* The club's possible minutes are only known per competition */}
+                    {ranked && (
+                      <div
+                        role="img"
+                        aria-label={`${player.minutes.toLocaleString('en-US')} of ${minutes.totalPossible.toLocaleString('en-US')} possible minutes`}
+                        className="mt-2.5 h-1.5 bg-raised rounded-full overflow-hidden"
+                      >
+                        <div className="h-full bg-signal rounded-full" style={{ width: `${minutes.fillPct}%` }} />
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -473,25 +541,47 @@ export function ProfileView({
             </div>
           </div>
 
+          {/* Form: recent matches from the match log */}
+          <div className="order-3 min-w-0">
+            <FormStrip player={player} />
+          </div>
+
           {/* 4. Single Season Performance Card (All available stats regardless of role) */}
           <section
             ref={performanceCardRef}
             aria-label="Season performance"
-            className="order-3 bg-surface border border-line rounded-2xl py-5 sm:py-6 px-3 sm:px-3.5 min-w-0"
+            className="order-4 bg-surface border border-line rounded-2xl py-5 sm:py-6 px-3 sm:px-3.5 min-w-0"
           >
             {/* Card Header */}
             <div className="px-2 sm:px-2.5 pb-4 border-b border-line">
               <h2 className="text-title font-medium text-ink">Season performance</h2>
               <p className="text-xs text-ink-3 mt-1">
-                {player.league}, 2026/27 season
+                {player.compLabel}, 2026/27 season
               </p>
+              {!ranked && (
+                <p className="text-xs text-ink-4 mt-2 leading-relaxed">
+                  Club matches only
+                  {player.allx && Object.keys(player.allx.byComp).length > 0 && (
+                    <>
+                      :{' '}
+                      {Object.entries(player.allx.byComp)
+                        .sort((a, b) => b[1] - a[1])
+                        .map(([name, n]) => `${name} ${n}`)
+                        .join(' · ')}
+                    </>
+                  )}
+                  . FotMob&apos;s match logs carry goals, assists, cards and ratings, so nothing here is
+                  ranked.
+                  {player.allx?.truncated && ' The log is capped, so early-season matches may be missing.'}
+                </p>
+              )}
 
               <div className="mt-3 flex items-center justify-between gap-3">
                 <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-3 tabular-nums">
                   {player.minutes.toLocaleString('en-US')} min
                   {!player.qualified && (
                     <span
-                      title={`Rankings settle at ${player.minMinutes.toLocaleString('en-US')} league minutes`}
+                      title={`Rankings settle at ${player.minMinutes.toLocaleString('en-US')} ${minutesWord} minutes`}
                       className="inline-flex items-center h-5 px-2 rounded-full border border-line-strong text-meta font-medium text-ink-2"
                     >
                       Early read · low sample
@@ -531,8 +621,24 @@ export function ProfileView({
               </div>
             </div>
 
+            {/* Who the bars rank against, for players outside the big five */}
+            {poolToggle && (
+              <div className="px-2 sm:px-2.5 pt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                <span className="text-xs text-ink-3">Ranked against</span>
+                <Segmented
+                  ariaLabel="Ranked against"
+                  value={poolChoice}
+                  onChange={setAgainst}
+                  options={[
+                    { value: 'own', label: player.league },
+                    { value: 'big5', label: 'Big 5 leagues' },
+                  ]}
+                />
+              </div>
+            )}
+
             {/* Rank column header + info popover */}
-            <div className="px-2 sm:px-2.5 pt-2 sm:pt-3 flex items-center justify-end">
+            <div className={`px-2 sm:px-2.5 pt-2 sm:pt-3 items-center justify-end ${ranked ? 'flex' : 'hidden'}`}>
               <div ref={rankInfoRef} className="relative sm:w-44 flex justify-end">
                 <span
                   aria-hidden="true"
@@ -714,6 +820,7 @@ export function ProfileView({
         {/* Right Desktop Column Wrapper (dissolved on < lg via display:contents) */}
         <div className="contents lg:col-span-5 lg:flex lg:flex-col lg:gap-5 lg:sticky lg:top-20 lg:self-start min-w-0">
           {/* 3. Shape Profile Radar */}
+          {ranked && (
           <div className="order-2 bg-surface border border-line rounded-2xl p-4 sm:p-6 flex flex-col justify-between min-w-0">
             <div className="pb-3 border-b border-line mb-2 flex items-start justify-between gap-3">
               <div className="min-w-0">
@@ -760,10 +867,11 @@ export function ProfileView({
               showLegend={false}
             />
           </div>
+          )}
 
           {/* 5. Compare Against Drop Column */}
           {comparePeers.length > 0 && (
-              <div className="order-4 bg-surface border border-line rounded-2xl overflow-hidden min-w-0">
+              <div className="order-5 bg-surface border border-line rounded-2xl overflow-hidden min-w-0">
                 <button
                   type="button"
                   onClick={() => setCompareOpen((prev) => !prev)}

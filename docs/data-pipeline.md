@@ -34,6 +34,7 @@ is showing another season.
   - A league the page doesn't cover (a mid-season move) gets a feeds-only line.
 - **UCL line:** season feeds only. There is no npxG, aerials, duels, crosses or dispossessions, so those are `null` and the matching rounds are void.
 - **All competitions:** the page's match log for this season, club matches only (national and youth national teams are dropped). It holds basic stats only.
+- **Match log:** every match of the season is kept in `players/{id}.json`, internationals included, each flagged with `intl`. The form strip shows club matches unless internationals are switched on.
 - **Minutes and appearances** always come from `mins_played`, so every line agrees with the feeds.
 - **Team possession and team matches** come from `possession_percentage_team` (`teamPoss` 0..1, `teamMatches`).
 
@@ -83,7 +84,18 @@ next build. Downloaded photos are not committed; CI keeps them in its cache.
 
 ## How the app reads it
 
-`src/services/playerRepository.ts` fetches `index.json` once and builds one `Player` per FotMob
-id from the league line. Peer pools, percentiles and VS scores are computed in the browser by
-`src/lib/stats`. `players/{id}.json` is fetched only when a page needs a match log or shots.
-Players with no league line (Champions League only) are not shown yet.
+`src/services/playerRepository.ts` fetches `index.json` once. A `Player` object is one player
+in one competition:
+
+- **Default view:** the league line. A player with no league line (a club outside the covered
+  leagues) defaults to the Champions League line.
+- **Other views:** `viewIn(player, comp)` gives the same player in another competition
+  (`ucl`, `all`, or a second league line after a move).
+- **Pools:** the big five together, each other league on its own (with an option to rank
+  against the big five), and the Champions League on its own with a lower minutes bar
+  (180 to 600). All competitions is never ranked or scored.
+- **Addresses:** a competition other than the default rides in the query, for example
+  `/profile/lamine-yamal?scope=ucl` or `/vs/a-vs-b?scope=all`.
+
+Peer pools, percentiles and VS scores are computed in the browser by `src/lib/stats`.
+`players/{id}.json` is fetched when a profile needs the match log (the form strip).

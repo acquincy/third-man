@@ -1,3 +1,4 @@
+import type { CompKey } from './stats';
 import type { Player } from '../types/player';
 import { withBase } from './base';
 
@@ -79,6 +80,21 @@ export function shortProfilePath(index: PlayerLinkIndex, player: Player): string
 
 export function shortVsPath(index: PlayerLinkIndex, a: Player, b: Player | null): string {
   return b ? `/vs/${index.shortSlugOf(a)}-vs-${index.shortSlugOf(b)}` : `/vs/${index.shortSlugOf(a)}`;
+}
+
+/**
+ * A competition other than the default one rides in the query: ?scope=ucl, ?scope=all, or
+ * ?scope=league-55 for a second league line.
+ */
+export function scopeQuery(comp: CompKey | null): string {
+  return comp ? `?scope=${comp.replace(':', '-')}` : '';
+}
+
+export function parseScopeQuery(search: string): CompKey | null {
+  const raw = (new URLSearchParams(search).get('scope') ?? '').toLowerCase();
+  if (raw === 'ucl' || raw === 'all') return raw;
+  const league = /^league-(\d+)$/.exec(raw);
+  return league ? `league:${Number(league[1])}` : null;
 }
 
 export interface ParsedPlayerPath {
