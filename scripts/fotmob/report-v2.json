@@ -1,0 +1,559 @@
+{
+ "generatedAt": "2026-12-08T11:59:03.009Z",
+ "season": "2026-27",
+ "args": [],
+ "comps": {
+  "42": {
+   "name": "Champions League",
+   "seasonLabel": "2026/2027",
+   "seasonId": "47760",
+   "players": 785,
+   "teams": 36,
+   "teamsWithPossession": 36,
+   "maxTeamMatches": 5,
+   "missingFeeds": [],
+   "duplicateRows": 0
+  },
+  "47": {
+   "name": "Premier League",
+   "seasonLabel": "2026/2027",
+   "seasonId": "36781",
+   "players": 466,
+   "teams": 20,
+   "teamsWithPossession": 20,
+   "maxTeamMatches": 14,
+   "missingFeeds": [],
+   "duplicateRows": 0
+  },
+  "53": {
+   "name": "Ligue 1",
+   "seasonLabel": "2026/2027",
+   "seasonId": "1000001834",
+   "players": 447,
+   "teams": 18,
+   "teamsWithPossession": 18,
+   "maxTeamMatches": 13,
+   "missingFeeds": [],
+   "duplicateRows": 0
+  },
+  "54": {
+   "name": "Bundesliga",
+   "seasonLabel": "2026/2027",
+   "seasonId": "1000001451",
+   "players": 429,
+   "teams": 18,
+   "teamsWithPossession": 18,
+   "maxTeamMatches": 12,
+   "missingFeeds": [],
+   "duplicateRows": 0
+  },
+  "55": {
+   "name": "Serie A",
+   "seasonLabel": "2026/2027",
+   "seasonId": "36072",
+   "players": 513,
+   "teams": 20,
+   "teamsWithPossession": 20,
+   "maxTeamMatches": 14,
+   "missingFeeds": [],
+   "duplicateRows": 0
+  },
+  "57": {
+   "name": "Eredivisie",
+   "seasonLabel": "2026/2027",
+   "seasonId": "36577",
+   "players": 455,
+   "teams": 18,
+   "teamsWithPossession": 18,
+   "maxTeamMatches": 15,
+   "missingFeeds": [],
+   "duplicateRows": 0
+  },
+  "61": {
+   "name": "Liga Portugal",
+   "seasonLabel": "2026/2027",
+   "seasonId": "40067",
+   "players": 464,
+   "teams": 18,
+   "teamsWithPossession": 18,
+   "maxTeamMatches": 13,
+   "missingFeeds": [],
+   "duplicateRows": 0
+  },
+  "87": {
+   "name": "LaLiga",
+   "seasonLabel": "2026/2027",
+   "seasonId": "38843",
+   "players": 499,
+   "teams": 20,
+   "teamsWithPossession": 20,
+   "maxTeamMatches": 16,
+   "missingFeeds": [],
+   "duplicateRows": 0
+  },
+  "130": {
+   "name": "MLS",
+   "seasonLabel": "2026",
+   "seasonId": "29580",
+   "players": 878,
+   "teams": 30,
+   "teamsWithPossession": 30,
+   "maxTeamMatches": 38,
+   "missingFeeds": [],
+   "duplicateRows": 0
+  },
+  "536": {
+   "name": "Saudi Pro League",
+   "seasonLabel": "2026/2027",
+   "seasonId": "1000000494",
+   "players": 470,
+   "teams": 18,
+   "teamsWithPossession": 18,
+   "maxTeamMatches": 14,
+   "missingFeeds": [],
+   "duplicateRows": 0
+  }
+ },
+ "players": {
+  "universe": 4818,
+  "built": 4818
+ },
+ "pages": {
+  "fetched": 1,
+  "cached": 4817,
+  "staleFallback": 0,
+  "missing": [],
+  "refetchReasons": {
+   "new": 0,
+   "minutesChanged": 1,
+   "expired": 0,
+   "forced": 0
+  },
+  "coveragePct": 100
+ },
+ "positions": {
+  "keyHistogram": {
+   "centermidfielder": 1387,
+   "centerattackingmidfielder": 1345,
+   "centerback": 1226,
+   "striker": 1195,
+   "centerdefensivemidfielder": 1121,
+   "rightwinger": 1082,
+   "leftwinger": 1067,
+   "leftmidfielder": 791,
+   "rightmidfielder": 779,
+   "rightback": 708,
+   "leftback": 667,
+   "right_wing_back": 413,
+   "left_wing_back": 378,
+   "keeper_long": 313
+  },
+  "unknownKeys": [],
+  "groups": {
+   "ST": 624,
+   "FB": 783,
+   "GK": 313,
+   "AM": 267,
+   "W": 916,
+   "CM": 991,
+   "CB": 924
+  },
+  "sources": {
+   "fotmob": 4745,
+   "fallback": 73
+  },
+  "overrides": 0,
+  "staleOverrides": [],
+  "fallback": [
+   "Al Baraa Adawi (1452721) → CB",
+   "Gonçalo Maia (1525794) → CM",
+   "Rudi Almeida (1533783) → W",
+   "Abdullah Abdo (1536524) → CB",
+   "Fabiano Rust (1553366) → W",
+   "Abdulmalik Al Jaber (1640879) → CB",
+   "Alessandro Sugamele (1663296) → W",
+   "Hamad Al Khorayef (1668960) → CB",
+   "Ibrahim Kanté (1669616) → CB",
+   "Mohammed Fallatah (1673438) → CB",
+   "Anass Bouziane (1679735) → CM",
+   "Louis Moussier (1681402) → CB",
+   "Abdullah Al Bishi (1683539) → CB",
+   "Raif Adam (1730149) → CM",
+   "Saad Al Muthary (1763972) → CB",
+   "Yazan Madani (1780632) → CB",
+   "Henrique Poniewas (1796175) → W",
+   "Flinto Costa (1797160) → W",
+   "Jismerai Dillema (1797832) → CM",
+   "Robin Kelder (1797833) → CB",
+   "Giulio Vinciati (1805112) → W",
+   "Eyad Houssa (1818172) → CB",
+   "Fritz Fleck (1838513) → CM",
+   "Frederico Silva (1843166) → CM",
+   "Safouane Benzahra (1845327) → CB",
+   "Elías Legendre (1858591) → CB",
+   "Jan Peries (1882542) → CM",
+   "Ryan Metu (1895145) → W",
+   "Txus Vizcay (1899917) → W",
+   "Wael Kadan (1910840) → CB",
+   "Saud Haddad (1910848) → CB",
+   "Adeeb Al Hassan (1920087) → CB",
+   "Amadou Bamba Dieng (1921030) → CB",
+   "Samuel Alves (1927468) → W",
+   "Caike (1931556) → CB",
+   "Julian van Esdonk (1945733) → CM",
+   "Ahmed Al Anazi (1946304) → CB",
+   "Linus Güther (1958812) → CB",
+   "Álvaro Padilla (1959218) → W",
+   "Wessel van der Goot (1965668) → CM",
+   "Gani Buyukhan (1981089) → CM",
+   "Lamfia Dioubaté (1988951) → CB",
+   "Gabriel Kulla (2022716) → W",
+   "Aboulaye Camara (2117308) → CB",
+   "Divano Iglesias (2130406) → CM",
+   "Ismael Mouhoul (2130410) → W",
+   "Kevin van Burgsteden (2130433) → CB",
+   "Jesper Mosselaar (2130792) → CB",
+   "Antoine Wenck (2131163) → CM",
+   "Hiago Santos (2132145) → CM",
+   "Abdullah Al Zaid (2134964) → CB",
+   "Yazeed Al Dosari (2137174) → CB",
+   "Hussain Al Raqwani (2139613) → CB",
+   "Cheikh Fall (2139616) → CB",
+   "Salman Matar (2139618) → CB",
+   "Abdulilah Al Tale (2139619) → CB",
+   "Djelan Morana (2140393) → CB",
+   "Idrissa Soukouna (2155239) → CB",
+   "Yacouba Koné (2155240) → CB",
+   "Mathis Lainé (2155246) → CB",
+   "Jules Bouffandeau (2173845) → CB",
+   "Jaser Ateeq (2174970) → CB",
+   "David Mimbang (2183614) → CM",
+   "Battal Al Harthi (2222618) → CB",
+   "Jason Dean Bissi Mouelle (2264137) → CB",
+   "Khalid Abduljawad (2356611) → CB",
+   "Theodoros Delianidis (2356992) → W",
+   "Youssef Khoudda (2357741) → CB",
+   "Adel Fallatah (2406176) → CB",
+   "Juvenal Correia (2410575) → CB",
+   "Adnane Kharroubi (2445582) → CB",
+   "Bocar Wade (2470057) → CB",
+   "Ilies Belmokhtar (2472043) → CB"
+  ],
+  "unplaced": []
+ },
+ "lines": {
+  "pageLeague": 3676,
+  "feedLeague": 945,
+  "ucl": 785,
+  "all": 4817,
+  "feedFills": {
+   "bigChancesMissed": 3676,
+   "shots": 184,
+   "sot": 184,
+   "xg": 277,
+   "xgot": 277,
+   "bigChancesCreated": 277,
+   "touchesOppBox": 184,
+   "lbp": 184,
+   "dribblesWon": 184,
+   "tackles": 184,
+   "interceptions": 184,
+   "recoveries": 184,
+   "clearances": 184,
+   "blocks": 184,
+   "possWonF3": 184,
+   "fouls": 184,
+   "chancesCreated": 195,
+   "dribblePct": 43,
+   "rating": 23
+  },
+  "goalMismatches": []
+ },
+ "checks": {
+  "spot": [
+   {
+    "id": 961995,
+    "name": "Bukayo Saka",
+    "group": "W",
+    "got": "W",
+    "ok": true
+   },
+   {
+    "id": 209405,
+    "name": "Virgil van Dijk",
+    "group": "CB",
+    "got": "CB",
+    "ok": true
+   },
+   {
+    "id": 770881,
+    "name": "Achraf Hakimi",
+    "group": "FB",
+    "got": "FB",
+    "ok": true
+   }
+  ],
+  "goalsMatchFeed": {
+   "mismatches": 0
+  },
+  "feedsVsPage": {
+   "assists": {
+    "compared": 3676,
+    "agree": 3676,
+    "examples": [],
+    "agreePct": 100
+   },
+   "bigChancesCreated": {
+    "compared": 3399,
+    "agree": 3399,
+    "examples": [],
+    "agreePct": 100
+   },
+   "blocks": {
+    "compared": 2733,
+    "agree": 2733,
+    "examples": [],
+    "agreePct": 100
+   },
+   "chancesCreated": {
+    "compared": 3481,
+    "agree": 3481,
+    "examples": [],
+    "agreePct": 100
+   },
+   "cleanSheets": {
+    "compared": 229,
+    "agree": 229,
+    "examples": [],
+    "agreePct": 100
+   },
+   "clearances": {
+    "compared": 2742,
+    "agree": 2742,
+    "examples": [],
+    "agreePct": 100
+   },
+   "dribblePct": {
+    "compared": 2524,
+    "agree": 2524,
+    "examples": [],
+    "agreePct": 100
+   },
+   "dribblesWon": {
+    "compared": 2742,
+    "agree": 2739,
+    "examples": [
+     "191716: page 9 vs feeds 7 (3266')",
+     "6580: page 15 vs feeds 13 (3011')",
+     "1427963: page 12 vs feeds 10 (3146')"
+    ],
+    "agreePct": 99.9
+   },
+   "fouls": {
+    "compared": 2742,
+    "agree": 2738,
+    "examples": [
+     "307691: page 34 vs feeds 36 (2913')",
+     "191716: page 52 vs feeds 54 (2836')",
+     "6603: page 19 vs feeds 21 (3105')"
+    ],
+    "agreePct": 99.9
+   },
+   "goals": {
+    "compared": 3676,
+    "agree": 3676,
+    "examples": [],
+    "agreePct": 100
+   },
+   "goalsConceded": {
+    "compared": 184,
+    "agree": 184,
+    "examples": [],
+    "agreePct": 100
+   },
+   "goalsPrevented": {
+    "compared": 184,
+    "agree": 184,
+    "examples": [],
+    "agreePct": 100
+   },
+   "highClaims": {
+    "compared": 183,
+    "agree": 183,
+    "examples": [],
+    "agreePct": 100
+   },
+   "interceptions": {
+    "compared": 2742,
+    "agree": 2742,
+    "examples": [],
+    "agreePct": 100
+   },
+   "lbp": {
+    "compared": 2742,
+    "agree": 2725,
+    "examples": [
+     "150414: page 72 vs feeds 65 (695')",
+     "150414: page 60 vs feeds 55 (595')",
+     "150414: page 41 vs feeds 36 (882')"
+    ],
+    "agreePct": 99.4
+   },
+   "longPct": {
+    "compared": 2647,
+    "agree": 2647,
+    "examples": [],
+    "agreePct": 100
+   },
+   "longWon": {
+    "compared": 2647,
+    "agree": 2643,
+    "examples": [
+     "867280: page 45 vs feeds 43 (3010')",
+     "130394: page 14 vs feeds 12 (2803')",
+     "8259: page 26 vs feeds 24 (3144')"
+    ],
+    "agreePct": 99.8
+   },
+   "passPct": {
+    "compared": 2926,
+    "agree": 2926,
+    "examples": [],
+    "agreePct": 100
+   },
+   "passWon": {
+    "compared": 2926,
+    "agree": 2926,
+    "examples": [],
+    "agreePct": 100
+   },
+   "penGoals": {
+    "compared": 3676,
+    "agree": 3676,
+    "examples": [],
+    "agreePct": 100
+   },
+   "penSaves": {
+    "compared": 195,
+    "agree": 195,
+    "examples": [],
+    "agreePct": 100
+   },
+   "possWonF3": {
+    "compared": 2742,
+    "agree": 2738,
+    "examples": [
+     "1427963: page 27 vs feeds 29 (3219')",
+     "6580: page 5 vs feeds 3 (3011')",
+     "6001: page 2 vs feeds 4 (3330')"
+    ],
+    "agreePct": 99.9
+   },
+   "rating": {
+    "compared": 2686,
+    "agree": 2686,
+    "examples": [],
+    "agreePct": 100
+   },
+   "recoveries": {
+    "compared": 2742,
+    "agree": 2742,
+    "examples": [],
+    "agreePct": 100
+   },
+   "red": {
+    "compared": 3676,
+    "agree": 3676,
+    "examples": [],
+    "agreePct": 100
+   },
+   "savePct": {
+    "compared": 184,
+    "agree": 184,
+    "examples": [],
+    "agreePct": 100
+   },
+   "saves": {
+    "compared": 184,
+    "agree": 184,
+    "examples": [],
+    "agreePct": 100
+   },
+   "shots": {
+    "compared": 2742,
+    "agree": 2742,
+    "examples": [],
+    "agreePct": 100
+   },
+   "sot": {
+    "compared": 2742,
+    "agree": 2742,
+    "examples": [],
+    "agreePct": 100
+   },
+   "sweeper": {
+    "compared": 184,
+    "agree": 184,
+    "examples": [],
+    "agreePct": 100
+   },
+   "tackles": {
+    "compared": 2742,
+    "agree": 2742,
+    "examples": [],
+    "agreePct": 100
+   },
+   "touchesOppBox": {
+    "compared": 2742,
+    "agree": 2742,
+    "examples": [],
+    "agreePct": 100
+   },
+   "xa": {
+    "compared": 3676,
+    "agree": 3676,
+    "examples": [],
+    "agreePct": 100
+   },
+   "xg": {
+    "compared": 3399,
+    "agree": 3399,
+    "examples": [],
+    "agreePct": 100
+   },
+   "xgot": {
+    "compared": 3399,
+    "agree": 3399,
+    "examples": [],
+    "agreePct": 100
+   },
+   "yellow": {
+    "compared": 3676,
+    "agree": 3676,
+    "examples": [],
+    "agreePct": 100
+   }
+  }
+ },
+ "outputs": {
+  "dir": "public/data/2026-27",
+  "indexBytes": 4976207,
+  "indexGzipBytes": 771665,
+  "playerFiles": 4818,
+  "playerBytes": 22414391,
+  "cacheFiles": 4818
+ },
+ "failures": [],
+ "durationSec": 58.2,
+ "headshots": {
+  "existing": 4774,
+  "legacy": 0,
+  "downloaded": 0,
+  "noPhoto": 0,
+  "skippedNoPhoto": 44,
+  "failed": 0,
+  "players": 4818,
+  "withPhoto": 4774,
+  "failures": []
+ }
+}
