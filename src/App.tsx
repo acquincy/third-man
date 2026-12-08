@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
 import { BottomDockNav } from './components/BottomDockNav';
 import { BrandMark } from './components/BrandMark';
@@ -33,12 +33,16 @@ import {
 } from './services/playerRepository';
 import type { FilterMetadata, Player, ScopeKind } from './types/player';
 
-type ActiveTab = 'index' | 'profile' | 'vs';
+// The design system page: reached by address only, so it stays out of the main bundle.
+const StyleguideView = lazy(() => import('./components/StyleguideView'));
+
+type ActiveTab = 'index' | 'profile' | 'vs' | 'styleguide';
 
 const TAB_PATH: Record<ActiveTab, string> = {
   index: '/',
   profile: '/profile',
   vs: '/vs',
+  styleguide: '/styleguide',
 };
 
 const IS_MAC =
@@ -63,6 +67,9 @@ function parseTabFromLocation(): {
     return { tab: 'profile', redirectedFrom: 'dossier' };
   }
   const head = path.split('/').filter(Boolean)[0] ?? '';
+  if (head === 'styleguide') {
+    return { tab: 'styleguide', redirectedFrom: null };
+  }
   if (head === 'vs' || path.endsWith('/vs') || hash === 'vs' || queryTab === 'vs') {
     return { tab: 'vs', redirectedFrom: null };
   }
@@ -236,6 +243,8 @@ export default function App() {
           : playerA
             ? `${playerA.lastName} — VS | Third Man`
             : 'VS | Third Man';
+    } else if (activeTab === 'styleguide') {
+      document.title = 'Styleguide | Third Man';
     } else {
       document.title = "Third Man — Europe's Best Players, Head to Head";
     }
@@ -449,6 +458,12 @@ export default function App() {
               />
             )}
 
+            {activeTab === 'styleguide' && (
+              <Suspense fallback={<div className="h-9 w-52 bg-surface rounded-lg" role="status" aria-label="Loading styleguide" />}>
+                <StyleguideView players={allPlayers} />
+              </Suspense>
+            )}
+
             {activeTab === 'vs' && playerA && (
               <VsView
                 allPlayers={allPlayers}
@@ -486,7 +501,7 @@ export default function App() {
 
       {/* Centered Floating Pill Navigation */}
       <BottomDockNav
-        activeTab={activeTab}
+        activeTab={activeTab === 'styleguide' ? null : activeTab}
         onSelectTab={(tab) => {
           const changed = activeTab !== tab;
           selectTab(tab);

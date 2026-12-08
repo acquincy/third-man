@@ -4,7 +4,8 @@ import { VsEmblemIcon } from './VsEmblemIcon';
 export type NavTabId = 'index' | 'profile' | 'vs';
 
 interface BottomDockNavProps {
-  activeTab: NavTabId;
+  /** Null on a page the dock does not list (the styleguide). */
+  activeTab: NavTabId | null;
   onSelectTab: (tab: NavTabId) => void;
 }
 
@@ -94,11 +95,13 @@ export function BottomDockNav({ activeTab, onSelectTab }: BottomDockNavProps) {
       <div className="relative p-1.5 rounded-full bg-raised border border-line-strong shadow-[0_8px_24px_rgba(0,0,0,0.5)]">
         <div className="relative flex items-center" style={{ gap: GAP }}>
           {/* Active marker: one surface step up with a hairline */}
-          <span
-            aria-hidden="true"
-            className="absolute top-0 h-11 rounded-full bg-hover border border-line-strong transition-transform duration-200 ease-out"
-            style={{ width: SLOT_W[activeTab], transform: `translateX(${dropletLeft}px)` }}
-          />
+          {activeTab && (
+            <span
+              aria-hidden="true"
+              className="absolute top-0 h-11 rounded-full bg-hover border border-line-strong transition-transform duration-200 ease-out"
+              style={{ width: SLOT_W[activeTab], transform: `translateX(${dropletLeft}px)` }}
+            />
+          )}
 
           {items.map((item) => {
             const isActive = activeTab === item.id;

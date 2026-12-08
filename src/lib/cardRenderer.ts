@@ -101,7 +101,7 @@ const COLORS = {
   halfway: 'rgba(237, 237, 237, 0.42)',
 };
 
-const DISPLAY = '"Barlow Condensed", "Arial Narrow", sans-serif';
+const DISPLAY = '"Big Shoulders Display", "Barlow Condensed", "Arial Narrow", sans-serif';
 const SANS = '"Inter", system-ui, sans-serif';
 
 function drawThirdManMark(ctx: CanvasRenderingContext2D, x: number, y: number, size: number) {
