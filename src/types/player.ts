@@ -1,134 +1,190 @@
-export type RoleGroup = 'FWD' | 'WNG/AM' | 'MID' | 'DEF' | 'GK';
+import type {
+  CompKey,
+  FormLine,
+  MatchLogEntry,
+  MetricDef,
+  PlayerCtx,
+  PosGroup,
+  PositionProfile,
+  ShotEvent,
+  StatLine,
+  Tier,
+} from '../lib/stats';
 
-export type StatMode = 'per90' | 'total';
+/** How a count is displayed. Judgements (percentiles, VS rounds) always use per 90. */
+export type StatMode = 'total' | 'per90';
 
-export type MetricCategory = 'attacking' | 'shooting' | 'creation' | 'defending' | 'discipline' | 'impact' | 'goalkeeping' | 'other';
+// ---- Data files (written by scripts/fotmob/build.mjs) -------------------------------------
 
-export type MetricFormat = 'decimal2' | 'decimal1' | 'integer' | 'percent' | 'signed2' | 'signedInt';
+/** One StatLine as stored: values in `statCols` order, `comp` taken from its key. */
+export type PackedStatLine = Array<number | number[] | null>;
 
-export type RawPlayerRow = Record<string, string>;
+export interface CompMeta {
+  id: number;
+  name: string;
+  short: string;
+  country: string;
+  kind: 'league' | 'ucl';
+  tier: 'big5' | 'other' | null;
+  seasonLabel: string;
+  seasonId: string | number;
+  seasonStart: string;
+  /** Matches played per team in this competition. */
+  teamMatches: Record<string, number>;
+  /** Average possession share per team, 0..1. */
+  teamPoss: Record<string, number>;
+}
 
+export interface TeamMeta {
+  name: string;
+  color: string | null;
+  compIds: number[];
+}
+
+export interface PlayerIndexEntry {
+  id: number;
+  name: string;
+  slug: string;
+  birthDate: string | null;
+  country: string | null;
+  teamId: number | null;
+  leagueId: number | null;
+  pos: PositionProfile;
+  headshot: boolean;
+  injured: boolean;
+  lines: Partial<Record<CompKey, PackedStatLine>>;
+  allx: { potm: number; truncated: boolean; byComp: Record<string, number> } | null;
+  form5: FormLine | null;
+}
+
+export interface IndexPayload {
+  schema: number;
+  season: string;
+  generatedAt: string;
+  source: string;
+  statCols: Array<Exclude<keyof StatLine, 'comp'>>;
+  comps: Record<string, CompMeta>;
+  teams: Record<string, TeamMeta>;
+  players: PlayerIndexEntry[];
+}
+
+interface PackedTable {
+  cols: string[];
+  rows: unknown[][];
+}
+
+/** players/{id}.json as stored. */
+export interface PlayerDetailPayload {
+  schema: number;
+  id: number;
+  name: string;
+  height: number | null;
+  foot: string | null;
+  shirt: number | null;
+  country: string | null;
+  contractEnd: string | null;
+  marketValue: { value: number; currency: string; date: string } | null;
+  injury: { name: string; expectedReturn: string | null; updated: string | null } | null;
+  matchLog: PackedTable;
+  shots: PackedTable & { comp: CompKey | null };
+  fotmobPercentiles: { comp: CompKey; items: Record<string, [number | null, number | null]> } | null;
+}
+
+/** A player's lazy detail, unpacked. */
+export interface PlayerDetail extends Omit<PlayerDetailPayload, 'matchLog' | 'shots'> {
+  matchLog: MatchLogEntry[];
+  shots: ShotEvent[];
+  shotsComp: CompKey | null;
+}
+
+// ---- App model ----------------------------------------------------------------------------
+
+/**
+ * One player as the app shows them: identity, the club and league their default numbers come
+ * from, and that league's StatLine. One entry per FotMob id, so a player who moved clubs is
+ * still one player.
+ */
 export interface Player {
+  /** FotMob id as a string. */
   id: string;
-  rk: number;
+  fotmobId: number;
   name: string;
   firstName: string;
   lastName: string;
-  nation: string;
+  /** Three-letter country code. */
   nationCode: string;
-  rawPos: string;
-  roleGroup: RoleGroup;
+  pos: PositionProfile;
+  /** Primary position group (pos.primary). */
+  roleGroup: PosGroup;
+  /** Club the league minutes were played for, under the name the crests and colours know. */
   squad: string;
+  teamId: number | null;
   league: string;
-  rawComp: string;
+  leagueId: number;
+  leagueTier: 'big5' | 'other';
   age: number | null;
-  born: number | null;
-  matchesPlayed: number;
-  starts: number;
   minutes: number;
-  nineties: number;
-  /** Numeric metrics parsed strictly from columns existing in the source CSV (null if missing/blank). */
-  metrics: Record<string, number | null>;
-  /** Same-origin URL of the player's scraped headshot, or null when none was found. */
+  matchesPlayed: number;
+  /** League matches the club has played. */
+  teamMatches: number;
+  /** Minutes needed to enter a percentile pool (rises through the season). */
+  minMinutes: number;
+  /** False while the player is under the minutes bar: numbers are an early read. */
+  qualified: boolean;
+  /** The league line: what the app shows and ranks by default. */
+  line: StatLine;
+  lines: Partial<Record<CompKey, StatLine>>;
+  form5: FormLine | null;
+  injured: boolean;
   headshotUrl: string | null;
-}
-
-export interface MetricDefinition {
-  id: string;
-  label: string;
-  shortLabel: string;
-  description: string;
-  category: MetricCategory;
-  /** Source CSV columns required for this metric to be registered. */
-  requiredColumns: string[];
-  /** Whether the value can be scaled to per 90 when StatMode === 'per90'. */
-  supportsPer90: boolean;
-  /** Whether the stored value in player.metrics is already a rate/percentage. */
-  isRate: boolean;
-  /** True when a lower raw figure is superior (e.g. GA90, Fouls Committed). */
-  lowerIsBetter?: boolean;
-  /** Display formatting in Per 90 mode. */
-  per90Format: MetricFormat;
-  /** Display formatting in Totals mode. */
-  totalFormat: MetricFormat;
-  /** Extractor returning the canonical base value (totals for countable stats, or rate for rate stats). */
-  extractTotal: (player: Player) => number | null;
-  /** Optional override for exact per-90 value (falls back to (total / minutes) * 90). */
-  extractPer90?: (player: Player) => number | null;
+  /** The same player as the stats core sees them (league scope). */
+  ctx: PlayerCtx;
 }
 
 export interface MetricEvaluation {
-  metric: MetricDefinition;
+  metric: MetricDef;
+  /** Value as displayed in the chosen mode. */
   value: number | null;
   formattedValue: string;
+  /** 0–99 against the player's peer pool, always on the per-90 / rate value. */
   percentile: number | null;
   peerMedian: number | null;
   peerCount: number;
-  tier: 'elite' | 'average' | 'below' | 'none';
+  tier: Tier;
 }
 
 export interface PercentileProfile {
   player: Player;
-  roleGroup: RoleGroup;
+  roleGroup: PosGroup;
   mode: StatMode;
   minMinutes: number;
   peerCount: number;
+  /** "Big-5 wingers", "Eredivisie strikers". */
+  peerLabel: string;
   meetsThreshold: boolean;
   evaluations: MetricEvaluation[];
+  /** Role score: skill-averaged radar percentile, null on thin data. */
   averagePercentile: number | null;
 }
 
-export interface RoleBenchmark {
-  roleGroup: RoleGroup;
-  minMinutes: number;
-  mode: StatMode;
-  peerCount: number;
-  /** Sorted numeric distributions per metricId for fast percentile lookups. */
-  distributions: Record<string, number[]>;
-  medians: Record<string, number | null>;
-}
-
 export interface PlayerFilterOptions {
-  search?: string;
-  roleGroup?: RoleGroup | 'ALL';
-  league?: string;
-  squad?: string;
-  minMinutes?: number;
-  sortBy?: string;
-  sortDirection?: 'asc' | 'desc';
-  mode?: StatMode;
+  roleGroup?: PosGroup | 'ALL';
+  league?: string | 'ALL';
+  squad?: string | 'ALL';
+  searchQuery?: string;
 }
 
 export interface FilterMetadata {
   leagues: string[];
   squads: string[];
   squadsByLeague: Record<string, string[]>;
-  roleCounts: Record<RoleGroup | 'ALL', number>;
+  roleCounts: Record<PosGroup, number>;
   totalPlayers: number;
-  maxMinutes: number;
   seasonLabel: string;
-  hasExpectedStats: boolean;
+  /** Big-5 league fixtures played so far, out of a full season. */
   seasonProgress: {
     matchesPlayed: number;
     matchesScheduled: number;
     pct: number;
   };
-}
-
-export interface CuratedMatchup {
-  id: string;
-  label: string;
-  subtitle: string;
-  roleGroup: RoleGroup;
-  playerAId: string;
-  playerBId: string;
-}
-
-export interface ParsedDataset {
-  players: Player[];
-  availableColumns: Set<string>;
-  metrics: MetricDefinition[];
-  metricsById: Record<string, MetricDefinition>;
-  hasXG: boolean;
-  hasXA: boolean;
 }

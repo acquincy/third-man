@@ -6,27 +6,33 @@ import type {
   ProfileHeadlineStat,
   ProfileRadarAxis,
 } from '../lib/cardRenderer';
-import { formatShortClubName } from '../lib/csvAdapter';
+import { formatShortClubName } from '../lib/clubs';
 import {
-  computePercentileRank,
-  formatMetricValue,
-  getMetricValue,
-  getPercentileTier,
-} from '../lib/statsEngine';
+  DISPLAY_METRICS,
+  GROUP_NAME,
+  formatMetric,
+  isFact,
+  metricLabel,
+  metricValue,
+  profileSections,
+  radarLabel,
+} from '../lib/metrics';
 import {
-  getCompareAgainstSuggestions,
-  getRoleBenchmarks,
-  type CompareAgainstGroups,
+  HEADLINE_BY_GROUP,
+  METRICS_BY_ID,
+  RADAR_BY_GROUP,
+  percentileIn,
+  tierFor,
+  type MetricDef,
+} from '../lib/stats';
+import {
+  getCompareSuggestions,
+  peerLabelFor,
+  peerLeaguePhrase,
+  poolFor,
+  roleScoreOf,
 } from '../services/playerRepository';
-import type {
-  MetricDefinition,
-  MetricEvaluation,
-  PercentileProfile,
-  Player,
-  RoleBenchmark,
-  RoleGroup,
-  StatMode,
-} from '../types/player';
+import type { MetricEvaluation, PercentileProfile, Player, StatMode } from '../types/player';
 import { getMinutesBreakdown } from '../lib/minutes';
 import { buildClaim, posterField } from '../lib/poster';
 import { ClubBadge } from './ClubBadge';
@@ -37,118 +43,29 @@ import { VsEmblemIcon } from './VsEmblemIcon';
 
 interface ProfileViewProps {
   player: Player;
-  minMinutes: number;
-  metricsById: Record<string, MetricDefinition>;
-  hasXG?: boolean;
-  hasXA?: boolean;
   onOpenProfile: (player: Player) => void;
   onComparePlayer: (player: Player, opponent?: Player) => void;
   onExportCard: (payload: ExportCardPayload) => void;
 }
 
 /**
- * Percentile bar colour. Yellow is reserved for the top tenth, red for the
- * bottom tenth; everything between is off-white above the median and grey
- * below it.
+ * Percentile bar colour, by tier: yellow for elite (90+), off-white for strong (70–89), grey
+ * for average (30–69) and red for weak (under 30).
  */
 function percentileBarClass(percentile: number | null): string {
-  if (percentile === null) return 'bg-bar';
-  if (percentile >= 90) return 'bg-signal';
-  if (percentile >= 50) return 'bg-ink-2';
-  if (percentile > 10) return 'bg-neutral-bar';
-  return 'bg-low';
+  switch (tierFor(percentile)) {
+    case 'elite':
+      return 'bg-signal';
+    case 'strong':
+      return 'bg-ink-2';
+    case 'average':
+      return 'bg-neutral-bar';
+    case 'weak':
+      return 'bg-low';
+    default:
+      return 'bg-bar';
+  }
 }
-
-const PLAIN_METRIC_LABELS: Record<string, string> = {
-  goals: 'Goals',
-  npGoals: 'Non-penalty goals',
-  pkGoals: 'Penalty goals',
-  pkAtt: 'Penalties attempted',
-  goalContrib: 'Goals + assists',
-  npGoalContrib: 'Goals + assists (no pens)',
-  xg: 'Expected goals',
-  shots: 'Shots',
-  shotsOnTarget: 'Shots on target',
-  sotPct: 'Shot accuracy',
-  shotConversion: 'Shot conversion',
-  goalsPerSot: 'Goals per shot on target',
-  assists: 'Assists',
-  xa: 'Expected assists',
-  crosses: 'Crosses',
-  foulsDrawn: 'Fouls drawn',
-  tacklesWon: 'Tackles won',
-  interceptions: 'Interceptions',
-  tklPlusInt: 'Tackles + interceptions',
-  foulsCommitted: 'Fouls committed',
-  yellowCards: 'Yellow cards',
-  secondYellowCards: 'Second yellow cards',
-  redCards: 'Red cards',
-  savePct: 'Save percentage',
-  saves: 'Saves',
-  sota: 'Shots faced',
-  goalsConceded: 'Goals conceded',
-  cleanSheets: 'Clean sheets',
-  csPct: 'Clean sheet %',
-  xgot: 'Expected goals on target',
-  bigChancesMissed: 'Big chances missed',
-  touchesInBox: 'Touches in opposition box',
-  dribbles: 'Successful dribbles',
-  dribblePct: 'Dribble success',
-  keyPasses: 'Chances created',
-  bigChancesCreated: 'Big chances created',
-  lineBreakingPasses: 'Line-breaking passes',
-  passesCompleted: 'Accurate passes',
-  passPct: 'Pass accuracy',
-  longBalls: 'Accurate long balls',
-  tackles: 'Tackles',
-  clearances: 'Clearances',
-  blocks: 'Blocks',
-  recoveries: 'Recoveries',
-  defensiveActions: 'Defensive actions',
-  possWonFinalThird: 'Possession won in final third',
-  goalsPrevented: 'Goals prevented',
-  highClaims: 'High claims',
-  sweeperActions: 'Sweeper actions',
-  rating: 'FotMob rating',
-  pkFaced: 'Penalties faced',
-  pkAllowed: 'Penalty goals conceded',
-  pkSaves: 'Penalty saves',
-  pkMissedAgainst: 'Penalties missed against',
-  gkWins: 'Wins',
-  gkDraws: 'Draws',
-  gkLosses: 'Losses',
-  plusMinus90: 'Team goal diff / 90',
-  onOff: 'On-off net / 90',
-  ppm: 'Points per match',
-  onGoals: 'Team goals on pitch',
-  onGoalsAgainst: 'Team goals conceded on pitch',
-  plusMinus: 'Team goal diff on pitch',
-  offsides: 'Offsides',
-  ownGoals: 'Own goals',
-  matchesPlayed: 'Matches played',
-  starts: 'Starts',
-  minutesPlayed: 'Minutes played',
-  ninetiesPlayed: 'Full matches (90s)',
-  minPct: 'Squad minutes share',
-  minPerMatch: 'Minutes per match',
-  minPerStart: 'Minutes per start',
-  completeMatches: 'Complete matches',
-  subAppearances: 'Substitute appearances',
-  minPerSub: 'Minutes per sub',
-  unusedSub: 'Unused substitute',
-};
-
-function getPlainMetricLabel(metric: MetricDefinition): string {
-  return PLAIN_METRIC_LABELS[metric.id] ?? metric.label;
-}
-
-const ROLE_NAME: Record<RoleGroup, string> = {
-  FWD: 'Forward',
-  'WNG/AM': 'Winger / attacking mid',
-  MID: 'Midfielder',
-  DEF: 'Defender',
-  GK: 'Goalkeeper',
-};
 
 function ordinal(n: number): string {
   const v = n % 100;
@@ -156,172 +73,15 @@ function ordinal(n: number): string {
   return `${n}${['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
 }
 
-const ROLE_PEER_PLURAL: Record<RoleGroup, string> = {
-  FWD: 'forwards',
-  'WNG/AM': 'wingers/attacking mids',
-  MID: 'midfielders',
-  DEF: 'defenders',
-  GK: 'goalkeepers',
-};
-
-interface CategorySpec {
-  id: string;
-  title: string;
-  note?: string;
-  neutral?: boolean;
-  metricIds: string[];
-}
-
-// Fixed section order and fixed within-section metric order for ALL players regardless of role
-const ALL_STAT_SECTIONS: CategorySpec[] = [
-  {
-    id: 'scoring',
-    title: 'Scoring',
-    metricIds: ['goals', 'npGoals', 'pkGoals', 'pkAtt', 'goalContrib', 'npGoalContrib', 'xg', 'touchesInBox', 'dribbles', 'dribblePct'],
-  },
-  {
-    id: 'shooting',
-    title: 'Shooting',
-    metricIds: ['shots', 'shotsOnTarget', 'sotPct', 'shotConversion', 'goalsPerSot', 'xgot', 'bigChancesMissed'],
-  },
-  {
-    id: 'creating',
-    title: 'Creating',
-    metricIds: [
-      'assists',
-      'xa',
-      'keyPasses',
-      'bigChancesCreated',
-      'lineBreakingPasses',
-      'passesCompleted',
-      'passPct',
-      'longBalls',
-      'crosses',
-      'foulsDrawn',
-    ],
-  },
-  {
-    id: 'defending',
-    title: 'Defending',
-    metricIds: [
-      'tackles',
-      'tacklesWon',
-      'interceptions',
-      'tklPlusInt',
-      'clearances',
-      'blocks',
-      'recoveries',
-      'defensiveActions',
-      'possWonFinalThird',
-    ],
-  },
-  {
-    id: 'discipline',
-    title: 'Discipline',
-    metricIds: ['foulsCommitted', 'yellowCards', 'secondYellowCards', 'redCards'],
-  },
-  {
-    id: 'goalkeeping',
-    title: 'Goalkeeping',
-    metricIds: [
-      'savePct',
-      'saves',
-      'sota',
-      'goalsPrevented',
-      'highClaims',
-      'sweeperActions',
-      'goalsConceded',
-      'cleanSheets',
-      'csPct',
-      'pkFaced',
-      'pkAllowed',
-      'pkSaves',
-      'pkMissedAgainst',
-      'gkWins',
-      'gkDraws',
-      'gkLosses',
-    ],
-  },
-  {
-    id: 'teamContext',
-    title: 'Team context',
-    note: 'Influenced by team strength.',
-    neutral: true,
-    metricIds: ['plusMinus90', 'onOff', 'ppm', 'onGoals', 'onGoalsAgainst', 'plusMinus'],
-  },
-  {
-    id: 'playingTime',
-    title: 'Playing time',
-    neutral: true,
-    metricIds: [
-      'matchesPlayed',
-      'starts',
-      'minutesPlayed',
-      'ninetiesPlayed',
-      'minPct',
-      'minPerMatch',
-      'minPerStart',
-      'completeMatches',
-      'subAppearances',
-      'minPerSub',
-      'unusedSub',
-    ],
-  },
-  {
-    id: 'other',
-    title: 'Other',
-    metricIds: ['offsides', 'ownGoals'],
-  },
-];
-
-// Metrics forced to neutral gray ranking bars (in addition to neutral sections)
-const NEUTRAL_METRIC_IDS = new Set(['offsides']);
-
-// Alias metrics already represented by primary metrics that toggle between Totals and Per 90
-const ALIAS_METRIC_IDS = new Set(['goalsPerShot', 'ga90']);
-
-// Distinct, non-duplicate axes per role for the role-based Shape profile radar
-const RADAR_AXES_BY_ROLE: Record<RoleGroup, string[]> = {
-  FWD: ['goals', 'shots', 'sotPct', 'assists', 'crosses', 'foulsDrawn', 'tklPlusInt'],
-  'WNG/AM': ['goals', 'shots', 'sotPct', 'assists', 'crosses', 'foulsDrawn', 'tklPlusInt'],
-  MID: ['goals', 'assists', 'shots', 'crosses', 'foulsDrawn', 'tacklesWon', 'interceptions'],
-  DEF: ['tacklesWon', 'interceptions', 'foulsCommitted', 'crosses', 'shots', 'assists', 'plusMinus90'],
-  GK: ['savePct', 'saves', 'cleanSheets', 'goalsConceded', 'sota', 'ppm'],
-};
-
-const RADAR_AXIS_LABELS: Record<string, string> = {
-  goals: 'Goals',
-  shots: 'Shots',
-  sotPct: 'Shot accuracy',
-  assists: 'Assists',
-  crosses: 'Crosses',
-  foulsDrawn: 'Fouls drawn',
-  tklPlusInt: 'Tackles + int',
-  tacklesWon: 'Tackles won',
-  interceptions: 'Interceptions',
-  foulsCommitted: 'Fouls committed',
-  plusMinus90: 'Team GD / 90',
-  savePct: 'Save %',
-  saves: 'Saves',
-  cleanSheets: 'Clean sheets',
-  goalsConceded: 'Goals conceded',
-  sota: 'Shots faced',
-  ppm: 'Points / match',
-};
-
 export function ProfileView({
   player,
-  minMinutes,
-  metricsById,
   onOpenProfile,
   onComparePlayer,
   onExportCard,
 }: ProfileViewProps) {
+  // Counts read most naturally as season totals; rankings are always per 90 either way.
   const [mode, setMode] = useState<StatMode>('total');
-  const [per90Benchmark, setPer90Benchmark] = useState<RoleBenchmark | null>(null);
-  const [compareGroups, setCompareGroups] = useState<CompareAgainstGroups | null>(null);
   const [compareOpen, setCompareOpen] = useState(false);
-  const [loading, setLoading] = useState(true);
   const [hoveredMetricId, setHoveredMetricId] = useState<string | null>(null);
   const [tappedMetricId, setTappedMetricId] = useState<string | null>(null);
   const [rankInfoOpen, setRankInfoOpen] = useState(false);
@@ -333,22 +93,10 @@ export function ProfileView({
   const rankInfoRef = useRef<HTMLDivElement | null>(null);
   const shapeInfoRef = useRef<HTMLDivElement | null>(null);
 
-  const benchmarkMinMinutes = Math.max(minMinutes, 450);
-
-  // One flat list of suggested peers, de-duplicated across the old groups.
-  const comparePeers = useMemo(() => {
-    if (!compareGroups) return [];
-    const seen = new Set<string>();
-    return [
-      ...compareGroups.closeInRole,
-      ...compareGroups.midTable,
-      ...compareGroups.bestAcrossRoles,
-    ].filter(({ player: peer }) => {
-      if (seen.has(peer.id)) return false;
-      seen.add(peer.id);
-      return true;
-    });
-  }, [compareGroups]);
+  // The player's peers: their position, in the big five or in their own league.
+  const pool = useMemo(() => poolFor(player), [player]);
+  const peerLabel = useMemo(() => peerLabelFor(player, pool), [player, pool]);
+  const comparePeers = useMemo(() => getCompareSuggestions(player), [player]);
 
   useEffect(() => {
     const mq = window.matchMedia('(max-width: 639px)');
@@ -421,147 +169,79 @@ export function ProfileView({
     };
   }, [shapeInfoOpen]);
 
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    Promise.all([
-      getRoleBenchmarks(player.roleGroup, benchmarkMinMinutes, 'per90'),
-      getCompareAgainstSuggestions(player, benchmarkMinMinutes),
-    ])
-      .then(([benchmark, suggestions]) => {
-        if (cancelled) return;
-        setPer90Benchmark(benchmark);
-        setCompareGroups(suggestions);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [player, benchmarkMinMinutes]);
-
-  const offPitchMinutes = useMemo(() => {
-    const minPct = player.metrics['Min%'];
-    if (minPct === null || minPct === undefined || minPct <= 0 || minPct >= 100) return 0;
-    return player.minutes * (100 / minPct - 1);
-  }, [player]);
-
-  const hasMeaningfulOffPitchSample = offPitchMinutes >= 270;
-
-  // Include any dynamically registered metrics not explicitly mapped into the first 7 sections under "Other"
-  const categories = useMemo(() => {
-    const assigned = new Set<string>(ALIAS_METRIC_IDS);
-    for (const sec of ALL_STAT_SECTIONS) {
-      for (const id of sec.metricIds) assigned.add(id);
-    }
-    const extraIds = Object.keys(metricsById).filter((id) => !assigned.has(id));
-    if (extraIds.length === 0) return ALL_STAT_SECTIONS;
-    return ALL_STAT_SECTIONS.map((sec) =>
-      sec.id === 'other' ? { ...sec, metricIds: [...sec.metricIds, ...extraIds] } : sec
-    );
-  }, [metricsById]);
-
-  const evaluateMetric = (metric: MetricDefinition): MetricEvaluation => {
-    const displayedValue = getMetricValue(player, metric, mode);
-    const formattedValue = formatMetricValue(displayedValue, metric, mode);
-    const per90Value = getMetricValue(player, metric, 'per90');
-    const dist = per90Benchmark?.distributions[metric.id] || [];
-    const percentile = per90Benchmark
-      ? computePercentileRank(per90Value, dist, metric.lowerIsBetter)
-      : null;
-
+  const evaluateMetric = (def: MetricDef): MetricEvaluation => {
+    const value = metricValue(player, def, mode);
+    // Plain facts (shots, cards, saves) are shown but never ranked.
+    const percentile = isFact(def) ? null : percentileIn(pool, def.id, player.ctx);
     return {
-      metric,
-      value: displayedValue,
-      formattedValue,
+      metric: def,
+      value,
+      formattedValue: formatMetric(value, def, mode),
       percentile,
-      peerMedian: per90Benchmark?.medians[metric.id] ?? null,
-      peerCount: dist.length,
-      tier: getPercentileTier(percentile),
+      peerMedian: pool.medians[def.id] ?? null,
+      peerCount: pool.distributions[def.id]?.length ?? 0,
+      tier: tierFor(percentile),
     };
   };
 
-  // Fixed section order and fixed within-section order; omit only null/missing values (real 0s stay)
+  // Fixed section and row order; a row is left out only when FotMob has no number for it.
   const categoryEvaluations = useMemo(() => {
-    return categories
-      .map((cat) => {
-        const rows = cat.metricIds
-          .filter((id) => (id === 'onOff' ? hasMeaningfulOffPitchSample : true))
-          .map((id) => metricsById[id])
-          .filter((m): m is MetricDefinition => Boolean(m))
-          .map((metric) => evaluateMetric(metric))
-          .filter((ev) => ev.value !== null && Number.isFinite(ev.value));
-
-        return { ...cat, rows };
-      })
+    return profileSections(player.roleGroup)
+      .map((cat) => ({
+        ...cat,
+        rows: cat.metricIds
+          .map((id) => DISPLAY_METRICS[id])
+          .filter((def): def is MetricDef => Boolean(def))
+          .map((def) => evaluateMetric(def))
+          .filter((ev) => ev.value !== null && Number.isFinite(ev.value)),
+      }))
       .filter((cat) => cat.rows.length > 0);
-  }, [categories, metricsById, player, mode, per90Benchmark, hasMeaningfulOffPitchSample]);
+  }, [player, mode, pool]);
 
-  // Shape profile radar (distinct role-based axes, per-90 percentiles)
+  // Shape profile radar: the position's radar axes from the catalog, as per-90 percentiles.
   const radarPoints: RadarAxisPoint[] = useMemo(() => {
-    const ids = RADAR_AXES_BY_ROLE[player.roleGroup];
-    return ids
-      .map((id) => metricsById[id])
-      .filter((m): m is MetricDefinition => Boolean(m))
-      .map((metric) => {
-        const ev = evaluateMetric(metric);
-        return {
-          id: metric.id,
-          shortLabel: metric.shortLabel,
-          label: RADAR_AXIS_LABELS[metric.id] ?? getPlainMetricLabel(metric),
-          pctA: ev.percentile,
-          valA: ev.formattedValue,
-        };
-      });
-  }, [player, metricsById, mode, per90Benchmark]);
+    return RADAR_BY_GROUP[player.roleGroup].map((id) => {
+      const def = METRICS_BY_ID[id];
+      const ev = evaluateMetric(def);
+      return {
+        id,
+        shortLabel: def.short,
+        label: radarLabel(def),
+        pctA: ev.percentile,
+        valA: ev.formattedValue,
+      };
+    });
+  }, [player, mode, pool]);
 
-  // Three compact role-based headline strip cards (always season totals)
-  const headlineStats: ProfileHeadlineStat[] = useMemo(() => {
-    const gls = Math.round(player.metrics['Gls'] ?? 0).toLocaleString('en-US');
-    const ast = Math.round(player.metrics['Ast'] ?? 0).toLocaleString('en-US');
+  // The three stats this position is judged on first, with their percentiles.
+  const headline = useMemo(() => {
+    return HEADLINE_BY_GROUP[player.roleGroup].map((id) => {
+      const def = METRICS_BY_ID[id];
+      const value = metricValue(player, def, 'total');
+      return {
+        label: metricLabel(def, 'total'),
+        value: formatMetric(value, def, 'total'),
+        percentile: percentileIn(pool, id, player.ctx),
+      };
+    });
+  }, [player, pool]);
+  const headlineStats: ProfileHeadlineStat[] = headline.map(({ label, value }) => ({ label, value }));
+  const headlinePercentiles = headline.map((h) => h.percentile);
 
-    let thirdLabel = 'Shots';
-    let thirdVal = Math.round(player.metrics['Sh'] ?? 0).toLocaleString('en-US');
-    if (player.roleGroup === 'DEF' || player.roleGroup === 'MID') {
-      thirdLabel = 'Tackles + interceptions';
-      const rec = (player.metrics['TklW'] ?? 0) + (player.metrics['Int'] ?? 0);
-      thirdVal = Math.round(rec).toLocaleString('en-US');
-    } else if (player.roleGroup === 'GK') {
-      thirdLabel = 'Saves';
-      thirdVal = Math.round(player.metrics['Saves'] ?? 0).toLocaleString('en-US');
-    }
-
-    return [
-      { label: 'Goals', value: gls },
-      { label: 'Assists', value: ast },
-      { label: thirdLabel, value: thirdVal },
-    ];
-  }, [player]);
-
-  const exportProfile: PercentileProfile | null = useMemo(() => {
-    if (!per90Benchmark) return null;
-    const allEvaluations = categoryEvaluations.flatMap((c) => c.rows);
-    const validPcts = allEvaluations
-      .map((e) => e.percentile)
-      .filter((p): p is number => p !== null);
-    const avg =
-      validPcts.length > 0
-        ? Math.round(validPcts.reduce((s, p) => s + p, 0) / validPcts.length)
-        : null;
-
-    return {
+  const exportProfile: PercentileProfile = useMemo(
+    () => ({
       player,
       roleGroup: player.roleGroup,
       mode,
-      minMinutes: benchmarkMinMinutes,
-      peerCount: per90Benchmark.peerCount,
-      meetsThreshold: player.minutes >= benchmarkMinMinutes,
-      evaluations: allEvaluations,
-      averagePercentile: avg,
-    };
-  }, [per90Benchmark, categoryEvaluations, player, mode, benchmarkMinMinutes]);
+      minMinutes: player.minMinutes,
+      peerCount: pool.size,
+      peerLabel,
+      meetsThreshold: player.qualified,
+      evaluations: categoryEvaluations.flatMap((c) => c.rows),
+      averagePercentile: roleScoreOf(player),
+    }),
+    [categoryEvaluations, player, mode, pool, peerLabel]
+  );
 
   const exportRadarAxes: ProfileRadarAxis[] = useMemo(() => {
     const topIds = new Set(
@@ -603,9 +283,10 @@ export function ProfileView({
         Each stat is adjusted to a per-90 basis and covers matches from the 2026/27 season so far.
       </p>
       <p className="text-xs leading-relaxed text-ink-2 mt-2">
-        Players are compared with positional peers across Europe&apos;s top 5 leagues and placed
-        into a percentile ranking. For example, a player in the 90th percentile for Goals scores
-        more per 90 than 90% of players in his position.
+        Players are compared with positional peers across {peerLeaguePhrase(player)} and placed
+        into a percentile ranking. For example, a player in the 90th percentile for non-penalty
+        goals scores more per 90 than 90% of players in his position. Peers need at least{' '}
+        {player.minMinutes.toLocaleString('en-US')} league minutes to count.
       </p>
       <p className="text-xs leading-relaxed text-ink-2 mt-2">
         The brightest axes mark the player&apos;s three strongest areas.
@@ -627,12 +308,12 @@ export function ProfileView({
         </button>
       </div>
       <p className="text-xs leading-relaxed text-ink-2">
-        Each bar shows how a player ranks against other {ROLE_PEER_PLURAL[player.roleGroup]} in
-        Europe&apos;s top 5 leagues. Bars grow from the dashed halfway line, which marks the
-        median player: right is above, left is below.
+        Each bar shows how a player ranks against other {peerLabel}. Bars grow from the dashed
+        halfway line, which marks the median player: right is above, left is below.
       </p>
       <p className="text-xs leading-relaxed text-ink-2 mt-2">
-        Yellow is the top 10%, white is above the median, grey is below, and red is the bottom 10%.
+        Yellow is elite (90th percentile and up), white is strong (70th to 89th), grey is average
+        and red is weak (below the 30th). Shots, saves and cards are plain counts with no ranking.
       </p>
       <p className="text-meta leading-relaxed text-ink-3 mt-2.5">
         Rankings use per-90 rates, so playing time doesn&apos;t skew them, even when you&apos;re
@@ -644,13 +325,8 @@ export function ProfileView({
   // The player's best real ranking, as the headline of the page and of the card.
   const minutes = useMemo(() => getMinutesBreakdown(player), [player]);
   const claim = useMemo(
-    () =>
-      buildClaim(
-        categoryEvaluations.flatMap((c) => c.rows),
-        player.roleGroup,
-        (ev) => getPlainMetricLabel(ev.metric)
-      ),
-    [categoryEvaluations, player.roleGroup]
+    () => buildClaim(categoryEvaluations.flatMap((c) => c.rows), peerLabel, player.qualified),
+    [categoryEvaluations, peerLabel, player.qualified]
   );
 
   // Share is the primary action; Compare leads to VS with the opponent slot open.
@@ -658,9 +334,7 @@ export function ProfileView({
     <>
       <button
         type="button"
-        disabled={!exportProfile}
         onClick={() => {
-          if (!exportProfile) return;
           onExportCard({
             kind: 'profile',
             profile: exportProfile,
@@ -688,20 +362,6 @@ export function ProfileView({
       <CopyLinkButton />
     </>
   );
-
-  // Role-group percentile for each headline stat, read from the table rows.
-  const headlinePercentiles = useMemo(() => {
-    const third =
-      player.roleGroup === 'GK'
-        ? 'saves'
-        : player.roleGroup === 'DEF' || player.roleGroup === 'MID'
-          ? 'tklPlusInt'
-          : 'shots';
-    const byId = new Map(
-      categoryEvaluations.flatMap((c) => c.rows).map((ev) => [ev.metric.id, ev.percentile])
-    );
-    return ['goals', 'assists', third].map((id) => byId.get(id) ?? null);
-  }, [categoryEvaluations, player.roleGroup]);
 
   return (
     <section aria-label={`Player Profile for ${player.name}`} className="space-y-5 sm:space-y-6 min-w-0">
@@ -758,7 +418,7 @@ export function ProfileView({
                   <span>{player.league}</span>
                   <span aria-hidden="true" className="text-ink-4">·</span>
                   <span>
-                    {ROLE_NAME[player.roleGroup]}
+                    {player.pos.label || GROUP_NAME[player.roleGroup]}
                     {player.age !== null && ` · ${player.age}`}
                     {` · ${player.nationCode}`}
                   </span>
@@ -823,12 +483,20 @@ export function ProfileView({
             <div className="px-2 sm:px-2.5 pb-4 border-b border-line">
               <h2 className="text-title font-medium text-ink">Season performance</h2>
               <p className="text-xs text-ink-3 mt-1">
-                All available stats for the 2026/27 season
+                {player.league}, 2026/27 season
               </p>
 
               <div className="mt-3 flex items-center justify-between gap-3">
-                <span className="text-xs text-ink-3 tabular-nums">
+                <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-3 tabular-nums">
                   {player.minutes.toLocaleString('en-US')} min
+                  {!player.qualified && (
+                    <span
+                      title={`Rankings settle at ${player.minMinutes.toLocaleString('en-US')} league minutes`}
+                      className="inline-flex items-center h-5 px-2 rounded-full border border-line-strong text-meta font-medium text-ink-2"
+                    >
+                      Early read · low sample
+                    </span>
+                  )}
                 </span>
 
                 {/* Local Totals / Per 90 Toggle (swaps displayed values only) */}
@@ -914,20 +582,12 @@ export function ProfileView({
                   </div>
 
                   <div>
-                    {loading && !per90Benchmark
-                      ? cat.metricIds
-                          .filter((id) => (id === 'onOff' ? hasMeaningfulOffPitchSample : true))
-                          .map((id) => (
-                            <div key={id} className="px-2 sm:px-2.5 py-3">
-                              <div className="h-4 bg-raised rounded-md" />
-                            </div>
-                          ))
-                      : cat.rows.map((ev) => {
-                          const useNeutral = cat.neutral || NEUTRAL_METRIC_IDS.has(ev.metric.id);
+                    {cat.rows.map((ev) => {
+                          const useNeutral = cat.neutral || isFact(ev.metric);
                           const barClass = useNeutral ? 'bg-neutral-bar' : percentileBarClass(ev.percentile);
                           const hasRanking = ev.percentile !== null;
                           const pct = ev.percentile ?? 0;
-                          const plainLabel = getPlainMetricLabel(ev.metric);
+                          const plainLabel = metricLabel(ev.metric, mode);
                           const isActive =
                             hasRanking &&
                             (tappedMetricId === ev.metric.id || hoveredMetricId === ev.metric.id);
@@ -940,7 +600,7 @@ export function ProfileView({
                               >
                                 <div className="flex items-start justify-between gap-3 w-full sm:contents">
                                   <span
-                                    title={`${ev.metric.shortLabel} · ${ev.metric.description}`}
+                                    title={`${ev.metric.short} · ${ev.metric.description}`}
                                     className="flex-1 min-w-0 text-body leading-snug text-ink sm:truncate"
                                   >
                                     {plainLabel}
@@ -985,7 +645,7 @@ export function ProfileView({
                               <div className="flex items-start justify-between gap-3 w-full sm:contents">
                                 {/* Plain label on the left (full wrap on mobile, truncate on desktop) */}
                                 <span
-                                  title={`${ev.metric.shortLabel} · ${ev.metric.description}`}
+                                  title={`${ev.metric.short} · ${ev.metric.description}`}
                                   className="flex-1 min-w-0 text-body leading-snug text-ink sm:truncate"
                                 >
                                   {plainLabel}
@@ -1059,7 +719,7 @@ export function ProfileView({
               <div className="min-w-0">
                 <h2 className="text-title font-medium text-ink">Shape profile</h2>
                 <p className="text-xs text-ink-3 mt-1">
-                  Stats compared to other {ROLE_PEER_PLURAL[player.roleGroup]}
+                  Stats compared to other {peerLabel}
                 </p>
               </div>
 
@@ -1090,21 +750,15 @@ export function ProfileView({
                 )}
               </div>
             </div>
-            {loading && !per90Benchmark ? (
-              <div className="h-[280px] sm:h-[320px] flex items-center justify-center text-xs text-ink-4">
-                Computing role rankings…
-              </div>
-            ) : (
-              <RadarPlot
-                points={radarPoints}
-                nameA={player.lastName}
-                size={340}
-                highlightTopAxes={3}
-                usePlainLabels
-                interactive={false}
-                showLegend={false}
-              />
-            )}
+            <RadarPlot
+              points={radarPoints}
+              nameA={player.lastName}
+              size={340}
+              highlightTopAxes={3}
+              usePlainLabels
+              interactive={false}
+              showLegend={false}
+            />
           </div>
 
           {/* 5. Compare Against Drop Column */}
@@ -1137,7 +791,7 @@ export function ProfileView({
                     id="compare-against-column"
                     className="border-t border-line divide-y divide-line-soft px-5 sm:px-6"
                   >
-                    {comparePeers.map(({ player: peer }) => (
+                    {comparePeers.map((peer) => (
                       <div
                         key={peer.id}
                         className="py-2.5 flex items-center justify-between gap-3 min-h-[56px]"

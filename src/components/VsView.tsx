@@ -4,20 +4,14 @@ import { ChevronDown, Search, Share, X } from 'lucide-react';
 import {
   buildVsRows,
   type ExportCardPayload,
-  type VsComparisonRow,
   type VsRadarAxis,
 } from '../lib/cardRenderer';
-import { formatShortClubName } from '../lib/csvAdapter';
-import { posterFields, resultHeadline } from '../lib/poster';
-import { computePercentileRank, getMetricValue } from '../lib/statsEngine';
-import { getRoleBenchmarks } from '../services/playerRepository';
-import type {
-  MetricDefinition,
-  Player,
-  RoleBenchmark,
-  RoleGroup,
-  StatMode,
-} from '../types/player';
+import { formatShortClubName } from '../lib/clubs';
+import { GROUP_NAME, VS_SECTIONS, radarLabel, vsSectionOf } from '../lib/metrics';
+import { posterFields } from '../lib/poster';
+import { METRICS_BY_ID, RADAR_BY_GROUP, percentileIn } from '../lib/stats';
+import { referencePoolLabel, scoreMatchup } from '../services/playerRepository';
+import type { Player, StatMode } from '../types/player';
 import { getMinutesBreakdown } from '../lib/minutes';
 import { ClubBadge } from './ClubBadge';
 import { PlayerAvatar } from './PlayerAvatar';
@@ -28,8 +22,6 @@ interface VsViewProps {
   allPlayers: Player[];
   playerA: Player;
   playerB: Player | null;
-  minMinutes: number;
-  metricsById: Record<string, MetricDefinition>;
   onSelectPlayerA: (player: Player) => void;
   onSelectPlayerB: (player: Player) => void;
   onOpenProfile: (player: Player) => void;
@@ -40,178 +32,19 @@ interface VsMatchupProps extends Omit<VsViewProps, 'playerB'> {
   playerB: Player;
 }
 
-interface SectionSpec {
-  id: string;
-  title: string;
-  note?: string;
-  metricIds: string[];
-}
-
-const PLAIN_METRIC_LABELS: Record<string, string> = {
-  goals: 'Goals',
-  npGoals: 'Non-penalty goals',
-  goalContrib: 'Goals + assists',
-  npGoalContrib: 'Goals + assists (no pens)',
-  xg: 'Expected goals',
-  shots: 'Shots',
-  shotsOnTarget: 'Shots on target',
-  sotPct: 'Shot accuracy',
-  goalsPerShot: 'Goals per shot',
-  shotConversion: 'Shot conversion',
-  assists: 'Assists',
-  crosses: 'Crosses',
-  foulsDrawn: 'Fouls drawn',
-  xa: 'Expected assists',
-  tacklesWon: 'Tackles won',
-  interceptions: 'Interceptions',
-  tklPlusInt: 'Tackles + interceptions',
-  foulsCommitted: 'Fouls committed',
-  yellowCards: 'Yellow cards',
-  redCards: 'Red cards',
-  plusMinus90: 'Team goal diff / 90',
-  ppm: 'Points per match',
-  onOff: 'On-off net / 90',
-  savePct: 'Save percentage',
-  saves: 'Saves',
-  sota: 'Shots faced',
-  pkSaves: 'Penalty saves',
-  goalsConceded: 'Goals conceded',
-  cleanSheets: 'Clean sheets',
-  csPct: 'Clean sheet %',
-  xgot: 'Expected goals on target',
-  bigChancesMissed: 'Big chances missed',
-  touchesInBox: 'Touches in opposition box',
-  dribbles: 'Successful dribbles',
-  dribblePct: 'Dribble success',
-  keyPasses: 'Chances created',
-  bigChancesCreated: 'Big chances created',
-  lineBreakingPasses: 'Line-breaking passes',
-  passesCompleted: 'Accurate passes',
-  passPct: 'Pass accuracy',
-  longBalls: 'Accurate long balls',
-  tackles: 'Tackles',
-  clearances: 'Clearances',
-  blocks: 'Blocks',
-  recoveries: 'Recoveries',
-  defensiveActions: 'Defensive actions',
-  possWonFinalThird: 'Possession won in final third',
-  goalsPrevented: 'Goals prevented',
-  highClaims: 'High claims',
-  sweeperActions: 'Sweeper actions',
-  rating: 'FotMob rating',
-};
-
-const OUTFIELD_SECTIONS: SectionSpec[] = [
-  {
-    id: 'scoring',
-    title: 'Scoring',
-    metricIds: ['goals', 'npGoals', 'goalContrib', 'npGoalContrib', 'xg', 'touchesInBox', 'dribbles'],
-  },
-  {
-    id: 'shooting',
-    title: 'Shooting',
-    metricIds: ['shots', 'shotsOnTarget', 'sotPct', 'goalsPerShot', 'xgot'],
-  },
-  {
-    id: 'creating',
-    title: 'Creating',
-    metricIds: ['assists', 'xa', 'keyPasses', 'bigChancesCreated', 'passPct', 'crosses', 'foulsDrawn'],
-  },
-  {
-    id: 'defending',
-    title: 'Defending',
-    metricIds: ['tackles', 'tacklesWon', 'interceptions', 'tklPlusInt', 'clearances', 'recoveries'],
-  },
-  {
-    id: 'discipline',
-    title: 'Discipline',
-    note: 'Fewer is better.',
-    metricIds: ['foulsCommitted', 'yellowCards', 'redCards'],
-  },
-  {
-    id: 'teamContext',
-    title: 'Team context',
-    note: 'Influenced by team strength.',
-    metricIds: ['plusMinus90', 'ppm', 'onOff'],
-  },
-];
-
-const GK_SECTIONS: SectionSpec[] = [
-  {
-    id: 'shotStopping',
-    title: 'Shot-stopping',
-    metricIds: ['savePct', 'saves', 'sota', 'pkSaves'],
-  },
-  {
-    id: 'goalPrevention',
-    title: 'Goal prevention',
-    metricIds: ['goalsConceded', 'goalsPrevented', 'cleanSheets', 'csPct'],
-  },
-  {
-    id: 'discipline',
-    title: 'Discipline',
-    note: 'Fewer is better.',
-    metricIds: ['foulsCommitted', 'yellowCards', 'redCards'],
-  },
-  {
-    id: 'teamContext',
-    title: 'Team context',
-    note: 'Influenced by team strength.',
-    metricIds: ['plusMinus90', 'ppm', 'onOff'],
-  },
-];
-
-const OUTFIELD_RADAR_AXIS_IDS = [
-  'goals',
-  'assists',
-  'shots',
-  'shotsOnTarget',
-  'shotConversion',
-  'crosses',
-  'foulsDrawn',
-  'tklPlusInt',
-];
-
-const GK_RADAR_AXIS_IDS = [
-  'savePct',
-  'saves',
-  'cleanSheets',
-  'csPct',
-  'goalsConceded',
-  'sota',
-  'pkSaves',
-];
-
-const ROLE_SINGULAR: Record<RoleGroup, string> = {
-  FWD: 'forward',
-  'WNG/AM': 'winger/attacking mid',
-  MID: 'midfielder',
-  DEF: 'defender',
-  GK: 'goalkeeper',
-};
-
 const POPOVER_VIEWPORT_MARGIN = 16;
-
-function getOffPitchMinutes(player: Player): number {
-  const minPct = player.metrics['Min%'];
-  if (minPct === null || minPct === undefined || minPct <= 0 || minPct >= 100) return 0;
-  return player.minutes * (100 / minPct - 1);
-}
 
 function VsMatchupView({
   allPlayers,
   playerA,
   playerB,
-  minMinutes,
-  metricsById,
   onSelectPlayerA,
   onSelectPlayerB,
   onOpenProfile,
   onExportCard,
 }: VsMatchupProps) {
-  const [mode, setMode] = useState<StatMode>('total');
-  const [benchmarkA, setBenchmarkA] = useState<RoleBenchmark | null>(null);
-  const [benchmarkB, setBenchmarkB] = useState<RoleBenchmark | null>(null);
+  // Per 90 is the fair default; Totals only changes the figures shown, never who wins a round.
+  const [mode, setMode] = useState<StatMode>('per90');
   const [activePopover, setActivePopover] = useState<'stats' | 'radar' | null>(null);
   const [isMobileViewport, setIsMobileViewport] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth < 640 : false
@@ -227,41 +60,6 @@ function VsMatchupView({
   const popoverRef = useRef<HTMLDivElement>(null);
 
   const isGKMatchup = playerA.roleGroup === 'GK' && playerB.roleGroup === 'GK';
-  const isMismatchedFamily = (playerA.roleGroup === 'GK') !== (playerB.roleGroup === 'GK');
-
-  // Auto-correct mismatched GK vs outfield pairs if arrived via stale state
-  useEffect(() => {
-    if (!isMismatchedFamily || allPlayers.length === 0) return;
-    const isAGK = playerA.roleGroup === 'GK';
-    const compatible =
-      allPlayers.find(
-        (p) => p.id !== playerA.id && (isAGK ? p.roleGroup === 'GK' : p.roleGroup !== 'GK') && p.minutes >= 450
-      ) ||
-      allPlayers.find(
-        (p) => p.id !== playerA.id && (isAGK ? p.roleGroup === 'GK' : p.roleGroup !== 'GK')
-      );
-    if (compatible) {
-      onSelectPlayerB(compatible);
-    }
-  }, [isMismatchedFamily, playerA, allPlayers, onSelectPlayerB]);
-
-  const benchmarkMinMinutes = Math.max(minMinutes, 450);
-
-  // Always compute peer rankings using per-90 rates for dual profile overlay radar
-  useEffect(() => {
-    let cancelled = false;
-    Promise.all([
-      getRoleBenchmarks(playerA.roleGroup, benchmarkMinMinutes, 'per90'),
-      getRoleBenchmarks(playerB.roleGroup, benchmarkMinMinutes, 'per90'),
-    ]).then(([bmA, bmB]) => {
-      if (cancelled) return;
-      setBenchmarkA(bmA);
-      setBenchmarkB(bmB);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [playerA.roleGroup, playerB.roleGroup, benchmarkMinMinutes]);
 
   const updatePopoverPlacement = useCallback(() => {
     if (typeof window === 'undefined') return;
@@ -335,123 +133,56 @@ function VsMatchupView({
     };
   }, [activePopover, updatePopoverPlacement]);
 
-  const sections = isGKMatchup ? GK_SECTIONS : OUTFIELD_SECTIONS;
-
-  const hasBothOffPitchSamples = useMemo(
-    () => getOffPitchMinutes(playerA) >= 270 && getOffPitchMinutes(playerB) >= 270,
-    [playerA, playerB]
+  // The contest itself: rounds, score and verdict, always on per-90 / rate values.
+  const { result, pool } = useMemo(() => scoreMatchup(playerA, playerB), [playerA, playerB]);
+  const { score, verdict } = result;
+  const decided = score.a + score.b + score.draws;
+  const poolLabel = useMemo(
+    () => referencePoolLabel(playerA, playerB, pool),
+    [playerA, playerB, pool]
   );
-
-  const orderedMetrics = useMemo(() => {
-    const list: MetricDefinition[] = [];
-    for (const sec of sections) {
-      for (const id of sec.metricIds) {
-        if (id === 'onOff' && !hasBothOffPitchSamples) continue;
-        const m = metricsById[id];
-        if (m) list.push(m);
-      }
-    }
-    return list;
-  }, [sections, metricsById, hasBothOffPitchSamples]);
-
-  const { pctMapA, pctMapB } = useMemo(() => {
-    const mapA: Record<string, number | null> = {};
-    const mapB: Record<string, number | null> = {};
-    const radarIds = isGKMatchup ? GK_RADAR_AXIS_IDS : OUTFIELD_RADAR_AXIS_IDS;
-
-    for (const id of radarIds) {
-      const metric = metricsById[id];
-      if (!metric) continue;
-      const per90A = getMetricValue(playerA, metric, 'per90');
-      const per90B = getMetricValue(playerB, metric, 'per90');
-      mapA[id] = benchmarkA
-        ? computePercentileRank(per90A, benchmarkA.distributions[id] || [], metric.lowerIsBetter)
-        : null;
-      mapB[id] = benchmarkB
-        ? computePercentileRank(per90B, benchmarkB.distributions[id] || [], metric.lowerIsBetter)
-        : null;
-    }
-
-    return { pctMapA: mapA, pctMapB: mapB };
-  }, [isGKMatchup, metricsById, playerA, playerB, benchmarkA, benchmarkB]);
 
   const rows = useMemo(
-    () =>
-      buildVsRows(playerA, playerB, orderedMetrics, mode, {
-        plainLabels: PLAIN_METRIC_LABELS,
-      }),
-    [playerA, playerB, orderedMetrics, mode]
+    () => buildVsRows(playerA, playerB, result, mode),
+    [playerA, playerB, result, mode]
   );
 
-  // Scoreline for the masthead: how many compared stats each side leads.
-  const tally = useMemo(() => {
-    let a = 0;
-    let b = 0;
-    for (const r of rows) {
-      if (r.winner === 'A') a += 1;
-      else if (r.winner === 'B') b += 1;
-    }
-    return { a, b };
-  }, [rows]);
-
-  const result = useMemo(
-    () => resultHeadline(playerA.lastName, playerB.lastName, tally.a, tally.b, rows.length),
-    [playerA.lastName, playerB.lastName, tally, rows.length]
-  );
   const [fieldA, fieldB] = useMemo(
     () => posterFields(playerA.squad, playerB.squad),
     [playerA.squad, playerB.squad]
   );
-  const matchupKey = `${playerA.id}|${playerB.id}|${mode}`;
-  const shownA = useCountUp(tally.a, matchupKey);
-  const shownB = useCountUp(tally.b, matchupKey);
+  const matchupKey = `${playerA.id}|${playerB.id}`;
+  const shownA = useCountUp(score.a, matchupKey);
+  const shownB = useCountUp(score.b, matchupKey);
 
-  const openShare = () =>
-    onExportCard({
-      kind: 'vs',
-      playerA,
-      playerB,
-      rows,
-      radarAxes: exportRadarAxes,
-      mode,
-      minMinutes,
-    });
-
-  const rowsByMetricId = useMemo(() => {
-    const map: Record<string, VsComparisonRow> = {};
-    for (const r of rows) {
-      map[r.metric.id] = r;
-    }
-    return map;
-  }, [rows]);
-
-  const groupedSections = useMemo(() => {
-    return sections
-      .map((sec) => ({
+  const groupedSections = useMemo(
+    () =>
+      VS_SECTIONS.map((sec) => ({
         ...sec,
-        rows: sec.metricIds
-          .map((id) => rowsByMetricId[id])
-          .filter((r): r is VsComparisonRow => Boolean(r)),
-      }))
-      .filter((sec) => sec.rows.length > 0);
-  }, [sections, rowsByMetricId]);
+        rows: rows.filter((r) => vsSectionOf(r.metric) === sec.id),
+      })).filter((sec) => sec.rows.length > 0),
+    [rows]
+  );
 
-  // Radar axes: always per-90 percentiles vs each player's own role group
+  // Radar: both outlines are percentiles in the same shared pool as the rounds.
   const radarPoints: RadarAxisPoint[] = useMemo(() => {
-    const axisIds = isGKMatchup ? GK_RADAR_AXIS_IDS : OUTFIELD_RADAR_AXIS_IDS;
-    return axisIds
-      .map((id) => metricsById[id])
-      .filter((m): m is MetricDefinition => Boolean(m))
-      .map((metric) => ({
-        id: metric.id,
-        shortLabel: metric.shortLabel,
-        label: PLAIN_METRIC_LABELS[metric.id] ?? metric.label,
-        pctA: pctMapA[metric.id] ?? null,
+    const ids =
+      playerA.roleGroup === playerB.roleGroup
+        ? RADAR_BY_GROUP[playerA.roleGroup]
+        : result.rounds.map((r) => r.metric.id);
+    return ids.map((id) => {
+      const def = METRICS_BY_ID[id];
+      return {
+        id,
+        shortLabel: def.short,
+        label: radarLabel(def),
+        pctA: percentileIn(pool, id, playerA.ctx),
         valA: '',
-        pctB: pctMapB[metric.id] ?? null,
+        pctB: percentileIn(pool, id, playerB.ctx),
         valB: '',
-      }));
-  }, [isGKMatchup, metricsById, pctMapA, pctMapB]);
+      };
+    });
+  }, [playerA, playerB, result, pool]);
 
   const exportRadarAxes: VsRadarAxis[] = useMemo(
     () =>
@@ -463,13 +194,58 @@ function VsMatchupView({
     [radarPoints]
   );
 
+  const openShare = () =>
+    onExportCard({
+      kind: 'vs',
+      playerA,
+      playerB,
+      rows,
+      score,
+      verdict,
+      radarAxes: exportRadarAxes,
+      mode,
+    });
+
   const compatiblePool = useMemo(
     () => allPlayers.filter((p) => (isGKMatchup ? p.roleGroup === 'GK' : p.roleGroup !== 'GK')),
     [allPlayers, isGKMatchup]
   );
 
-  const minutesA = useMemo(() => getMinutesBreakdown(playerA), [playerA]);
-  const minutesB = useMemo(() => getMinutesBreakdown(playerB), [playerB]);
+  // Who is still under the minutes bar, for the early-read note.
+  const lowSample = [playerA, playerB].filter((p) => !p.qualified);
+
+  const statsExplanation = (
+    <>
+      <p className="text-xs leading-relaxed text-ink-2">
+        Each row is one round, and each round is one skill. Rounds are decided on per-90 values
+        and success rates, ranked among {poolLabel}, so the winner of a round never changes when
+        you switch to Totals.
+      </p>
+      <p className="text-xs leading-relaxed text-ink-2 mt-2">
+        A round is a draw when the gap is too small to matter, and void when a player doesn&apos;t
+        have enough data. Penalties, fouls, cards and team results never score. For stats
+        marked fewer-is-better, the lower number wins.
+      </p>
+    </>
+  );
+
+  const radarExplanation = (
+    <>
+      <p className="text-xs leading-relaxed text-ink-2">
+        The overlay puts both players&apos; profiles on one chart so you can see where each is
+        stronger.
+      </p>
+      <p className="text-xs leading-relaxed text-ink-2 mt-2">
+        Each axis shows a percentile: how a player&apos;s per-90 rate ranks among {poolLabel}.
+        Both players are ranked in the same pool, and per-90 rates keep playing time from
+        distorting the shape, so this chart doesn&apos;t change with the Totals / Per 90 toggle.
+      </p>
+      <p className="text-xs leading-relaxed text-ink-2 mt-2">
+        The wider a player&apos;s outline, the stronger he is across more areas. Where the two
+        outlines separate shows where one clearly leads.
+      </p>
+    </>
+  );
 
   return (
     <section aria-label="VS Head-to-Head Comparison" className="space-y-6 min-w-0">
@@ -515,7 +291,7 @@ function VsMatchupView({
               colour keeps the digits clear where a crest runs behind them. */}
           <div
             role="img"
-            aria-label={`Stats won out of ${rows.length}: ${playerA.lastName} ${tally.a}, ${playerB.lastName} ${tally.b}`}
+            aria-label={`Rounds won out of ${decided}: ${playerA.lastName} ${score.a}, ${playerB.lastName} ${score.b}`}
             className="absolute left-1/2 ml-[5px] sm:ml-[9px] top-[calc(50%-38px)] sm:top-[calc(50%-50px)] -translate-x-1/2 -translate-y-1/2 grid grid-cols-2 gap-x-[0.36em] skew-x-[-8deg] select-none pointer-events-none font-score leading-none"
             // Sized from the poster's own width, so it fits a phone, a tablet or a wide screen alike
             style={{ fontSize: 'clamp(3.25rem, 15cqw, 9.5rem)' }}
@@ -589,8 +365,25 @@ function VsMatchupView({
         <div className="border-t border-line px-4 sm:px-6 py-4 sm:py-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div className="min-w-0 text-center md:text-left">
             <p className="font-editorial text-figure min-[430px]:text-name leading-[0.95] text-signal">
-              {result.headline}
+              {verdict.headline}
             </p>
+            <p className="mt-2 text-body text-ink-2 leading-snug">{verdict.line}</p>
+            <p className="mt-1 text-xs text-ink-4">
+              {verdict.detail}
+              {score.voided > 0 && `, ${score.voided} void`}
+            </p>
+            {lowSample.length > 0 && (
+              <p className="mt-2 inline-flex flex-wrap items-center justify-center md:justify-start gap-x-2 gap-y-1 text-xs text-ink-3">
+                <span className="inline-flex items-center h-5 px-2 rounded-full border border-line-strong text-meta font-medium text-ink-2">
+                  Low sample
+                </span>
+                <span>
+                  {lowSample
+                    .map((p) => `${p.lastName} ${p.minutes.toLocaleString('en-US')} of ${p.minMinutes.toLocaleString('en-US')} min`)
+                    .join(' · ')}
+                </span>
+              </p>
+            )}
           </div>
           <div className="flex items-center justify-center gap-2 shrink-0">
             <button
@@ -679,9 +472,7 @@ function VsMatchupView({
                   <h3 className="label-quiet text-ink-4">
                     {sec.title}
                   </h3>
-                  {sec.note && (
-                    <span className="text-xs text-ink-4 text-right ml-auto">{sec.note}</span>
-                  )}
+
                 </div>
 
                 <div>
@@ -705,6 +496,15 @@ function VsMatchupView({
                           <div className="text-xs font-medium leading-snug text-ink">
                             {row.plainLabel}
                           </div>
+                          {(row.outcome === 'draw' || row.outcome === 'void' || row.metric.lowerIsBetter) && (
+                            <div className="text-meta leading-snug text-ink-4">
+                              {row.outcome === 'draw'
+                                ? 'Too close to call'
+                                : row.outcome === 'void'
+                                  ? 'Not enough data'
+                                  : 'Fewer is better'}
+                            </div>
+                          )}
                         </div>
 
                         {/* Line 2 on mobile: left value, left bar, right bar, right value (md:contents flattens into 5-col grid) */}
@@ -755,13 +555,22 @@ function VsMatchupView({
             ))}
           </div>
 
-          {/* Conditional Cross-Position Footer Note */}
-          {playerA.roleGroup !== playerB.roleGroup && (
-            <div className="mx-2 mt-3 pt-3 border-t border-line text-xs text-ink-3">
-              Different positions: {playerA.lastName} ({ROLE_SINGULAR[playerA.roleGroup]}) vs{' '}
-              {playerB.lastName} ({ROLE_SINGULAR[playerB.roleGroup]}).
-            </div>
-          )}
+          {/* What the rounds were ranked against, and any caveats */}
+          <div className="mx-2 mt-3 pt-3 border-t border-line text-xs text-ink-3 space-y-1">
+            <p>
+              Rounds ranked among {pool.size.toLocaleString('en-US')} {poolLabel}.
+            </p>
+            {verdict.crossPosition && (
+              <p>
+                Different positions: {playerA.lastName} ({GROUP_NAME[playerA.roleGroup].toLowerCase()}) vs{' '}
+                {playerB.lastName} ({GROUP_NAME[playerB.roleGroup].toLowerCase()}), judged on the
+                skills both are measured on.
+              </p>
+            )}
+            {playerA.leagueId !== playerB.leagueId && (verdict.crossLeague || playerA.leagueTier === 'other') && (
+              <p>Different leagues: the numbers are not adjusted for league strength.</p>
+            )}
+          </div>
         </div>
 
         {/* Dual Profile Overlay Radar */}
@@ -832,30 +641,7 @@ function VsMatchupView({
                     <X className="w-4 h-4 sm:w-3.5 sm:h-3.5" strokeWidth={1.75} />
                   </button>
                 </div>
-                {activePopover === 'radar' ? (
-                  <>
-                    <p className="text-xs leading-relaxed text-ink-2">
-                      The overlay puts both players&apos; profiles on one chart so you can see
-                      where each is stronger.
-                    </p>
-                    <p className="text-xs leading-relaxed text-ink-2 mt-2">
-                      Each axis shows a per-90 percentile: how a player&apos;s rate compares with
-                      other players in his own position across Europe&apos;s top 5 leagues. Per-90
-                      rates keep playing time from distorting the shape, so this chart doesn&apos;t
-                      change with the Totals / Per 90 toggle.
-                    </p>
-                    <p className="text-xs leading-relaxed text-ink-2 mt-2">
-                      The wider a player&apos;s outline, the stronger he is across more areas.
-                      Where the two outlines separate shows where one clearly leads.
-                    </p>
-                  </>
-                ) : (
-                  <p className="text-xs leading-relaxed text-ink-2">
-                    Bars compare the two players&apos; displayed values head to head, and the
-                    better performer of each stat gets the yellow bar. For fouls and cards, a lower
-                    number is better. Team stats are influenced by team strength.
-                  </p>
-                )}
+                {activePopover === 'radar' ? radarExplanation : statsExplanation}
               </div>
             </div>
           ) : (
@@ -887,30 +673,7 @@ function VsMatchupView({
                   <X className="w-3.5 h-3.5" strokeWidth={1.75} />
                 </button>
               </div>
-              {activePopover === 'radar' ? (
-                <>
-                  <p className="text-xs leading-relaxed text-ink-2">
-                    The overlay puts both players&apos; profiles on one chart so you can see where
-                    each is stronger.
-                  </p>
-                  <p className="text-xs leading-relaxed text-ink-2 mt-2">
-                    Each axis shows a per-90 percentile: how a player&apos;s rate compares with
-                    other players in his own position across Europe&apos;s top 5 leagues. Per-90
-                    rates keep playing time from distorting the shape, so this chart doesn&apos;t
-                    change with the Totals / Per 90 toggle.
-                  </p>
-                  <p className="text-xs leading-relaxed text-ink-2 mt-2">
-                    The wider a player&apos;s outline, the stronger he is across more areas. Where
-                    the two outlines separate shows where one clearly leads.
-                  </p>
-                </>
-              ) : (
-                <p className="text-xs leading-relaxed text-ink-2">
-                  Bars compare the two players&apos; displayed values head to head, and the better
-                  performer of each stat gets the yellow bar. For fouls and cards, a lower number is
-                  better. Team stats are influenced by team strength.
-                </p>
-              )}
+              {activePopover === 'radar' ? radarExplanation : statsExplanation}
             </div>
           ),
           document.body
@@ -920,7 +683,23 @@ function VsMatchupView({
 }
 
 export function VsView(props: VsViewProps) {
-  if (!props.playerB) {
+  const { allPlayers, playerA, playerB, onSelectPlayerB } = props;
+  const mismatched =
+    playerB !== null && (playerA.roleGroup === 'GK') !== (playerB.roleGroup === 'GK');
+
+  // A goalkeeper can't face an outfield player: swap in a compatible opponent.
+  useEffect(() => {
+    if (!mismatched) return;
+    const isAGK = playerA.roleGroup === 'GK';
+    const fits = (p: Player) => p.id !== playerA.id && (p.roleGroup === 'GK') === isAGK;
+    const compatible =
+      allPlayers.find((p) => fits(p) && p.qualified && p.leagueId === playerA.leagueId) ||
+      allPlayers.find((p) => fits(p) && p.qualified) ||
+      allPlayers.find(fits);
+    if (compatible) onSelectPlayerB(compatible);
+  }, [mismatched, playerA, allPlayers, onSelectPlayerB]);
+
+  if (!playerB || mismatched) {
     return (
       <VsOpponentPicker
         allPlayers={props.allPlayers}
@@ -932,7 +711,7 @@ export function VsView(props: VsViewProps) {
     );
   }
 
-  return <VsMatchupView {...props} playerB={props.playerB} />;
+  return <VsMatchupView {...props} playerB={playerB} />;
 }
 
 /**
@@ -1049,7 +828,7 @@ function VsOpponentPicker({
                 Opponent
               </p>
               <p className="text-meta sm:text-xs text-ink-4 mt-1.5 sm:mt-2 leading-relaxed">
-                Choose a {ROLE_SINGULAR[playerA.roleGroup]} to compare.
+                Choose {isGK ? 'a goalkeeper' : `a ${GROUP_NAME[playerA.roleGroup].toLowerCase()} or any outfield player`} to compare.
               </p>
             </div>
           </div>
@@ -1121,12 +900,13 @@ function PlayerCombobox({
 
   const filtered = useMemo(() => {
     if (!trimmedQuery) {
-      return [...players]
-        .filter((p) => p.minutes >= 450)
+      // Suggestions come from the big five; typing searches every league.
+      return players
+        .filter((p) => p.qualified && p.leagueTier === 'big5')
         .sort((a, b) =>
           isGKMatchup
-            ? (b.metrics['Saves'] ?? 0) - (a.metrics['Saves'] ?? 0)
-            : (b.metrics['G+A'] ?? 0) - (a.metrics['G+A'] ?? 0)
+            ? (b.line.saves ?? 0) - (a.line.saves ?? 0)
+            : b.line.goals + b.line.assists - (a.line.goals + a.line.assists)
         )
         .slice(0, 12);
     }

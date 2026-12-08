@@ -14,3 +14,10 @@ scripts/headshots/backup-before-fotmob/
 players_data-2026_2027.prev.csv
 logs/
 unslop/
+
+# FotMob data build: published JSON (npm run data:build / data:pull) and the player-page cache
+public/data/
+scripts/fotmob/.cache/
+# Headshots downloaded by the data build (CI caches them). The id-named copies of the legacy
+# name--club files are committed and stay tracked despite this pattern.
+public/headshots/[0-9]*.webp

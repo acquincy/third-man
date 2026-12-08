@@ -1,4 +1,4 @@
-import type { MetricEvaluation, RoleGroup } from '../types/player';
+import type { MetricEvaluation } from '../types/player';
 import { getClubColors } from './clubColors';
 
 /**
@@ -47,82 +47,38 @@ export function posterFields(squadA: string, squadB: string): [PosterField, Post
   return [a, b];
 }
 
-export interface ResultHeadline {
-  /** Short and loud: "Raphinha clears". */
-  headline: string;
-  /** The receipt: "Leads 11 of 19 stats". */
-  detail: string;
-}
-
-export function resultHeadline(
-  lastNameA: string,
-  lastNameB: string,
-  winsA: number,
-  winsB: number,
-  total: number
-): ResultHeadline {
-  if (winsA === winsB) {
-    return { headline: 'Dead level', detail: `${winsA} each across ${total} stats` };
-  }
-  const winner = winsA > winsB ? lastNameA : lastNameB;
-  const top = Math.max(winsA, winsB);
-  const gap = Math.abs(winsA - winsB);
-  const share = total > 0 ? gap / total : 0;
-  // A clear margin is a clearance; a narrow one is only an edge.
-  const verb = share >= 0.2 ? 'clears' : 'edges it';
-  return { headline: `${winner} ${verb}`, detail: `Leads ${top} of ${total} stats` };
-}
-
-export const ROLE_PLURAL: Record<RoleGroup, string> = {
-  FWD: 'forwards',
-  'WNG/AM': 'wingers and attacking mids',
-  MID: 'midfielders',
-  DEF: 'defenders',
-  GK: 'goalkeepers',
-};
-
 export interface PlayerClaim {
   /** The loud part: "Top 4%". */
   kicker: string;
-  /** The rest of the sentence: "of forwards for shots". */
+  /** The rest of the sentence: "of big-5 wingers for expected assists". */
   line: string;
   percentile: number;
 }
 
-/** Rankings nobody brags about, or that read backwards as a boast. */
-const NOT_A_BOAST = new Set([
-  'yellowCards',
-  'secondYellowCards',
-  'redCards',
-  'foulsCommitted',
-  'offsides',
-  'ownGoals',
-  'pkAtt',
-  'pkGoals',
-]);
-
 /**
- * The player's single best real ranking among their position, as a headline.
- * Returns null when nothing clears the median, so a card never oversells.
+ * The player's single best ranking on a judged skill, as a headline. "Top X%" is only claimed
+ * from the 90th percentile; 70–89 reads "Ahead of X%"; below that, or on a low sample, there is
+ * no claim, so a card never oversells. Context stats (goals including penalties, rating) and
+ * fewer-is-better stats never make the claim.
  */
 export function buildClaim(
   evaluations: MetricEvaluation[],
-  roleGroup: RoleGroup,
-  labelOf: (ev: MetricEvaluation) => string = (ev) => ev.metric.label
+  peerLabel: string,
+  /** False while the player is under the minutes bar: an early read makes no claim. */
+  qualified = true
 ): PlayerClaim | null {
+  if (!qualified) return null;
   let best: MetricEvaluation | null = null;
   for (const ev of evaluations) {
-    if (ev.percentile === null || ev.metric.lowerIsBetter || NOT_A_BOAST.has(ev.metric.id)) continue;
+    if (ev.percentile === null || ev.metric.lowerIsBetter || ev.metric.displayOnly) continue;
     if (!best || ev.percentile > (best.percentile ?? 0)) best = ev;
   }
-  if (!best || best.percentile === null || best.percentile < 60) return null;
+  if (!best || best.percentile === null || best.percentile < 70) return null;
   const pct = Math.round(best.percentile);
-  const label = labelOf(best).toLowerCase();
-  const peers = ROLE_PLURAL[roleGroup];
-  if (pct >= 90) {
-    return { kicker: `Top ${Math.max(1, 100 - pct)}%`, line: `of ${peers} for ${label}`, percentile: pct };
-  }
-  return { kicker: `Ahead of ${pct}%`, line: `of ${peers} for ${label}`, percentile: pct };
+  const label = best.metric.label.replace(/ \(PAdj\)$/, '').toLowerCase();
+  const line = `of ${peerLabel} for ${label}`;
+  if (pct >= 90) return { kicker: `Top ${Math.max(1, 100 - pct)}%`, line, percentile: pct };
+  return { kicker: `Ahead of ${pct}%`, line, percentile: pct };
 }
 
 /** "Jr." and "III" are suffixes, not surnames: show the name before them. */

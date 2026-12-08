@@ -1,23 +1,12 @@
-import type {
-  MetricDefinition,
-  PercentileProfile,
-  Player,
-  StatMode,
-} from '../types/player';
+import type { PercentileProfile, Player, StatMode } from '../types/player';
 import { getClubColors } from './clubColors';
-import {
-  buildClaim,
-  posterField,
-  posterFields,
-  resultHeadline,
-  type PlayerClaim,
-  type PosterField,
-} from './poster';
-import { formatShortClubName } from './csvAdapter';
+import { buildClaim, posterField, posterFields, type PlayerClaim, type PosterField } from './poster';
+import { formatShortClubName } from './clubs';
 import { getClubLogoUrl } from './clubLogos';
 import { measureCrestBounds } from './crestBounds';
 import { loadHeadshotImage } from './headshots';
-import { formatMetricValue, getMetricValue } from './statsEngine';
+import { formatMetric, metricLabel, metricValue } from './metrics';
+import type { MetricDef, RoundOutcome, VsResult } from './stats';
 import {
   BRAND_LOGO_COLOR,
   THIRD_MAN_WORDMARK_GLYPHS,
@@ -61,8 +50,9 @@ export interface VsRadarAxis {
   pctB: number | null;
 }
 
+/** One VS round as displayed. The values follow the Totals / Per 90 toggle; the winner never does. */
 export interface VsComparisonRow {
-  metric: MetricDefinition;
+  metric: MetricDef;
   plainLabel: string;
   valA: number | null;
   valB: number | null;
@@ -71,7 +61,9 @@ export interface VsComparisonRow {
   widthA: number;
   widthB: number;
   relativeGap: number;
+  /** Who won the round, decided on per-90 / rate values. 'none' for a draw or a void round. */
   winner: 'A' | 'B' | 'none';
+  outcome: RoundOutcome;
 }
 
 export interface VsCardPayload {
@@ -79,9 +71,11 @@ export interface VsCardPayload {
   playerA: Player;
   playerB: Player;
   rows: VsComparisonRow[];
+  /** Rounds won by each side and the verdict, from scoreVs. */
+  score: VsResult['score'];
+  verdict: VsResult['verdict'];
   radarAxes?: VsRadarAxis[];
   mode: StatMode;
-  minMinutes: number;
   customHeadline?: string;
   showGridTexture?: boolean;
   /** Page address printed on the card, without the scheme. */
@@ -437,10 +431,11 @@ function drawNamePlate(
   ctx.fillText(meta, edge + dir * (badgeW + 7 * k), metaY);
 }
 
-/** The stats people argue about first, then the widest gaps. */
+/** The headline skills first, then the widest gaps among the rounds that were decided. */
 function pickTapeRows(rows: VsComparisonRow[], count: number, bothGK: boolean): VsComparisonRow[] {
-  const headlineIds = bothGK ? ['saves', 'cleanSheets'] : ['goals', 'assists'];
-  const byGap = [...rows].sort((a, b) => {
+  const headlineIds = bothGK ? ['goalsPrevented'] : ['npg', 'xa'];
+  const live = rows.filter((r) => r.outcome !== 'void');
+  const byGap = [...live].sort((a, b) => {
     if (b.relativeGap !== a.relativeGap) return b.relativeGap - a.relativeGap;
     const maxB = Math.max(Math.abs(b.valB ?? 0), Math.abs(b.valA ?? 0));
     const maxA = Math.max(Math.abs(a.valB ?? 0), Math.abs(a.valA ?? 0));
@@ -448,27 +443,12 @@ function pickTapeRows(rows: VsComparisonRow[], count: number, bothGK: boolean): 
   });
   const picked: VsComparisonRow[] = [];
   for (const id of headlineIds) {
-    const hit = rows.find((r) => r.metric.id === id);
-    if (hit && (hit.valA !== null || hit.valB !== null)) picked.push(hit);
+    const hit = live.find((r) => r.metric.id === id);
+    if (hit) picked.push(hit);
   }
-  // Discipline and oddities only fill a slot when nothing else is left.
-  const lowInterest = new Set([
-    'yellowCards',
-    'secondYellowCards',
-    'redCards',
-    'foulsCommitted',
-    'offsides',
-    'ownGoals',
-    'pkAtt',
-    'pkGoals',
-  ]);
-  for (const pass of [false, true]) {
-    for (const r of byGap) {
-      if (picked.length >= count) break;
-      if (picked.includes(r)) continue;
-      if (!pass && lowInterest.has(r.metric.id)) continue;
-      picked.push(r);
-    }
+  for (const r of byGap) {
+    if (picked.length >= count) break;
+    if (!picked.includes(r)) picked.push(r);
   }
   return picked;
 }
@@ -592,21 +572,18 @@ function renderVsCard(
   headshotA: HTMLImageElement | null,
   headshotB: HTMLImageElement | null
 ) {
-  const { playerA, playerB, rows, mode, linkText } = payload;
+  const { playerA, playerB, rows, mode, linkText, verdict } = payload;
   const land = format === 'land';
   const k = land ? 1 : 1.3;
   const pad = land ? 40 : 56;
   const barH = land ? 60 : 96;
   const footH = land ? 54 : 84;
-  const modeLabel = mode === 'per90' ? 'Per 90 minutes' : 'Season totals';
+  // Rounds are always decided per 90; the label says what the figures on the card are.
+  const modeLabel = mode === 'per90' ? 'Per 90 minutes' : 'Season totals shown';
 
-  let winsA = 0;
-  let winsB = 0;
-  for (const r of rows) {
-    if (r.winner === 'A') winsA += 1;
-    else if (r.winner === 'B') winsB += 1;
-  }
-  const result = resultHeadline(playerA.lastName, playerB.lastName, winsA, winsB, rows.length);
+  const winsA = payload.score.a;
+  const winsB = payload.score.b;
+  const result = { headline: verdict.headline, detail: verdict.detail };
   const [fieldA, fieldB] = posterFields(playerA.squad, playerB.squad);
   const bothGK = playerA.roleGroup === 'GK' && playerB.roleGroup === 'GK';
   // Bars need to read on black, so a near-black field lends its edge colour instead.
@@ -789,19 +766,20 @@ function renderProfileCard(
   const footH = land ? 54 : 84;
   const field = posterField(player.squad);
 
+  const { line } = player;
   const defaultThird =
     roleGroup === 'GK'
-      ? { label: 'Saves', value: String(player.metrics['Saves'] ?? 0) }
-      : roleGroup === 'DEF' || roleGroup === 'MID'
+      ? { label: 'Saves', value: String(line.saves ?? 0) }
+      : roleGroup === 'CB' || roleGroup === 'FB' || roleGroup === 'CM'
         ? {
             label: 'Tackles + interceptions',
-            value: String((player.metrics['TklW'] ?? 0) + (player.metrics['Int'] ?? 0)),
+            value: String((line.tackles ?? 0) + (line.interceptions ?? 0)),
           }
-        : { label: 'Shots', value: String(player.metrics['Sh'] ?? 0) };
+        : { label: 'Shots', value: String(line.shots ?? 0) };
   const tiles = (
     headlineStats ?? [
-      { label: 'Goals', value: String(player.metrics['Gls'] ?? 0) },
-      { label: 'Assists', value: String(player.metrics['Ast'] ?? 0) },
+      { label: 'Goals', value: String(line.goals) },
+      { label: 'Assists', value: String(line.assists) },
       defaultThird,
     ]
   ).slice(0, 3);
@@ -814,7 +792,10 @@ function renderProfileCard(
     .filter((a): a is { label: string; pct: number; value: string } => a.pct !== null)
     .sort((a, b) => b.pct - a.pct);
 
-  const claim = payload.claim ?? buildClaim(evaluations, roleGroup);
+  const claim =
+    payload.claim !== undefined
+      ? payload.claim
+      : buildClaim(evaluations, profile.peerLabel, profile.meetsThreshold);
   const kicker = (claim ? claim.kicker : `${tiles[0]?.value ?? ''} ${tiles[0]?.label ?? ''}`).toUpperCase();
   const claimLine = claim
     ? claim.line
@@ -822,7 +803,7 @@ function renderProfileCard(
   const metaLine = [
     formatShortClubName(player.squad),
     player.league,
-    player.rawPos || roleGroup,
+    player.pos.label || roleGroup,
     player.age ? `Age ${player.age}` : null,
     player.nationCode,
   ]
@@ -834,7 +815,7 @@ function renderProfileCard(
   drawTopBar(ctx, w, pad, barH, k, 'Player profile  ·  2026/27');
 
   const tierFill = (pct: number) =>
-    pct >= 90 ? COLORS.signal : pct >= 50 ? SOFT : pct > 10 ? COLORS.barMuted : COLORS.low;
+    pct >= 90 ? COLORS.signal : pct >= 70 ? SOFT : pct >= 30 ? COLORS.barMuted : COLORS.low;
 
   const drawFigures = (x: number, y: number, fw: number, fh: number, valueSize: number) => {
     ctx.fillStyle = COLORS.hairline;
@@ -866,7 +847,7 @@ function renderProfileCard(
     ctx.textAlign = 'right';
     ctx.font = `500 ${12 * k}px ${SANS}`;
     ctx.fillStyle = COLORS.muted;
-    ctx.fillText(`Dashed line = median of ${peerCount} ${roleGroup} peers`, x + rw, y + 16 * k);
+    ctx.fillText(`Dashed line = median of ${peerCount} ${profile.peerLabel}`, x + rw, y + 16 * k);
 
     const top = y + 30 * k;
     const rowH = (rh - 30 * k) / rows.length;
@@ -1051,55 +1032,34 @@ export async function renderCardToCanvas(
   ctx.restore();
 }
 
-export interface VsBuildOptions {
-  plainLabels?: Record<string, string>;
-}
-
+/**
+ * Display rows for a scored head-to-head: one per round, in the order scoreVs judged them.
+ * `mode` only changes which figures are shown; the winner of each round comes from the result.
+ */
 export function buildVsRows(
   playerA: Player,
   playerB: Player,
-  metrics: MetricDefinition[],
-  mode: StatMode,
-  options: VsBuildOptions = {}
+  result: VsResult,
+  mode: StatMode
 ): VsComparisonRow[] {
-  const { plainLabels = {} } = options;
-  const rows: VsComparisonRow[] = [];
-
-  for (const metric of metrics) {
-    const valA = getMetricValue(playerA, metric, mode);
-    const valB = getMetricValue(playerB, metric, mode);
-    if (valA === null || valB === null) continue;
-
-    const formattedA = formatMetricValue(valA, metric, mode);
-    const formattedB = formatMetricValue(valB, metric, mode);
-
-    const maxMag = Math.max(Math.abs(valA), Math.abs(valB));
-    const widthA = maxMag === 0 ? 0 : (Math.abs(valA) / maxMag) * 100;
-    const widthB = maxMag === 0 ? 0 : (Math.abs(valB) / maxMag) * 100;
-    const relativeGap = maxMag === 0 ? 0 : Math.abs(valA - valB) / maxMag;
-
-    let winner: 'A' | 'B' | 'none' = 'none';
-    if (formattedA !== formattedB && Math.abs(valA - valB) >= 1e-9) {
-      if (metric.lowerIsBetter) {
-        winner = valA < valB ? 'A' : 'B';
-      } else {
-        winner = valA > valB ? 'A' : 'B';
-      }
-    }
-
-    rows.push({
+  return result.rounds.map((round) => {
+    const { metric } = round;
+    const valA = metricValue(playerA, metric, mode);
+    const valB = metricValue(playerB, metric, mode);
+    const maxMag = Math.max(Math.abs(valA ?? 0), Math.abs(valB ?? 0));
+    const width = (v: number | null) => (v === null || maxMag === 0 ? 0 : (Math.abs(v) / maxMag) * 100);
+    return {
       metric,
-      plainLabel: plainLabels[metric.id] ?? metric.label,
+      plainLabel: metricLabel(metric, mode),
       valA,
       valB,
-      formattedA,
-      formattedB,
-      widthA,
-      widthB,
-      relativeGap,
-      winner,
-    });
-  }
-
-  return rows;
+      formattedA: formatMetric(valA, metric, mode),
+      formattedB: formatMetric(valB, metric, mode),
+      widthA: width(valA),
+      widthB: width(valB),
+      relativeGap: valA === null || valB === null || maxMag === 0 ? 0 : Math.abs(valA - valB) / maxMag,
+      winner: round.outcome === 'A' || round.outcome === 'B' ? round.outcome : 'none',
+      outcome: round.outcome,
+    };
+  });
 }

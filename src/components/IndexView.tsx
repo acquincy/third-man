@@ -5,14 +5,9 @@ import {
   Scale,
   X,
 } from 'lucide-react';
-import { formatShortClubName } from '../lib/csvAdapter';
-import { getMetricValue } from '../lib/statsEngine';
+import { formatShortClubName } from '../lib/clubs';
 import { getPlayers } from '../services/playerRepository';
-import type {
-  FilterMetadata,
-  MetricDefinition,
-  Player,
-} from '../types/player';
+import type { FilterMetadata, Player } from '../types/player';
 import { ChartTabBar, RACE_CHARTS, RaceChart, type HomeChartTab } from './RaceCharts';
 import { SCATTER_PRESETS, ScatterPlot, type ScatterPresetId } from './ScatterPlot';
 import { ClubBadge } from './ClubBadge';
@@ -22,7 +17,6 @@ import { MatchupTeaser } from './MatchupTeaser';
 import type { SuggestedMatchup } from '../lib/homeMatchups';
 
 interface IndexViewProps {
-  metricsById: Record<string, MetricDefinition>;
   metadata: FilterMetadata;
   compareTray: Player[];
   onOpenProfile: (player: Player) => void;
@@ -131,7 +125,6 @@ function LeaderColumn({
 }
 
 export function IndexView({
-  metricsById,
   metadata,
   compareTray,
   onOpenProfile,
@@ -151,8 +144,6 @@ export function IndexView({
   const [mobileBoardId, setMobileBoardId] = useState<LeaderboardCardDef['id']>('scorers');
   const [isPointerOverTray, setIsPointerOverTray] = useState(false);
 
-  const [poolPlayers, setPoolPlayers] = useState<Player[]>([]);
-  const [loading, setLoading] = useState(true);
 
   const chartSectionRef = useRef<HTMLDivElement>(null);
 
@@ -192,29 +183,9 @@ export function IndexView({
     }
   }, [compareTray.length]);
 
-  // Fetch pool across all roles respecting league and club filters (no role or minutes filter on Index)
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    getPlayers({
-      roleGroup: 'ALL',
-      league,
-      squad,
-      minMinutes: 0,
-      sortBy: 'npGoalContrib',
-      sortDirection: 'desc',
-      mode: 'total',
-    })
-      .then((list) => {
-        if (!cancelled) setPoolPlayers(list);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [league, squad]);
+  // Every position in the chosen league and club (all of the big five by default)
+  const poolPlayers = useMemo(() => getPlayers({ league, squad }), [league, squad]);
+  const loading = false;
 
   // Determine active plotted count (for filtered subtitle) matching the scatter preset's scope & cap
   const plottedCount = useMemo(() => {
@@ -259,49 +230,39 @@ export function IndexView({
 
   // Compute the 4 Leaderboard Strip cards from real data (GK excluded from outfield cards)
   const leaderboards: LeaderboardCardDef[] = useMemo(() => {
-    const goalsMetric = metricsById['goals'];
-    const assistsMetric = metricsById['assists'];
-    const defMetric = metricsById['tklPlusInt'];
-
     const outfieldPool = poolPlayers.filter((p) => p.roleGroup !== 'GK');
     const gkPool = poolPlayers.filter((p) => p.roleGroup === 'GK');
 
     const rankTop5 = (
       pool: Player[],
-      metric: MetricDefinition | undefined
-    ): Array<{ player: Player; value: number }> => {
-      if (!metric) return [];
-      return pool
-        .map((player) => ({
-          player,
-          value: getMetricValue(player, metric, 'total'),
-        }))
-        .filter((item): item is { player: Player; value: number } => item.value !== null)
+      valueOf: (player: Player) => number
+    ): Array<{ player: Player; value: number }> =>
+      pool
+        .map((player) => ({ player, value: valueOf(player) }))
         .sort((a, b) => {
           if (b.value !== a.value) return b.value - a.value;
           return b.player.minutes - a.player.minutes;
         })
         .slice(0, 5);
-    };
 
     return [
       {
         id: 'scorers',
         title: 'Most goals',
         targetChart: 'ga',
-        items: rankTop5(outfieldPool, goalsMetric),
+        items: rankTop5(outfieldPool, (p) => p.line.goals),
       },
       {
         id: 'creators',
         title: 'Most assists',
         targetChart: 'ga',
-        items: rankTop5(outfieldPool, assistsMetric),
+        items: rankTop5(outfieldPool, (p) => p.line.assists),
       },
       {
         id: 'defenders',
         title: 'Most tackles & interceptions',
         targetChart: 'winners',
-        items: rankTop5(outfieldPool, defMetric),
+        items: rankTop5(outfieldPool, (p) => (p.line.tackles ?? 0) + (p.line.interceptions ?? 0)),
       },
       {
         id: 'goalkeepers',
@@ -314,7 +275,7 @@ export function IndexView({
           .map((row) => ({ player: row.player, value: row.total })),
       },
     ];
-  }, [poolPlayers, metricsById]);
+  }, [poolPlayers]);
 
   const handleExploreInChart = (card: LeaderboardCardDef) => {
     setChartTab(card.targetChart);

@@ -19,18 +19,8 @@ import {
   type PlayerLinkIndex,
 } from './lib/playerLinks';
 import { appPathname, withBase } from './lib/base';
-import {
-  getAvailableMetrics,
-  getCuratedMatchups,
-  getFilterMetadata,
-  loadDataset,
-} from './services/playerRepository';
-import type {
-  CuratedMatchup,
-  FilterMetadata,
-  MetricDefinition,
-  Player,
-} from './types/player';
+import { getFilterMetadata, loadDataset, roleScoreOf } from './services/playerRepository';
+import type { FilterMetadata, Player } from './types/player';
 
 type ActiveTab = 'index' | 'profile' | 'vs';
 
@@ -91,14 +81,8 @@ export default function App() {
     }
     return initial.tab;
   });
-  const [minMinutes] = useState<number>(0);
-
   const [allPlayers, setAllPlayers] = useState<Player[]>([]);
-  const [metricsById, setMetricsById] = useState<Record<string, MetricDefinition>>({});
   const [metadata, setMetadata] = useState<FilterMetadata | null>(null);
-  const [matchups, setMatchups] = useState<CuratedMatchup[]>([]);
-  const [hasXG, setHasXG] = useState(false);
-  const [hasXA, setHasXA] = useState(false);
 
   const [selectedProfilePlayer, setSelectedProfilePlayer] = useState<Player | null>(null);
   const [playerA, setPlayerA] = useState<Player | null>(null);
@@ -113,38 +97,29 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Bootstrap real CSV dataset via repository
+  // Load the player index once; everything else is computed from it in memory
   useEffect(() => {
     let cancelled = false;
     async function init() {
       try {
-        const [dataset, metricInfo, filterMeta, presetMatchups] = await Promise.all([
-          loadDataset(),
-          getAvailableMetrics(),
-          getFilterMetadata(),
-          getCuratedMatchups(),
-        ]);
-
+        const dataset = await loadDataset();
         if (cancelled) return;
 
         setAllPlayers(dataset.players);
-        setMetricsById(metricInfo.metricsById);
-        setHasXG(metricInfo.hasXG);
-        setHasXA(metricInfo.hasXA);
-        setMetadata(filterMeta);
-        setMatchups(presetMatchups);
+        setMetadata(getFilterMetadata());
 
-        // Default Profile & VS to real marquee players from the attached CSV
-        const firstMatchup = presetMatchups[0];
+        // Profile and VS open on the leading pair of the first suggested matchup
+        const firstMatchup = buildSuggestedMatchups(dataset.players, roleScoreOf)[0];
         const defaultA =
-          (firstMatchup && dataset.players.find((p) => p.id === firstMatchup.playerAId)) ||
-          dataset.players.find((p) => p.minutes >= 450) ||
-          dataset.players[0] ||
-          null;
+          firstMatchup?.playerA ?? dataset.players.find((p) => p.qualified) ?? dataset.players[0] ?? null;
         const defaultB =
-          (firstMatchup && dataset.players.find((p) => p.id === firstMatchup.playerBId)) ||
-          dataset.players.find((p) => p.id !== defaultA?.id && p.minutes >= 450) ||
-          dataset.players[1] ||
+          firstMatchup?.playerB ??
+          dataset.players.find(
+            (p) =>
+              p.id !== defaultA?.id &&
+              p.qualified &&
+              (p.roleGroup === 'GK') === (defaultA?.roleGroup === 'GK')
+          ) ??
           null;
 
         // A shared link names its players; they win over the defaults.
@@ -303,7 +278,7 @@ export default function App() {
           (p) =>
             p.id !== first.id &&
             (firstIsGK ? p.roleGroup === 'GK' : p.roleGroup !== 'GK') &&
-            p.minutes >= 450
+            p.qualified
         ) ||
         allPlayers.find(
           (p) => p.id !== first.id && (firstIsGK ? p.roleGroup === 'GK' : p.roleGroup !== 'GK')
@@ -314,21 +289,11 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [compareTray, allPlayers, selectTab]);
 
-  const handleOpenMatchup = useCallback(
-    (matchup: CuratedMatchup) => {
-      const a = allPlayers.find((p) => p.id === matchup.playerAId);
-      const b = allPlayers.find((p) => p.id === matchup.playerBId);
-      if (!a || !b) return;
-      setPlayerA(a);
-      setPlayerB(b);
-      selectTab('vs');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    },
-    [allPlayers, selectTab]
-  );
-
   // Home suggestions: the leading pair in each position, from the current data.
-  const suggestedMatchups = useMemo(() => buildSuggestedMatchups(allPlayers), [allPlayers]);
+  const suggestedMatchups = useMemo(
+    () => buildSuggestedMatchups(allPlayers, roleScoreOf),
+    [allPlayers]
+  );
   const handleOpenSuggested = useCallback(
     (matchup: SuggestedMatchup) => {
       setPlayerA(matchup.playerA);
@@ -406,13 +371,12 @@ export default function App() {
         ) : error || !metadata ? (
           <div className="bg-surface border border-line rounded-2xl p-8 text-center max-w-lg mx-auto my-12">
             <h2 className="text-title font-medium text-ink">Dataset unavailable</h2>
-            <p className="text-xs text-ink-3 mt-2">{error || 'Unable to parse season CSV.'}</p>
+            <p className="text-xs text-ink-3 mt-2">{error || 'Unable to load the season data.'}</p>
           </div>
         ) : (
           <>
             {activeTab === 'index' && (
               <IndexView
-                metricsById={metricsById}
                 metadata={metadata}
                 compareTray={compareTray}
                 onOpenProfile={handleOpenProfile}
@@ -428,10 +392,6 @@ export default function App() {
             {activeTab === 'profile' && selectedProfilePlayer && (
               <ProfileView
                 player={selectedProfilePlayer}
-                minMinutes={minMinutes}
-                metricsById={metricsById}
-                hasXG={hasXG}
-                hasXA={hasXA}
                 onOpenProfile={handleOpenProfile}
                 onComparePlayer={handleCompareFromProfile}
                 onExportCard={(payload) => setExportPayload(payload)}
@@ -443,8 +403,6 @@ export default function App() {
                 allPlayers={allPlayers}
                 playerA={playerA}
                 playerB={playerB}
-                minMinutes={minMinutes}
-                metricsById={metricsById}
                 onSelectPlayerA={setPlayerA}
                 onSelectPlayerB={setPlayerB}
                 onOpenProfile={handleOpenProfile}
@@ -460,9 +418,9 @@ export default function App() {
         <div className="max-w-[1360px] mx-auto flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-x-8 gap-y-1.5">
           <span className="shrink-0">Third Man · 2026/27 season</span>
           <p className="max-w-[640px] sm:text-right">
-            Club names, crests and kit colours are trademarks of their respective owners. Player
-            photos are from official club websites. Third Man is not affiliated with or endorsed by
-            any club or league.
+            Stats and player photos: FotMob (data by Opta). Club names, crests and kit colours are
+            trademarks of their respective owners. Third Man is not affiliated with or endorsed by
+            any club, league or data provider.
           </p>
         </div>
       </footer>

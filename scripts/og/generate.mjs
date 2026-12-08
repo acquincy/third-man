@@ -151,7 +151,6 @@ const jobs = await first.evaluate(async (base) => {
   const home = await import(`${base}src/lib/homeMatchups.ts`);
   const { players } = await repo.loadDataset();
   const index = links.buildPlayerLinkIndex(players);
-  const byId = new Map(players.map((p) => [p.id, p]));
 
   const out = [];
   for (const p of [...players].sort((a, b) => b.minutes - a.minutes)) {
@@ -177,8 +176,7 @@ const jobs = await first.evaluate(async (base) => {
       });
     }
   };
-  for (const m of await repo.getCuratedMatchups()) addPair(byId.get(m.playerAId), byId.get(m.playerBId));
-  for (const m of home.buildSuggestedMatchups(players)) addPair(m.playerA, m.playerB);
+  for (const m of home.buildSuggestedMatchups(players, repo.roleScoreOf)) addPair(m.playerA, m.playerB);
   return { profiles: out, matchups: [...pairs.values()] };
 }, basePath);
 

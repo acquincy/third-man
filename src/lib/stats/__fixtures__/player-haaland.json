@@ -1,0 +1,1820 @@
+{
+ "id": 737066,
+ "name": "Erling Haaland",
+ "birthDate": {
+  "utcTime": "2000-07-21T00:00:00.000Z",
+  "timezone": "UTC"
+ },
+ "primaryTeam": {
+  "teamId": 8456,
+  "teamName": "Manchester City",
+  "onLoan": false,
+  "teamColors": {
+   "color": "#69A8D8",
+   "colorAlternate": "#76b4e5",
+   "colorAway": "#8d3445",
+   "colorAwayAlternate": "#8d3445"
+  }
+ },
+ "positionDescription": {
+  "positions": [
+   {
+    "strPos": {
+     "label": "Striker",
+     "key": "striker"
+    },
+    "strPosShort": {
+     "label": "ST",
+     "key": "striker_short"
+    },
+    "occurences": 62,
+    "position": "104",
+    "isMainPosition": true,
+    "pitchPositionData": {
+     "right": 0.5,
+     "top": 0.1
+    }
+   }
+  ],
+  "primaryPosition": {
+   "label": "Striker",
+   "key": "striker"
+  },
+  "nonPrimaryPositions": []
+ },
+ "injuryInformation": null,
+ "mainLeague": {
+  "leagueId": 47,
+  "leagueName": "Premier League",
+  "season": "2026/2027",
+  "stats": [
+   {
+    "title": "Goals",
+    "localizedTitleId": "goals",
+    "value": 12
+   },
+   {
+    "title": "Assists",
+    "localizedTitleId": "assists",
+    "value": 0
+   },
+   {
+    "title": "Started",
+    "localizedTitleId": "player_started_matches",
+    "value": 14
+   },
+   {
+    "title": "Matches",
+    "localizedTitleId": "matches_uppercase",
+    "value": 14
+   },
+   {
+    "title": "Minutes played",
+    "localizedTitleId": "minutes_played",
+    "value": 1250
+   },
+   {
+    "title": "Rating",
+    "localizedTitleId": "rating",
+    "value": 7.65
+   },
+   {
+    "title": "Yellow cards",
+    "localizedTitleId": "yellow_cards",
+    "value": 0
+   },
+   {
+    "title": "Red cards",
+    "localizedTitleId": "red_cards",
+    "value": 0
+   }
+  ]
+ },
+ "recentMatches": [
+  {
+   "teamId": 8456,
+   "teamName": "Manchester City",
+   "opponentTeamId": 9937,
+   "opponentTeamName": "Brentford",
+   "isHomeTeam": false,
+   "id": 5795547,
+   "matchDate": {
+    "utcTime": "2026-12-05T20:00:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/manchester-city-vs-brentford/2spwom#5795547",
+   "leagueId": 47,
+   "leagueName": "Premier League",
+   "stage": null,
+   "homeScore": 1,
+   "awayScore": 1,
+   "minutesPlayed": 90,
+   "goals": 1,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "7.6",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 115,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 8456,
+   "teamName": "Manchester City",
+   "opponentTeamId": 8463,
+   "opponentTeamName": "Leeds United",
+   "isHomeTeam": true,
+   "id": 5795542,
+   "matchDate": {
+    "utcTime": "2026-12-02T19:30:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/manchester-city-vs-leeds-united/2d8203#5795542",
+   "leagueId": 47,
+   "leagueName": "Premier League",
+   "stage": null,
+   "homeScore": 2,
+   "awayScore": 0,
+   "minutesPlayed": 90,
+   "goals": 1,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "8.0",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 115,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 8456,
+   "teamName": "Manchester City",
+   "opponentTeamId": 9825,
+   "opponentTeamName": "Arsenal",
+   "isHomeTeam": false,
+   "id": 5795525,
+   "matchDate": {
+    "utcTime": "2026-11-29T16:30:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/manchester-city-vs-arsenal/2rhvvi#5795525",
+   "leagueId": 47,
+   "leagueName": "Premier League",
+   "stage": null,
+   "homeScore": 2,
+   "awayScore": 2,
+   "minutesPlayed": 90,
+   "goals": 1,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "8.1",
+    "isTopRating": true
+   },
+   "playerOfTheMatch": true,
+   "onBench": false,
+   "lineupPositionId": 115,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 8456,
+   "teamName": "Manchester City",
+   "opponentTeamId": 9875,
+   "opponentTeamName": "Napoli",
+   "isHomeTeam": true,
+   "id": 6106256,
+   "matchDate": {
+    "utcTime": "2026-11-24T20:00:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/manchester-city-vs-napoli/2s1i6l#6106256",
+   "leagueId": 42,
+   "leagueName": "Champions League",
+   "stage": null,
+   "homeScore": 2,
+   "awayScore": 2,
+   "minutesPlayed": 90,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "6.3",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 115,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 8456,
+   "teamName": "Manchester City",
+   "opponentTeamId": 9879,
+   "opponentTeamName": "Fulham",
+   "isHomeTeam": true,
+   "id": 5795522,
+   "matchDate": {
+    "utcTime": "2026-11-21T12:30:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/manchester-city-vs-fulham/2s32rr#5795522",
+   "leagueId": 47,
+   "leagueName": "Premier League",
+   "stage": null,
+   "homeScore": 1,
+   "awayScore": 1,
+   "minutesPlayed": 90,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "6.5",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 115,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 8492,
+   "teamName": "Norway",
+   "opponentTeamId": 8238,
+   "opponentTeamName": "Denmark",
+   "isHomeTeam": false,
+   "id": 5181871,
+   "matchDate": {
+    "utcTime": "2026-11-17T19:45:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/denmark-vs-norway/2bbwdn#5181871",
+   "leagueId": 9806,
+   "leagueName": "UEFA Nations League A",
+   "stage": null,
+   "homeScore": 2,
+   "awayScore": 3,
+   "minutesPlayed": 90,
+   "goals": 2,
+   "assists": 0,
+   "yellowCards": 1,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "9.0",
+    "isTopRating": true
+   },
+   "playerOfTheMatch": true,
+   "onBench": false,
+   "lineupPositionId": 115,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 8492,
+   "teamName": "Norway",
+   "opponentTeamId": 5790,
+   "opponentTeamName": "Wales",
+   "isHomeTeam": true,
+   "id": 5181869,
+   "matchDate": {
+    "utcTime": "2026-11-14T17:00:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/wales-vs-norway/1oqabn#5181869",
+   "leagueId": 9806,
+   "leagueName": "UEFA Nations League A",
+   "stage": null,
+   "homeScore": 3,
+   "awayScore": 1,
+   "minutesPlayed": 90,
+   "goals": 1,
+   "assists": 1,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "8.5",
+    "isTopRating": true
+   },
+   "playerOfTheMatch": true,
+   "onBench": false,
+   "lineupPositionId": 115,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 8456,
+   "teamName": "Manchester City",
+   "opponentTeamId": 10203,
+   "opponentTeamName": "Nottingham Forest",
+   "isHomeTeam": false,
+   "id": 5795513,
+   "matchDate": {
+    "utcTime": "2026-11-07T17:30:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/manchester-city-vs-nottingham-forest/2vni1q#5795513",
+   "leagueId": 47,
+   "leagueName": "Premier League",
+   "stage": null,
+   "homeScore": 3,
+   "awayScore": 1,
+   "minutesPlayed": 90,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "6.7",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 115,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 8456,
+   "teamName": "Manchester City",
+   "opponentTeamId": 178475,
+   "opponentTeamName": "RB Leipzig",
+   "isHomeTeam": false,
+   "id": 6106322,
+   "matchDate": {
+    "utcTime": "2026-11-04T20:00:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/manchester-city-vs-rb-leipzig/80y7706#6106322",
+   "leagueId": 42,
+   "leagueName": "Champions League",
+   "stage": null,
+   "homeScore": 2,
+   "awayScore": 3,
+   "minutesPlayed": 90,
+   "goals": 1,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "8.0",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 115,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 8456,
+   "teamName": "Manchester City",
+   "opponentTeamId": 10204,
+   "opponentTeamName": "Brighton & Hove Albion",
+   "isHomeTeam": true,
+   "id": 5795502,
+   "matchDate": {
+    "utcTime": "2026-10-31T15:00:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/manchester-city-vs-brighton-hove-albion/2vnwg2#5795502",
+   "leagueId": 47,
+   "leagueName": "Premier League",
+   "stage": null,
+   "homeScore": 0,
+   "awayScore": 1,
+   "minutesPlayed": 90,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "6.2",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 115,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 8456,
+   "teamName": "Manchester City",
+   "opponentTeamId": 10252,
+   "opponentTeamName": "Aston Villa",
+   "isHomeTeam": false,
+   "id": 5795486,
+   "matchDate": {
+    "utcTime": "2026-10-24T11:30:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/manchester-city-vs-aston-villa/2w74gq#5795486",
+   "leagueId": 47,
+   "leagueName": "Premier League",
+   "stage": null,
+   "homeScore": 2,
+   "awayScore": 1,
+   "minutesPlayed": 90,
+   "goals": 1,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "7.5",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 115,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 8456,
+   "teamName": "Manchester City",
+   "opponentTeamId": 8563,
+   "opponentTeamName": "AEK Athens",
+   "isHomeTeam": true,
+   "id": 6106257,
+   "matchDate": {
+    "utcTime": "2026-10-20T19:00:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/manchester-city-vs-aek-athens/2e8fgd#6106257",
+   "leagueId": 42,
+   "leagueName": "Champions League",
+   "stage": null,
+   "homeScore": 5,
+   "awayScore": 1,
+   "minutesPlayed": 0,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": 0,
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": true,
+   "playedInMatch": false
+  },
+  {
+   "teamId": 8456,
+   "teamName": "Manchester City",
+   "opponentTeamId": 9902,
+   "opponentTeamName": "Ipswich Town",
+   "isHomeTeam": true,
+   "id": 5795481,
+   "matchDate": {
+    "utcTime": "2026-10-17T14:00:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/manchester-city-vs-ipswich-town/2sc4e3#5795481",
+   "leagueId": 47,
+   "leagueName": "Premier League",
+   "stage": null,
+   "homeScore": 3,
+   "awayScore": 2,
+   "minutesPlayed": 90,
+   "goals": 2,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "9.0",
+    "isTopRating": true
+   },
+   "playerOfTheMatch": true,
+   "onBench": false,
+   "lineupPositionId": 115,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 8456,
+   "teamName": "Manchester City",
+   "opponentTeamId": 9847,
+   "opponentTeamName": "Paris Saint-Germain",
+   "isHomeTeam": true,
+   "id": 6106254,
+   "matchDate": {
+    "utcTime": "2026-10-14T19:00:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/manchester-city-vs-paris-saint-germain/2rqiev#6106254",
+   "leagueId": 42,
+   "leagueName": "Champions League",
+   "stage": null,
+   "homeScore": 2,
+   "awayScore": 4,
+   "minutesPlayed": 90,
+   "goals": 2,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "9.1",
+    "isTopRating": true
+   },
+   "playerOfTheMatch": true,
+   "onBench": false,
+   "lineupPositionId": 115,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 8456,
+   "teamName": "Manchester City",
+   "opponentTeamId": 8650,
+   "opponentTeamName": "Liverpool",
+   "isHomeTeam": false,
+   "id": 5795472,
+   "matchDate": {
+    "utcTime": "2026-10-11T15:30:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/manchester-city-vs-liverpool/2f48yd#5795472",
+   "leagueId": 47,
+   "leagueName": "Premier League",
+   "stage": null,
+   "homeScore": 0,
+   "awayScore": 3,
+   "minutesPlayed": 80,
+   "goals": 1,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "7.7",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 115,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 8492,
+   "teamName": "Norway",
+   "opponentTeamId": 8361,
+   "opponentTeamName": "Portugal",
+   "isHomeTeam": false,
+   "id": 5181867,
+   "matchDate": {
+    "utcTime": "2026-10-04T18:45:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/portugal-vs-norway/2ck62b#5181867",
+   "leagueId": 9806,
+   "leagueName": "UEFA Nations League A",
+   "stage": null,
+   "homeScore": 2,
+   "awayScore": 1,
+   "minutesPlayed": 67,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "6.2",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 105,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 8492,
+   "teamName": "Norway",
+   "opponentTeamId": 5790,
+   "opponentTeamName": "Wales",
+   "isHomeTeam": false,
+   "id": 5181866,
+   "matchDate": {
+    "utcTime": "2026-10-01T18:45:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/wales-vs-norway/1oqabn#5181866",
+   "leagueId": 9806,
+   "leagueName": "UEFA Nations League A",
+   "stage": null,
+   "homeScore": 2,
+   "awayScore": 1,
+   "minutesPlayed": 90,
+   "goals": 0,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "6.2",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 105,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 8492,
+   "teamName": "Norway",
+   "opponentTeamId": 8361,
+   "opponentTeamName": "Portugal",
+   "isHomeTeam": true,
+   "id": 5181864,
+   "matchDate": {
+    "utcTime": "2026-09-27T18:45:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/portugal-vs-norway/2ck62b#5181864",
+   "leagueId": 9806,
+   "leagueName": "UEFA Nations League A",
+   "stage": null,
+   "homeScore": 1,
+   "awayScore": 2,
+   "minutesPlayed": 90,
+   "goals": 1,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "7.9",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 105,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 8492,
+   "teamName": "Norway",
+   "opponentTeamId": 8238,
+   "opponentTeamName": "Denmark",
+   "isHomeTeam": true,
+   "id": 5181861,
+   "matchDate": {
+    "utcTime": "2026-09-24T18:45:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/denmark-vs-norway/2bbwdn#5181861",
+   "leagueId": 9806,
+   "leagueName": "UEFA Nations League A",
+   "stage": null,
+   "homeScore": 3,
+   "awayScore": 2,
+   "minutesPlayed": 90,
+   "goals": 2,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "9.1",
+    "isTopRating": true
+   },
+   "playerOfTheMatch": true,
+   "onBench": false,
+   "lineupPositionId": 105,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 8456,
+   "teamName": "Manchester City",
+   "opponentTeamId": 8472,
+   "opponentTeamName": "Sunderland",
+   "isHomeTeam": true,
+   "id": 5795461,
+   "matchDate": {
+    "utcTime": "2026-09-20T13:00:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/manchester-city-vs-sunderland/2dbbjc#5795461",
+   "leagueId": 47,
+   "leagueName": "Premier League",
+   "stage": null,
+   "homeScore": 5,
+   "awayScore": 3,
+   "minutesPlayed": 90,
+   "goals": 1,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "7.5",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 115,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 8456,
+   "teamName": "Manchester City",
+   "opponentTeamId": 10260,
+   "opponentTeamName": "Manchester United",
+   "isHomeTeam": false,
+   "id": 5795452,
+   "matchDate": {
+    "utcTime": "2026-09-13T15:30:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/manchester-city-vs-manchester-united/2wabz2#5795452",
+   "leagueId": 47,
+   "leagueName": "Premier League",
+   "stage": null,
+   "homeScore": 0,
+   "awayScore": 1,
+   "minutesPlayed": 90,
+   "goals": 1,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "8.1",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 115,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 8456,
+   "teamName": "Manchester City",
+   "opponentTeamId": 9773,
+   "opponentTeamName": "FC Porto",
+   "isHomeTeam": false,
+   "id": 6106286,
+   "matchDate": {
+    "utcTime": "2026-09-08T19:00:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/manchester-city-vs-fc-porto/2qxjd0#6106286",
+   "leagueId": 42,
+   "leagueName": "Champions League",
+   "stage": null,
+   "homeScore": 0,
+   "awayScore": 2,
+   "minutesPlayed": 90,
+   "goals": 2,
+   "assists": 0,
+   "yellowCards": 1,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "8.9",
+    "isTopRating": true
+   },
+   "playerOfTheMatch": true,
+   "onBench": false,
+   "lineupPositionId": 115,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 8456,
+   "teamName": "Manchester City",
+   "opponentTeamId": 8669,
+   "opponentTeamName": "Coventry City",
+   "isHomeTeam": true,
+   "id": 5795442,
+   "matchDate": {
+    "utcTime": "2026-09-05T14:00:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/manchester-city-vs-coventry-city/2fb7wc#5795442",
+   "leagueId": 47,
+   "leagueName": "Premier League",
+   "stage": null,
+   "homeScore": 1,
+   "awayScore": 0,
+   "minutesPlayed": 90,
+   "goals": 1,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "8.4",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 115,
+   "playedInMatch": true
+  },
+  {
+   "teamId": 8456,
+   "teamName": "Manchester City",
+   "opponentTeamId": 9826,
+   "opponentTeamName": "Crystal Palace",
+   "isHomeTeam": false,
+   "id": 5795429,
+   "matchDate": {
+    "utcTime": "2026-08-28T19:00:00.000Z",
+    "timezone": "UTC"
+   },
+   "matchPageUrl": "/matches/manchester-city-vs-crystal-palace/2ri9zd#5795429",
+   "leagueId": 47,
+   "leagueName": "Premier League",
+   "stage": null,
+   "homeScore": 1,
+   "awayScore": 4,
+   "minutesPlayed": 90,
+   "goals": 2,
+   "assists": 0,
+   "yellowCards": 0,
+   "redCards": 0,
+   "ratingProps": {
+    "rating": "8.9",
+    "isTopRating": false
+   },
+   "playerOfTheMatch": false,
+   "onBench": false,
+   "lineupPositionId": 115,
+   "playedInMatch": true
+  }
+ ],
+ "statsSection": {
+  "id": "stats-section",
+  "items": [
+   {
+    "display": "stats-group",
+    "items": [
+     {
+      "localizedTitleId": "goals",
+      "per90": 0.8639999999999999,
+      "percentileRank": 100,
+      "percentileRankPer90": 92.5,
+      "statFormat": "number",
+      "statValue": "12",
+      "title": "Goals"
+     },
+     {
+      "localizedTitleId": "expected_goals",
+      "per90": 0.7074216156005859,
+      "percentileRank": 100,
+      "percentileRankPer90": 92.5,
+      "statFormat": "fraction",
+      "statValue": "9.83",
+      "title": "xG"
+     },
+     {
+      "localizedTitleId": "expected_goals_on_target",
+      "per90": 0.7400519714355469,
+      "percentileRank": 100,
+      "percentileRankPer90": 87.5,
+      "statFormat": "fraction",
+      "statValue": "10.28",
+      "title": "xGOT"
+     },
+     {
+      "localizedTitleId": "goals_subtitle",
+      "per90": 0.07200000000000001,
+      "percentileRank": 87.5,
+      "percentileRankPer90": 87.5,
+      "statFormat": "number",
+      "statValue": "1",
+      "title": "Penalty goals"
+     },
+     {
+      "localizedTitleId": "non_penalty_xg",
+      "per90": 0.6506567687988281,
+      "percentileRank": 95,
+      "percentileRankPer90": 90,
+      "statFormat": "fraction",
+      "statValue": "9.04",
+      "title": "xG excl. penalty"
+     },
+     {
+      "localizedTitleId": "shots",
+      "per90": 3.4559999999999995,
+      "percentileRank": 100,
+      "percentileRankPer90": 82.5,
+      "statFormat": "number",
+      "statValue": "48",
+      "title": "Shots"
+     },
+     {
+      "localizedTitleId": "ShotsOnTarget",
+      "per90": 1.656,
+      "percentileRank": 100,
+      "percentileRankPer90": 85,
+      "statFormat": "number",
+      "statValue": "23",
+      "title": "Shots on target"
+     },
+     {
+      "localizedTitleId": "headed_shots",
+      "per90": 0.72,
+      "percentileRank": 90,
+      "percentileRankPer90": 67.5,
+      "statFormat": "number",
+      "statValue": "10",
+      "title": "Headed shots"
+     }
+    ],
+    "localizedTitleId": "shooting",
+    "title": "Shooting",
+    "type": "stat-values"
+   },
+   {
+    "display": "stats-group",
+    "items": [
+     {
+      "localizedTitleId": "physical_metrics_topspeed",
+      "per90": 35.29999923706055,
+      "percentileRank": 87.5,
+      "percentileRankPer90": 87.5,
+      "statFormat": "kph",
+      "statValue": "35.3",
+      "title": "Top Speed"
+     },
+     {
+      "localizedTitleId": "physical_metrics_distance_covered",
+      "per90": 9832.12875,
+      "percentileRank": 95,
+      "percentileRankPer90": 7.5,
+      "statFormat": "meter",
+      "statValue": "136557.3",
+      "title": "Total Distance Covered"
+     },
+     {
+      "localizedTitleId": "physical_metrics_running",
+      "per90": 1627.25987109375,
+      "percentileRank": 75,
+      "percentileRankPer90": 5,
+      "statFormat": "meter",
+      "statValue": "22600.8",
+      "title": "Running"
+     },
+     {
+      "localizedTitleId": "physical_metrics_sprinting",
+      "per90": 234.95370117187503,
+      "percentileRank": 87.5,
+      "percentileRankPer90": 32.5,
+      "statFormat": "meter",
+      "statValue": "3263.2",
+      "title": "Sprinting"
+     },
+     {
+      "localizedTitleId": "physical_metrics_number_of_sprints",
+      "per90": 12.384,
+      "percentileRank": 87.5,
+      "percentileRankPer90": 37.5,
+      "statFormat": "number",
+      "statValue": "172",
+      "title": "Number of Sprints"
+     }
+    ],
+    "localizedTitleId": "physical_metrics",
+    "title": "Physical",
+    "type": "stat-values"
+   },
+   {
+    "display": "stats-group",
+    "items": [
+     {
+      "localizedTitleId": "assists",
+      "per90": 0,
+      "percentileRank": 0,
+      "percentileRankPer90": 0,
+      "statFormat": "number",
+      "statValue": "0",
+      "title": "Assists"
+     },
+     {
+      "localizedTitleId": "expected_assists",
+      "per90": 0.07127456331253051,
+      "percentileRank": 82.5,
+      "percentileRankPer90": 65,
+      "statFormat": "fraction",
+      "statValue": "0.99",
+      "title": "xA"
+     },
+     {
+      "localizedTitleId": "successful_passes",
+      "per90": 9.36,
+      "percentileRank": 70,
+      "percentileRankPer90": 25,
+      "statFormat": "number",
+      "statValue": "130",
+      "title": "Accurate passes"
+     },
+     {
+      "localizedTitleId": "successful_passes_accuracy",
+      "per90": 68.06282722513089,
+      "percentileRank": 35,
+      "percentileRankPer90": 35,
+      "statFormat": "percent",
+      "statValue": "68.1",
+      "title": "Pass accuracy"
+     },
+     {
+      "localizedTitleId": "long_balls_accurate",
+      "per90": 0.21599999999999997,
+      "percentileRank": 67.5,
+      "percentileRankPer90": 55.00000000000001,
+      "statFormat": "number",
+      "statValue": "3",
+      "title": "Accurate long balls"
+     },
+     {
+      "localizedTitleId": "long_ball_succeeeded_accuracy",
+      "per90": 75,
+      "percentileRank": 77.5,
+      "percentileRankPer90": 77.5,
+      "statFormat": "percent",
+      "statValue": "75.0",
+      "title": "Long ball accuracy"
+     },
+     {
+      "localizedTitleId": "line_breaking_passes",
+      "per90": 2.2319999999999998,
+      "percentileRank": 82.5,
+      "percentileRankPer90": 40,
+      "statFormat": "number",
+      "statValue": "31",
+      "title": "Line-breaking passes"
+     },
+     {
+      "localizedTitleId": "chances_created",
+      "per90": 0.5760000000000001,
+      "percentileRank": 57.49999999999999,
+      "percentileRankPer90": 20,
+      "statFormat": "number",
+      "statValue": "8",
+      "title": "Chances created"
+     },
+     {
+      "localizedTitleId": "big_chance_created_team_title",
+      "per90": 0.21599999999999997,
+      "percentileRank": 82.5,
+      "percentileRankPer90": 75,
+      "statFormat": "number",
+      "statValue": "3",
+      "title": "Big chances created"
+     }
+    ],
+    "localizedTitleId": "passing",
+    "title": "Passing",
+    "type": "stat-values"
+   },
+   {
+    "display": "stats-group",
+    "items": [
+     {
+      "localizedTitleId": "dribbles_succeeded",
+      "per90": 0.504,
+      "percentileRank": 55.00000000000001,
+      "percentileRankPer90": 30,
+      "statFormat": "number",
+      "statValue": "7",
+      "title": "Dribbles"
+     },
+     {
+      "localizedTitleId": "won_contest_subtitle",
+      "per90": 50,
+      "percentileRank": 55.00000000000001,
+      "percentileRankPer90": 55.00000000000001,
+      "statFormat": "percent",
+      "statValue": "50.0",
+      "title": "Dribbles success rate"
+     },
+     {
+      "localizedTitleId": "duel_won",
+      "per90": 3.528,
+      "percentileRank": 65,
+      "percentileRankPer90": 17.5,
+      "statFormat": "number",
+      "statValue": "49",
+      "title": "Duels won"
+     },
+     {
+      "localizedTitleId": "duel_won_percent",
+      "per90": 49,
+      "percentileRank": 85,
+      "percentileRankPer90": 85,
+      "statFormat": "percent",
+      "statValue": "49.0",
+      "title": "Duels won %"
+     },
+     {
+      "localizedTitleId": "aerials_won",
+      "per90": 2.2319999999999998,
+      "percentileRank": 82.5,
+      "percentileRankPer90": 62.5,
+      "statFormat": "number",
+      "statValue": "31",
+      "title": "Aerials won"
+     },
+     {
+      "localizedTitleId": "aerials_won_percent",
+      "per90": 58.490566037735846,
+      "percentileRank": 92.5,
+      "percentileRankPer90": 92.5,
+      "statFormat": "percent",
+      "statValue": "58.5",
+      "title": "Aerials won %"
+     },
+     {
+      "localizedTitleId": "touches",
+      "per90": 24.408,
+      "percentileRank": 67.5,
+      "percentileRankPer90": 20,
+      "statFormat": "number",
+      "statValue": "339",
+      "title": "Touches"
+     },
+     {
+      "localizedTitleId": "touches_opp_box",
+      "per90": 5.328,
+      "percentileRank": 100,
+      "percentileRankPer90": 67.5,
+      "statFormat": "number",
+      "statValue": "74",
+      "title": "Touches in opposition box"
+     },
+     {
+      "localizedTitleId": "dispossessed",
+      "per90": 0.648,
+      "percentileRank": 42.5,
+      "percentileRankPer90": 87.5,
+      "statFormat": "number",
+      "statValue": "9",
+      "title": "Dispossessed"
+     },
+     {
+      "localizedTitleId": "fouls_won",
+      "per90": 0.5760000000000001,
+      "percentileRank": 40,
+      "percentileRankPer90": 5,
+      "statFormat": "number",
+      "statValue": "8",
+      "title": "Fouls won"
+     }
+    ],
+    "localizedTitleId": "possession",
+    "title": "Possession",
+    "type": "stat-values"
+   },
+   {
+    "display": "stats-group",
+    "items": [
+     {
+      "localizedTitleId": "defensive_actions",
+      "per90": 3.8880000000000003,
+      "percentileRank": 90,
+      "percentileRankPer90": 50,
+      "statFormat": "number",
+      "statValue": "54",
+      "title": "Defensive actions"
+     },
+     {
+      "localizedTitleId": "matchstats.headers.tackles",
+      "per90": 0.21599999999999997,
+      "percentileRank": 40,
+      "percentileRankPer90": 22.5,
+      "statFormat": "number",
+      "statValue": "3",
+      "title": "Tackles"
+     },
+     {
+      "localizedTitleId": "interceptions",
+      "per90": 0.14400000000000002,
+      "percentileRank": 65,
+      "percentileRankPer90": 47.5,
+      "statFormat": "number",
+      "statValue": "2",
+      "title": "Interceptions"
+     },
+     {
+      "localizedTitleId": "blocked_shots",
+      "per90": 0.14400000000000002,
+      "percentileRank": 72.5,
+      "percentileRankPer90": 57.49999999999999,
+      "statFormat": "number",
+      "statValue": "2",
+      "title": "Blocked scoring attempt"
+     },
+     {
+      "localizedTitleId": "fouls",
+      "per90": 0.792,
+      "percentileRank": 45,
+      "percentileRankPer90": 87.5,
+      "statFormat": "number",
+      "statValue": "11",
+      "title": "Fouls committed"
+     },
+     {
+      "localizedTitleId": "recoveries",
+      "per90": 2.016,
+      "percentileRank": 82.5,
+      "percentileRankPer90": 40,
+      "statFormat": "number",
+      "statValue": "28",
+      "title": "Recoveries"
+     },
+     {
+      "localizedTitleId": "poss_won_att_3rd_team_title",
+      "per90": 0.28800000000000003,
+      "percentileRank": 57.49999999999999,
+      "percentileRankPer90": 27.500000000000004,
+      "statFormat": "number",
+      "statValue": "4",
+      "title": "Possession won final 3rd"
+     },
+     {
+      "localizedTitleId": "dribbled_past",
+      "per90": 0.21599999999999997,
+      "percentileRank": 35,
+      "percentileRankPer90": 65,
+      "statFormat": "number",
+      "statValue": "3",
+      "title": "Dribbled past"
+     },
+     {
+      "localizedTitleId": "clearances",
+      "per90": 1.368,
+      "percentileRank": 100,
+      "percentileRankPer90": 90,
+      "statFormat": "number",
+      "statValue": "19",
+      "title": "Clearances"
+     },
+     {
+      "localizedTitleId": "clean_sheet_team_title",
+      "per90": 0.21599999999999997,
+      "percentileRank": 90,
+      "percentileRankPer90": 87.5,
+      "statFormat": "number",
+      "statValue": "3",
+      "title": "Clean sheets"
+     },
+     {
+      "localizedTitleId": "goals_conceded_while_on_pitch",
+      "per90": 1.224,
+      "percentileRank": 10,
+      "percentileRankPer90": 55.00000000000001,
+      "statFormat": "number",
+      "statValue": "17",
+      "title": "Goals conceded while on pitch"
+     },
+     {
+      "localizedTitleId": "expected_goals_against_while_on_pitch",
+      "per90": 1.2999888610839845,
+      "percentileRank": 7.5,
+      "percentileRankPer90": 72.5,
+      "statFormat": "fraction",
+      "statValue": "18.06",
+      "title": "xG against while on pitch"
+     }
+    ],
+    "localizedTitleId": "defending",
+    "title": "Defending",
+    "type": "stat-values"
+   },
+   {
+    "display": "stats-group",
+    "items": [
+     {
+      "localizedTitleId": "yellow_cards",
+      "per90": 0,
+      "percentileRank": 100,
+      "percentileRankPer90": 100,
+      "statFormat": "number",
+      "statValue": "0",
+      "title": "Yellow cards"
+     },
+     {
+      "localizedTitleId": "red_cards",
+      "per90": 0,
+      "percentileRank": 100,
+      "percentileRankPer90": 100,
+      "statFormat": "number",
+      "statValue": "0",
+      "title": "Red cards"
+     }
+    ],
+    "localizedTitleId": "discipline",
+    "title": "Discipline",
+    "type": "stat-values"
+   }
+  ],
+  "localizedTitleId": "season_performance",
+  "title": "Season performance",
+  "type": "grouped-stat-values"
+ },
+ "shotmapTotal": 48,
+ "shotmap": [
+  {
+   "id": 3005882273,
+   "playerName": "Erling Haaland",
+   "eventType": "Goal",
+   "shotType": "LeftFoot",
+   "situation": "Penalty",
+   "teamId": 8456,
+   "playerId": 737066,
+   "x": 94,
+   "y": 34,
+   "min": 45,
+   "minAdded": 0,
+   "period": "FirstHalf",
+   "isOwnGoal": false,
+   "isBlocked": false,
+   "isOnTarget": true,
+   "isSavedOffLine": false,
+   "isFromInsideBox": true,
+   "goalCrossedY": 31.63625,
+   "goalCrossedZ": 0.449473682,
+   "expectedGoals": 0.7884,
+   "expectedGoalsOnTarget": 0.67011022567749,
+   "onGoalShot": {
+    "x": 1.62533068783069,
+    "y": 0.118908381481481,
+    "zoomRatio": 1
+   },
+   "box": "InsideBox",
+   "homeTeamId": 9937,
+   "awayTeamId": 8456,
+   "homeTeamName": "Brentford",
+   "awayTeamName": "Manchester City",
+   "homeScore": 1,
+   "awayScore": 1,
+   "matchId": 5795547,
+   "matchDate": "2026-12-05T20:00:00Z",
+   "teamColor": "#69A8D8",
+   "teamColorDark": "#76b4e5"
+  },
+  {
+   "id": 2958781753,
+   "playerName": "Erling Haaland",
+   "eventType": "AttemptSaved",
+   "shotType": "LeftFoot",
+   "situation": "RegularPlay",
+   "teamId": 8456,
+   "playerId": 737066,
+   "x": 87.3191176468,
+   "y": 32.55125,
+   "min": 33,
+   "period": "FirstHalf",
+   "isOwnGoal": false,
+   "isBlocked": true,
+   "isOnTarget": true,
+   "isSavedOffLine": false,
+   "isFromInsideBox": false,
+   "blockedX": 88.3926470588,
+   "blockedY": 32.6275,
+   "goalCrossedY": 34.305,
+   "goalCrossedZ": 1.219999994,
+   "expectedGoals": 0.054283332079649,
+   "expectedGoalsOnTarget": 0,
+   "onGoalShot": {
+    "x": 0.919312169312169,
+    "y": 0.322751321164021,
+    "zoomRatio": 1
+   },
+   "box": "OutsideBox",
+   "homeTeamId": 8456,
+   "awayTeamId": 8678,
+   "homeTeamName": "Manchester City",
+   "awayTeamName": "AFC Bournemouth",
+   "homeScore": 2,
+   "awayScore": 1,
+   "matchId": 5795370,
+   "matchDate": "2026-08-23T13:00:00Z",
+   "teamColor": "#69A8D8",
+   "teamColorDark": "#76b4e5"
+  },
+  {
+   "id": 2958787143,
+   "playerName": "Erling Haaland",
+   "eventType": "AttemptSaved",
+   "shotType": "Header",
+   "situation": "RegularPlay",
+   "teamId": 8456,
+   "playerId": 737066,
+   "x": 94.3859649107,
+   "y": 32.39875,
+   "min": 39,
+   "period": "FirstHalf",
+   "isOwnGoal": false,
+   "isBlocked": false,
+   "isOnTarget": true,
+   "isSavedOffLine": false,
+   "isFromInsideBox": true,
+   "blockedX": 103.8620689656,
+   "blockedY": 34.1525,
+   "goalCrossedY": 30.7975,
+   "goalCrossedZ": 1.380526309,
+   "expectedGoals": 0.0390148311853409,
+   "expectedGoalsOnTarget": 0.554669439792633,
+   "onGoalShot": {
+    "x": 1.84722222222222,
+    "y": 0.36521860026455,
+    "zoomRatio": 1
+   },
+   "box": "InsideBox",
+   "homeTeamId": 8456,
+   "awayTeamId": 8678,
+   "homeTeamName": "Manchester City",
+   "awayTeamName": "AFC Bournemouth",
+   "homeScore": 2,
+   "awayScore": 1,
+   "matchId": 5795370,
+   "matchDate": "2026-08-23T13:00:00Z",
+   "teamColor": "#69A8D8",
+   "teamColorDark": "#76b4e5"
+  },
+  {
+   "id": 2958791823,
+   "playerName": "Erling Haaland",
+   "eventType": "Miss",
+   "shotType": "LeftFoot",
+   "situation": "FromCorner",
+   "teamId": 8456,
+   "playerId": 737066,
+   "x": 96.7982456132,
+   "y": 33.61875,
+   "min": 44,
+   "period": "FirstHalf",
+   "isOwnGoal": false,
+   "isBlocked": false,
+   "isOnTarget": false,
+   "isSavedOffLine": false,
+   "isFromInsideBox": true,
+   "goalCrossedY": 45.2619108239,
+   "goalCrossedZ": 0.2696842092,
+   "expectedGoals": 0.0824985206127167,
+   "expectedGoalsOnTarget": 0,
+   "onGoalShot": {
+    "x": 0,
+    "y": 0.0239465765105933,
+    "zoomRatio": 0.33564463962706
+   },
+   "box": "InsideBox",
+   "homeTeamId": 8456,
+   "awayTeamId": 8678,
+   "homeTeamName": "Manchester City",
+   "awayTeamName": "AFC Bournemouth",
+   "homeScore": 2,
+   "awayScore": 1,
+   "matchId": 5795370,
+   "matchDate": "2026-08-23T13:00:00Z",
+   "teamColor": "#69A8D8",
+   "teamColorDark": "#76b4e5"
+  },
+  {
+   "id": 2958819921,
+   "playerName": "Erling Haaland",
+   "eventType": "Miss",
+   "shotType": "LeftFoot",
+   "situation": "RegularPlay",
+   "teamId": 8456,
+   "playerId": 737066,
+   "x": 94.9649122793,
+   "y": 41.9459375,
+   "min": 72,
+   "period": "SecondHalf",
+   "isOwnGoal": false,
+   "isBlocked": false,
+   "isOnTarget": false,
+   "isSavedOffLine": false,
+   "isFromInsideBox": true,
+   "goalCrossedY": 41.31,
+   "goalCrossedZ": 4.4630344888,
+   "expectedGoals": 0.0740329325199127,
+   "expectedGoalsOnTarget": 0,
+   "onGoalShot": {
+    "x": 0,
+    "y": 0.61053823376197,
+    "zoomRatio": 0.517099863201094
+   },
+   "box": "InsideBox",
+   "homeTeamId": 8456,
+   "awayTeamId": 8678,
+   "homeTeamName": "Manchester City",
+   "awayTeamName": "AFC Bournemouth",
+   "homeScore": 2,
+   "awayScore": 1,
+   "matchId": 5795370,
+   "matchDate": "2026-08-23T13:00:00Z",
+   "teamColor": "#69A8D8",
+   "teamColorDark": "#76b4e5"
+  },
+  {
+   "id": 2958821811,
+   "playerName": "Erling Haaland",
+   "eventType": "AttemptSaved",
+   "shotType": "RightFoot",
+   "situation": "RegularPlay",
+   "teamId": 8456,
+   "playerId": 737066,
+   "x": 97.1842105256,
+   "y": 31.1025,
+   "min": 75,
+   "period": "SecondHalf",
+   "isOwnGoal": false,
+   "isBlocked": false,
+   "isOnTarget": true,
+   "isSavedOffLine": false,
+   "isFromInsideBox": true,
+   "blockedX": 104.051724138,
+   "blockedY": 31.78875,
+   "goalCrossedY": 34.38125,
+   "goalCrossedZ": 1.1365263102,
+   "expectedGoals": 0.493513733148575,
+   "expectedGoalsOnTarget": 0.626682996749878,
+   "onGoalShot": {
+    "x": 0.899140211640211,
+    "y": 0.300668336031746,
+    "zoomRatio": 1
+   },
+   "box": "InsideBox",
+   "homeTeamId": 8456,
+   "awayTeamId": 8678,
+   "homeTeamName": "Manchester City",
+   "awayTeamName": "AFC Bournemouth",
+   "homeScore": 2,
+   "awayScore": 1,
+   "matchId": 5795370,
+   "matchDate": "2026-08-23T13:00:00Z",
+   "teamColor": "#69A8D8",
+   "teamColorDark": "#76b4e5"
+  },
+  {
+   "id": 2960622455,
+   "playerName": "Erling Haaland",
+   "eventType": "AttemptSaved",
+   "shotType": "LeftFoot",
+   "situation": "FromCorner",
+   "teamId": 8456,
+   "playerId": 737066,
+   "x": 99.0175438595,
+   "y": 31.7125,
+   "min": 7,
+   "period": "FirstHalf",
+   "isOwnGoal": false,
+   "isBlocked": false,
+   "isOnTarget": true,
+   "isSavedOffLine": true,
+   "isFromInsideBox": true,
+   "blockedX": 101.9655172416,
+   "blockedY": 32.6275,
+   "goalCrossedY": 33.5425,
+   "goalCrossedZ": 1.219999994,
+   "expectedGoals": 0.219323173165321,
+   "expectedGoalsOnTarget": 0,
+   "onGoalShot": {
+    "x": 1.12103174603175,
+    "y": 0.322751321164021,
+    "zoomRatio": 1
+   },
+   "box": "InsideBox",
+   "homeTeamId": 9826,
+   "awayTeamId": 8456,
+   "homeTeamName": "Crystal Palace",
+   "awayTeamName": "Manchester City",
+   "homeScore": 1,
+   "awayScore": 4,
+   "matchId": 5795429,
+   "matchDate": "2026-08-28T19:00:00Z",
+   "teamColor": "#69A8D8",
+   "teamColorDark": "#76b4e5"
+  },
+  {
+   "id": 2960624503,
+   "playerName": "Erling Haaland",
+   "eventType": "Miss",
+   "shotType": "LeftFoot",
+   "situation": "RegularPlay",
+   "teamId": 8456,
+   "playerId": 737066,
+   "x": 100.4482758624,
+   "y": 37.732,
+   "min": 8,
+   "period": "FirstHalf",
+   "isOwnGoal": false,
+   "isBlocked": false,
+   "isOnTarget": false,
+   "isSavedOffLine": false,
+   "isFromInsideBox": true,
+   "blockedX": 99.784482759,
+   "blockedY": 32.09375,
+   "goalCrossedY": 22.948280259,
+   "goalCrossedZ": 1.7850526228,
+   "expectedGoals": 0.167776927351952,
+   "expectedGoalsOnTarget": 0,
+   "onGoalShot": {
+    "x": 2,
+    "y": 0.161518086291834,
+    "zoomRatio": 0.342028217199251
+   },
+   "box": "InsideBox",
+   "homeTeamId": 9826,
+   "awayTeamId": 8456,
+   "homeTeamName": "Crystal Palace",
+   "awayTeamName": "Manchester City",
+   "homeScore": 1,
+   "awayScore": 4,
+   "matchId": 5795429,
+   "matchDate": "2026-08-28T19:00:00Z",
+   "teamColor": "#69A8D8",
+   "teamColorDark": "#76b4e5"
+  },
+  {
+   "id": 2960637615,
+   "playerName": "Erling Haaland",
+   "eventType": "Goal",
+   "shotType": "Header",
+   "situation": "RegularPlay",
+   "teamId": 8456,
+   "playerId": 737066,
+   "x": 96.7982456132,
+   "y": 30.316,
+   "min": 17,
+   "period": "FirstHalf",
+   "isOwnGoal": false,
+   "isBlocked": false,
+   "isOnTarget": true,
+   "isSavedOffLine": false,
+   "isFromInsideBox": true,
+   "goalCrossedY": 35.29625,
+   "goalCrossedZ": 1.8685263066,
+   "expectedGoals": 0.07904963940382,
+   "expectedGoalsOnTarget": 0.408038407564163,
+   "onGoalShot": {
+    "x": 0.657076719576718,
+    "y": 0.494319128730159,
+    "zoomRatio": 1
+   },
+   "box": "InsideBox",
+   "homeTeamId": 9826,
+   "awayTeamId": 8456,
+   "homeTeamName": "Crystal Palace",
+   "awayTeamName": "Manchester City",
+   "homeScore": 1,
+   "awayScore": 4,
+   "matchId": 5795429,
+   "matchDate": "2026-08-28T19:00:00Z",
+   "teamColor": "#69A8D8",
+   "teamColorDark": "#76b4e5"
+  },
+  {
+   "id": 2960677591,
+   "playerName": "Erling Haaland",
+   "eventType": "Miss",
+   "shotType": "Header",
+   "situation": "RegularPlay",
+   "teamId": 8456,
+   "playerId": 737066,
+   "x": 97.7631578942,
+   "y": 36.44,
+   "min": 44,
+   "period": "FirstHalf",
+   "isOwnGoal": false,
+   "isBlocked": false,
+   "isOnTarget": false,
+   "isSavedOffLine": false,
+   "isFromInsideBox": true,
+   "blockedX": 100.8275862072,
+   "blockedY": 24.6998726165,
+   "goalCrossedY": 18.6043312124,
+   "goalCrossedZ": 0.6228421022,
+   "expectedGoals": 0.0978371575474739,
+   "expectedGoalsOnTarget": 0,
+   "onGoalShot": {
+    "x": 2,
+    "y": 0.040455670409177,
+    "zoomRatio": 0.245523598367126
+   },
+   "box": "InsideBox",
+   "homeTeamId": 9826,
+   "awayTeamId": 8456,
+   "homeTeamName": "Crystal Palace",
+   "awayTeamName": "Manchester City",
+   "homeScore": 1,
+   "awayScore": 4,
+   "matchId": 5795429,
+   "matchDate": "2026-08-28T19:00:00Z",
+   "teamColor": "#69A8D8",
+   "teamColorDark": "#76b4e5"
+  },
+  {
+   "id": 2960731645,
+   "playerName": "Erling Haaland",
+   "eventType": "Goal",
+   "shotType": "LeftFoot",
+   "situation": "RegularPlay",
+   "teamId": 8456,
+   "playerId": 737066,
+   "x": 98.4385964909,
+   "y": 43.8606369379,
+   "min": 84,
+   "period": "SecondHalf",
+   "isOwnGoal": false,
+   "isBlocked": false,
+   "isOnTarget": true,
+   "isSavedOffLine": false,
+   "isFromInsideBox": true,
+   "goalCrossedY": 36.44,
+   "goalCrossedZ": 1.669473676,
+   "expectedGoals": 0.100128799676895,
+   "expectedGoalsOnTarget": 0.61374181509018,
+   "onGoalShot": {
+    "x": 0.354497354497353,
+    "y": 0.441659702645503,
+    "zoomRatio": 1
+   },
+   "box": "InsideBox",
+   "homeTeamId": 9826,
+   "awayTeamId": 8456,
+   "homeTeamName": "Crystal Palace",
+   "awayTeamName": "Manchester City",
+   "homeScore": 1,
+   "awayScore": 4,
+   "matchId": 5795429,
+   "matchDate": "2026-08-28T19:00:00Z",
+   "teamColor": "#69A8D8",
+   "teamColorDark": "#76b4e5"
+  },
+  {
+   "id": 2964508987,
+   "playerName": "Erling Haaland",
+   "eventType": "AttemptSaved",
+   "shotType": "LeftFoot",
+   "situation": "SetPiece",
+   "teamId": 8456,
+   "playerId": 737066,
+   "x": 92.4,
+   "y": 42.6975,
+   "min": 16,
+   "period": "FirstHalf",
+   "isOwnGoal": false,
+   "isBlocked": false,
+   "isOnTarget": true,
+   "isSavedOffLine": false,
+   "isFromInsideBox": true,
+   "blockedX": 103.103448276,
+   "blockedY": 36.05875,
+   "goalCrossedY": 32.24625,
+   "goalCrossedZ": 0.8154736802,
+   "expectedGoals": 0.17759658396244,
+   "expectedGoalsOnTarget": 0.294938325881958,
+   "onGoalShot": {
+    "x": 1.46395502645503,
+    "y": 0.215733777830688,
+    "zoomRatio": 1
+   },
+   "box": "InsideBox",
+   "homeTeamId": 8456,
+   "awayTeamId": 8669,
+   "homeTeamName": "Manchester City",
+   "awayTeamName": "Coventry City",
+   "homeScore": 1,
+   "awayScore": 0,
+   "matchId": 5795442,
+   "matchDate": "2026-09-05T14:00:00Z",
+   "teamColor": "#69A8D8",
+   "teamColorDark": "#76b4e5"
+  },
+  {
+   "id": 2964528525,
+   "playerName": "Erling Haaland",
+   "eventType": "Goal",
+   "shotType": "Header",
+   "situation": "RegularPlay",
+   "teamId": 8456,
+   "playerId": 737066,
+   "x": 98.535087719,
+   "y": 37.58375,
+   "min": 26,
+   "period": "FirstHalf",
+   "isOwnGoal": false,
+   "isBlocked": false,
+   "isOnTarget": true,
+   "isSavedOffLine": false,
+   "isFromInsideBox": true,
+   "goalCrossedY": 36.21125,
+   "goalCrossedZ": 1.2585263096,
+   "expectedGoals": 0.132468923926353,
+   "expectedGoalsOnTarget": 0.914372444152832,
+   "onGoalShot": {
+    "x": 0.415013227513228,
+    "y": 0.332943468148148,
+    "zoomRatio": 1
+   },
+   "box": "InsideBox",
+   "homeTeamId": 8456,
+   "awayTeamId": 8669,
+   "homeTeamName": "Manchester City",
+   "awayTeamName": "Coventry City",
+   "homeScore": 1,
+   "awayScore": 0,
+   "matchId": 5795442,
+   "matchDate": "2026-09-05T14:00:00Z",
+   "teamColor": "#69A8D8",
+   "teamColorDark": "#76b4e5"
+  }
+ ]
+}

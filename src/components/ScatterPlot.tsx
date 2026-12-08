@@ -1,7 +1,8 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { HALFWAY_STROKE, median } from '../lib/halfway';
 import { Info, Search, X } from 'lucide-react';
-import { formatShortClubName } from '../lib/csvAdapter';
+import { formatShortClubName } from '../lib/clubs';
+import { npGoals, npShots } from '../lib/stats';
 import type { Player } from '../types/player';
 import { PlayerAvatar } from './PlayerAvatar';
 import { SelectMenu, type SelectOption } from './SelectMenu';
@@ -52,8 +53,8 @@ export const SCATTER_PRESETS: Record<ScatterPresetId, ScatterPresetConfig> = {
     yLabel: 'Assists',
     xShort: 'Gls',
     yShort: 'Ast',
-    getX: (p) => p.metrics['Gls'] ?? 0,
-    getY: (p) => p.metrics['Ast'] ?? 0,
+    getX: (p) => p.line.goals,
+    getY: (p) => p.line.assists,
     getRankScore: (_p, x, y) => x + y,
     quadrants: {
       topLeft: 'Creators',
@@ -65,15 +66,15 @@ export const SCATTER_PRESETS: Record<ScatterPresetId, ScatterPresetConfig> = {
   shooting: {
     id: 'shooting',
     label: 'Shooting',
-    rankLabel: 'Shots + goals',
+    rankLabel: 'Shots + goals, penalties excluded',
     isGK: false,
     limit: 100,
-    xLabel: 'Shots',
-    yLabel: 'Goals',
+    xLabel: 'Shots (no penalties)',
+    yLabel: 'Goals (no penalties)',
     xShort: 'Sh',
-    yShort: 'Gls',
-    getX: (p) => p.metrics['Sh'] ?? 0,
-    getY: (p) => p.metrics['Gls'] ?? 0,
+    yShort: 'npG',
+    getX: (p) => npShots(p.line) ?? 0,
+    getY: (p) => npGoals(p.line) ?? 0,
     getRankScore: (_p, x, y) => x + y,
     hasReferenceLine: true,
     quadrants: {
@@ -89,12 +90,12 @@ export const SCATTER_PRESETS: Record<ScatterPresetId, ScatterPresetConfig> = {
     rankLabel: 'Tackles + interceptions',
     isGK: false,
     limit: 100,
-    xLabel: 'Tackles won',
+    xLabel: 'Tackles',
     yLabel: 'Interceptions',
-    xShort: 'TklW',
+    xShort: 'Tkl',
     yShort: 'Int',
-    getX: (p) => p.metrics['TklW'] ?? 0,
-    getY: (p) => p.metrics['Int'] ?? 0,
+    getX: (p) => p.line.tackles ?? 0,
+    getY: (p) => p.line.interceptions ?? 0,
     getRankScore: (_p, x, y) => x + y,
     quadrants: {
       topLeft: 'Ball readers',
@@ -115,9 +116,9 @@ export const SCATTER_PRESETS: Record<ScatterPresetId, ScatterPresetConfig> = {
     yShort: 'Save%',
     yIsPercent: true,
     zoomAxes: true,
-    getX: (p) => p.metrics['Saves'] ?? null,
-    getY: (p) => p.metrics['Save%'] ?? null,
-    getRankScore: (p) => p.metrics['Saves'] ?? 0,
+    getX: (p) => p.line.saves,
+    getY: (p) => p.line.savePct,
+    getRankScore: (p) => p.line.saves ?? 0,
     quadrants: {
       topLeft: 'Selective stoppers',
       topRight: 'High-volume wall',
@@ -137,9 +138,9 @@ export const SCATTER_PRESETS: Record<ScatterPresetId, ScatterPresetConfig> = {
     yShort: 'Save%',
     yIsPercent: true,
     zoomAxes: true,
-    getX: (p) => p.metrics['CS'] ?? null,
-    getY: (p) => p.metrics['Save%'] ?? null,
-    getRankScore: (p) => p.metrics['Saves'] ?? 0,
+    getX: (p) => p.line.cleanSheets,
+    getY: (p) => p.line.savePct,
+    getRankScore: (p) => p.line.saves ?? 0,
     quadrants: {
       topLeft: 'Shot-stoppers',
       topRight: 'Shutout walls',
@@ -709,25 +710,25 @@ export function ScatterPlot({
       if (preset === 'gk_saves_pct') {
         return {
           label: 'CS',
-          value: (pt.player.metrics['CS'] ?? 0).toLocaleString('en-US'),
+          value: (pt.player.line.cleanSheets ?? 0).toLocaleString('en-US'),
         };
       }
       return {
         label: 'Saves',
-        value: (pt.player.metrics['Saves'] ?? 0).toLocaleString('en-US'),
+        value: (pt.player.line.saves ?? 0).toLocaleString('en-US'),
       };
     }
     if (preset === 'scorers_creators') {
       return {
         label: 'Sh',
-        value: (pt.player.metrics['Sh'] ?? 0).toLocaleString('en-US'),
+        value: (pt.player.line.shots ?? 0).toLocaleString('en-US'),
       };
     }
     if (preset === 'shooting') {
-      const gsh = pt.player.metrics['G/Sh'];
+      // Conversion without penalties: the same goals and shots the chart plots.
       return {
-        label: 'G/Sh',
-        value: gsh !== null && gsh !== undefined ? `${(gsh * 100).toFixed(0)}%` : '—',
+        label: 'Conv',
+        value: pt.rawX > 0 ? `${((pt.rawY / pt.rawX) * 100).toFixed(0)}%` : '—',
       };
     }
     return {

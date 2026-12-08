@@ -1,0 +1,111 @@
+# Rebuilds the player data from FotMob, builds the site and its link previews, and publishes
+# everything to GitHub Pages. Runs on every push to main, daily, and by hand from the Actions tab,
+# so the data and the OG images are never more than a day old.
+#
+# Scheduled runs only start from the default branch, so this file must be on main.
+#
+# The FotMob player-page cache (scripts/fotmob/.cache) and the headshots are kept between runs
+# with actions/cache, so a daily run only re-fetches players whose minutes changed.
+#
+# The app reads only that static data, so the build needs no secrets.
+name: Build and deploy
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '30 5 * * *' # 05:30 UTC every day
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    # A cold cache fetches ~4,800 player pages (about 25 minutes) before the OG step.
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # vite 8 declares an optional esbuild peer newer than the one this project pins.
+      - run: npm ci --legacy-peer-deps
+
+      - run: npm test
+
+      - run: npm run lint
+
+      - name: Install ffmpeg (headshot conversion)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+
+      - name: Restore FotMob page cache and headshots
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            scripts/fotmob/.cache
+            public/headshots
+          key: fotmob-${{ github.run_id }}
+          restore-keys: fotmob-
+
+      - name: Build player data
+        run: npm run data:build
+
+      # Saved even when the build fails, so a re-run resumes instead of starting cold.
+      - name: Save FotMob page cache and headshots
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            scripts/fotmob/.cache
+            public/headshots
+          key: fotmob-${{ github.run_id }}
+
+      - name: Keep the data report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fotmob-report
+          path: scripts/fotmob/report-v2.json
+          if-no-files-found: ignore
+
+      - id: pages
+        uses: actions/configure-pages@v5
+
+      - name: Build
+        env:
+          BASE_PATH: ${{ steps.pages.outputs.base_path }}/
+        run: npm run build
+
+      # Per-page link previews (og:image) for every player and featured matchup,
+      # drawn by the app itself in headless Chromium. See scripts/og/generate.mjs.
+      - run: npx playwright install --with-deps --only-shell chromium
+
+      - name: Link previews
+        env:
+          SITE_URL: ${{ steps.pages.outputs.base_url }}
+        run: npm run build:og
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,3 @@
+{
+  "_comment": "FotMob player id -> { group, note }. Overrides always win over FotMob's position counts. Use for players FotMob lists in a position they no longer play; the note is shown in a tooltip. Groups: GK, CB, FB, CM, AM, W, ST."
+}
