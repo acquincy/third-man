@@ -315,12 +315,14 @@ function VsMatchupView({
       <button
         type="button"
         onClick={() => onOpenProfile(player)}
-        className={`mt-2 flex items-center gap-1.5 min-h-[44px] sm:min-h-0 text-xs font-medium text-ink-2 hover:text-ink rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60 ${
-          which === 'B' ? 'ml-auto' : ''
+        aria-label={`Open ${player.name}'s profile`}
+        title={`Open ${player.name}'s profile`}
+        className={`mt-2 flex items-center gap-2 min-h-[44px] sm:min-h-0 text-body font-bold text-ink hover:text-white rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60 ${
+          which === 'B' ? 'ml-auto flex-row-reverse' : ''
         }`}
       >
-        <span aria-hidden="true" className={`size-2 shrink-0 ${which === 'A' ? 'bg-signal' : 'bg-rival'}`} />
-        Open {player.lastName}&apos;s profile
+        <span aria-hidden="true" className={`size-3.5 shrink-0 rounded-full ${which === 'A' ? 'bg-signal' : 'bg-rival'}`} />
+        {player.lastName}
       </button>
     </div>
   );
@@ -451,11 +453,9 @@ function VsMatchupView({
           )}
         </div>
 
-        <div className="pt-4 sticky top-[calc(4rem+env(safe-area-inset-top))] z-10 bg-surface pb-2">{legend}</div>
-
         <div className="divide-y divide-line">
           {sections.map((sec) => (
-            <div key={sec.id} className="py-3 first:pt-1 last:pb-0">
+            <div key={sec.id} className="py-3 first:pt-4 last:pb-0">
               <h3 className="pb-1 label-quiet text-ink-4 text-center">{sec.title}</h3>
               <ul>
                 {sec.rows.map((row) => (
