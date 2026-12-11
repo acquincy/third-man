@@ -12,6 +12,7 @@ import {
   archetypeFor,
   buildPeerPool,
   buildVerdict,
+  emptyStatLine,
   leagueTier,
   meetsThreshold,
   minMinutesFor,
@@ -243,6 +244,8 @@ function buildView(person: Person, comp: CompKey, data: Pick<Dataset, 'comps' | 
     lines: person.lines,
     allx: entry.allx,
     form5: entry.form5,
+    form30: entry.form30 ?? null,
+    prev30: entry.prev30 ?? null,
     injured: entry.injured,
     headshotUrl: headshotUrlFor(entry.id, entry.headshot),
     ctx,
@@ -297,6 +300,7 @@ export function loadDataset(): Promise<Dataset> {
       .then((index) => {
         store = buildStore(index);
         poolCache.clear();
+        otherCache.clear();
         roleScoreCache.clear();
         cardCache.clear();
         return store;
@@ -378,6 +382,55 @@ function viewsOf(comp: CompKey): Player[] {
   return list;
 }
 
+const otherCache = new Map<string, Player | null>();
+
+/**
+ * A player's numbers outside their league and the Champions League (domestic cups, the Europa
+ * League and so on): the all-competitions totals minus those two lines. Counts only, like the
+ * all-competitions line; null when nothing is left, or when some of the games were for another
+ * club, which the subtraction cannot tell apart from cup games.
+ */
+export function otherCompsView(player: Player): Player | null {
+  const cached = otherCache.get(player.id);
+  if (cached !== undefined) return cached;
+  const all = viewIn(player, 'all');
+  const base = defaultViewOf(player);
+  let view: Player | null = null;
+  if (all) {
+    const league = scopeKindOf(base.comp) === 'league' ? base.line : null;
+    const ucl = player.lines.ucl ?? null;
+    // Games for another club (a loan, a transfer, a reserve side in a lower league) would be
+    // counted as cup games by the subtraction, so those players are left out.
+    const clubs = new Set([...(league?.teamIds ?? []), ...(ucl?.teamIds ?? [])]);
+    const otherClub = all.line.teamIds.some((id) => !clubs.has(id));
+    const left = (k: 'apps' | 'minutes' | 'goals' | 'assists' | 'yellow' | 'red') =>
+      Math.max(0, (all.line[k] ?? 0) - (league?.[k] ?? 0) - (ucl?.[k] ?? 0));
+    const apps = left('apps');
+    if (apps > 0 && !otherClub) {
+      const line: StatLine = {
+        ...emptyStatLine('all'),
+        teamIds: all.line.teamIds,
+        apps,
+        minutes: left('minutes'),
+        goals: left('goals'),
+        assists: left('assists'),
+        yellow: left('yellow'),
+        red: left('red'),
+      };
+      view = {
+        ...all,
+        compLabel: 'Other competitions',
+        line,
+        minutes: line.minutes,
+        matchesPlayed: apps,
+        ctx: { ...all.ctx, line },
+      };
+    }
+  }
+  otherCache.set(player.id, view);
+  return view;
+}
+
 /** The competition a league filter option names. */
 function compKeyForLeagueName(name: string): CompKey | null {
   const meta = Object.values(loaded().comps).find((c) => c.name === name);
@@ -402,6 +455,11 @@ export function getPlayers(filters: PlayerFilterOptions = {}): Player[] {
   let base: Player[];
   if (scope === 'ucl') {
     base = viewsOf('ucl');
+  } else if (scope === 'other') {
+    base = viewsOf('all')
+      .filter((p) => (league === 'ALL' ? p.leagueTier === 'big5' : p.league === league))
+      .map(otherCompsView)
+      .filter((p): p is Player => p !== null);
   } else if (scope === 'all') {
     base = viewsOf('all').filter((p) => (league === 'ALL' ? p.leagueTier === 'big5' : p.league === league));
   } else if (league === 'ALL') {

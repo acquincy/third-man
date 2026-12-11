@@ -5,6 +5,7 @@ import { formatShortClubName } from '../lib/clubs';
 import { npGoals, npShots, npxg } from '../lib/stats';
 import type { Player } from '../types/player';
 import { PlayerAvatar } from './PlayerAvatar';
+import { VsEmblemIcon } from './VsEmblemIcon';
 import { SelectMenu, type SelectOption } from './SelectMenu';
 
 export type ScatterPresetId = 'xg_xa' | 'shot_quality' | 'gk_prevented';
@@ -283,7 +284,6 @@ export function ScatterPlot({
       document.removeEventListener('keydown', onKeyDown);
     };
   }, [helpOpen]);
-  const [lastTappedPlayer, setLastTappedPlayer] = useState<Player | null>(null);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -679,7 +679,6 @@ export function ScatterPlot({
   }, [hoveredPoint, size.width, size.height]);
 
   const handleDotClick = (player: Player) => {
-    setLastTappedPlayer(player);
     onToggleCompare(player);
   };
 
@@ -700,11 +699,6 @@ export function ScatterPlot({
 
   // One step down from the meta size so names and ticks fit a phone-width plot.
   const smallText = isMobile ? { fontSize: 11 } : undefined;
-  const tapped =
-    isMobile && lastTappedPlayer && points.some((p) => p.player.id === lastTappedPlayer.id)
-      ? lastTappedPlayer
-      : null;
-
   return (
     <div className="bg-surface border border-line rounded-2xl overflow-hidden">
       {/* Chart header: the title switches the chart, the ? explains it, search highlights a player */}
@@ -756,7 +750,10 @@ export function ScatterPlot({
                   Showing the {scopeLabel.replace(' · ', ', ranked ')}. The league and club filters
                   above narrow who is included.
                 </li>
-                <li>Select a dot to see the player; use the search box to highlight one by name.</li>
+                <li>
+                  Select a dot to put the player in the VS picker; pick a second and press VS to compare them.
+                  Use the search box to highlight a player by name.
+                </li>
               </ul>
             </div>
           )}
@@ -1155,7 +1152,7 @@ export function ScatterPlot({
           >
             <div className="flex items-center gap-2.5">
               <PlayerAvatar player={hoveredPoint.player} size={40} ringColor={hoveredPoint.color} />
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 flex-1 pr-9">
                 <div className="text-xs font-medium text-ink truncate">
                   {hoveredPoint.player.name}
                 </div>
@@ -1189,49 +1186,33 @@ export function ScatterPlot({
               );
             })()}
 
+            {/* The VS mark: clicking the dot puts the player beside the VS above the chart */}
+            <span
+              aria-hidden="true"
+              className={`absolute top-2 right-2 inline-flex items-center justify-center h-6 px-1 rounded-md border ${
+                hoveredPoint.isSelected
+                  ? 'bg-signal border-signal text-signal-ink'
+                  : 'bg-raised border-line-strong text-signal'
+              }`}
+            >
+              <VsEmblemIcon width={24} height={14} />
+            </span>
             <div className="mt-1.5 text-meta text-signal">
-              {hoveredPoint.isSelected ? 'Selected · Click to remove' : 'Click dot to compare'}
+              {hoveredPoint.isSelected ? 'In the VS · click to take out' : 'Click to put in the VS'}
             </div>
           </div>
         )}
       </div>
 
-      {/* Footer: on phones the last tapped player gets a proper readout, since there is no hover */}
-      {tapped ? (
-        <div className="px-4 py-3 border-t border-line-soft flex items-center gap-3">
-          <PlayerAvatar player={tapped} size={36} ringColor={DOT_YELLOW} />
-          <div className="min-w-0 flex-1">
-            <div className="text-xs font-medium text-ink truncate">{tapped.name}</div>
-            <div className="text-meta text-ink-3 truncate">
-              {formatShortClubName(tapped.squad)} ·{' '}
-              {selectedIds.has(tapped.id) ? 'Added to compare' : 'Removed from compare'}
-            </div>
-          </div>
-          <dl className="flex shrink-0 gap-4 text-right tabular-nums">
-            <div>
-              <dt className="text-meta text-ink-4">{config.xShort}</dt>
-              <dd className="text-xs font-medium text-ink">
-                {formatStatVal(config.getX(tapped) ?? 0, false, config.xDecimals)}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-meta text-ink-4">{config.yShort}</dt>
-              <dd className="text-xs font-medium text-ink">
-                {formatStatVal(config.getY(tapped) ?? 0, config.yIsPercent, config.yDecimals)}
-              </dd>
-            </div>
-          </dl>
-        </div>
-      ) : (
+      {/* Footer. A tap or click puts the player in the VS picker above the chart; nothing else opens */}
         <div className="px-4 sm:px-6 py-3 border-t border-line-soft flex items-start gap-1.5 text-xs text-ink-4">
           <Info className="w-3.5 h-3.5 mt-px text-ink-4 shrink-0" strokeWidth={1.5} />
           <span>
             {isMobile
-              ? 'Tap a dot to add that player to compare. Dashed lines mark the median.'
-              : `Click any dot to add to compare tray · Top ${maxAutoLabels} labeled`}
+              ? 'Tap a dot to put that player in the VS above the chart; pick two, then tap VS. Dashed lines mark the median.'
+              : `Click a dot to put the player in the VS above the chart; pick two, then click VS · Top ${maxAutoLabels} labeled`}
           </span>
         </div>
-      )}
     </div>
   );
 }

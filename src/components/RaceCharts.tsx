@@ -320,7 +320,7 @@ export function ChartTabBar({
     <div
       role="tablist"
       aria-label="Leaderboard"
-      className="flex items-center gap-5 sm:gap-6 border-b border-line overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      className="flex items-center gap-5 sm:gap-6 border-b border-line overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
       {tabs.map((id) => {
         const label = id === 'scatter' ? 'Scatter' : RACE_CHARTS[id].tab;

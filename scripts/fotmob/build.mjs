@@ -49,7 +49,9 @@
  *     injured: boolean,
  *     lines: { [CompKey]: PackedStatLine },       // 'league:{id}' per league played in, 'ucl', 'all'
  *     allx: { potm, truncated, byComp } | null,   // extras for the 'all' line (see allCompsLine)
- *     form5: FormLine | null }                    // club matches only
+ *     form5: FormLine | null,                     // club matches only
+ *     form30: WindowForm | null,                  // club matches in the 30 days before generatedAt
+ *     prev30: WindowForm | null }                 // the 30 days before that, for spotting risers
  * PackedStatLine = StatLine values in statCols order. Unpack with
  *   Object.fromEntries(statCols.map((k, i) => [k, row[i]])) and add `comp` from the key.
  *   `null` means FotMob does not publish the number for that competition, never zero.
@@ -73,6 +75,7 @@ import {
   allCompsLine,
   computeForm,
   emptyStatLine,
+  windowForm,
   matchLogFromRecent,
   resolvePositionProfile,
   shotsFromShotmap,
@@ -527,6 +530,9 @@ function tidy(v) {
 const packLine = (line) => STAT_COLS.map((k) => (Array.isArray(line[k]) ? line[k] : tidy(line[k])));
 const packRows = (items, cols) => ({ cols, rows: items.map((it) => cols.map((c) => tidy(it[c]))) });
 
+/** The home page's in-form window, in days. */
+const FORM_WINDOW_DAYS = 30;
+
 // ---------- main ----------
 
 const started = Date.now();
@@ -797,6 +803,8 @@ for (const p of players) {
 
   let allx = null;
   let form5 = null;
+  let form30 = null;
+  let prev30 = null;
   let matchLog = [];
   if (page) {
     const national = new Set(page.nationalTeamIds ?? []);
@@ -820,6 +828,11 @@ for (const p of players) {
     if (form.matches > 0) {
       form5 = Object.fromEntries(Object.entries(form).map(([k, v]) => [k, tidy(v)]));
     }
+    // Last 30 days and the 30 before, anchored to the build time so "recent" means recent.
+    const recent = windowForm(clubLog, report.generatedAt, FORM_WINDOW_DAYS, filter);
+    if (recent.matches > 0) form30 = Object.fromEntries(Object.entries(recent).map(([k, v]) => [k, tidy(v)]));
+    const before = windowForm(clubLog, report.generatedAt, FORM_WINDOW_DAYS, filter, FORM_WINDOW_DAYS);
+    if (before.matches > 0) prev30 = Object.fromEntries(Object.entries(before).map(([k, v]) => [k, tidy(v)]));
   }
 
   const injury = page?.injuryInformation
@@ -845,6 +858,8 @@ for (const p of players) {
     lines: Object.fromEntries(Object.entries(lines).map(([k, line]) => [k, packLine(line)])),
     allx,
     form5,
+    form30,
+    prev30,
   });
 
   // Lazy detail file.

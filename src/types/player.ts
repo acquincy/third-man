@@ -9,6 +9,7 @@ import type {
   ShotEvent,
   StatLine,
   Tier,
+  WindowForm,
 } from '../lib/stats';
 
 /** How a count is displayed. Judgements (percentiles, VS rounds) always use per 90. */
@@ -55,6 +56,10 @@ export interface PlayerIndexEntry {
   lines: Partial<Record<CompKey, PackedStatLine>>;
   allx: AllCompsExtras | null;
   form5: FormLine | null;
+  /** Club matches in the 30 days before the build; missing in data built before it existed. */
+  form30?: WindowForm | null;
+  /** The 30 days before that, for spotting risers. */
+  prev30?: WindowForm | null;
 }
 
 export interface IndexPayload {
@@ -159,6 +164,10 @@ export interface Player {
   /** Extras for the all-competitions line; null when the player has none. */
   allx: AllCompsExtras | null;
   form5: FormLine | null;
+  /** Club matches in the last 30 days (null when none, or in older data). */
+  form30: WindowForm | null;
+  /** The 30 days before that. */
+  prev30: WindowForm | null;
   injured: boolean;
   headshotUrl: string | null;
   /** The same view as the stats core sees it. */
@@ -196,8 +205,11 @@ export interface PlayerFilterOptions {
   league?: string | 'ALL';
   squad?: string | 'ALL';
   searchQuery?: string;
-  /** Which numbers: league (default), the Champions League, or all competitions. */
-  scope?: ScopeKind;
+  /**
+   * Which numbers: league (default), the Champions League, all competitions, or 'other': what is
+   * left of all competitions without the league and the Champions League (cups, Europa League).
+   */
+  scope?: ScopeKind | 'other';
 }
 
 export interface FilterMetadata {

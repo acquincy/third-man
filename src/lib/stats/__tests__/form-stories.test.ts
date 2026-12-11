@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import yamal from '../__fixtures__/player-yamal.json';
-import { allCompsLine, computeForm, MATCH_LOG_CAP } from '../form';
+import { allCompsLine, computeForm, MATCH_LOG_CAP, windowForm } from '../form';
 import { matchLogFromRecent } from '../fotmob';
 import { bigChancesMissed, finishingStories, formStories, keeperStories, penaltyReliant, unluckyCreators } from '../stories';
 import type { MatchLogEntry } from '../types';
@@ -155,5 +155,32 @@ describe('stories', () => {
     const { risers, sliders } = formStories([riser, slider, shortStint]);
     expect(risers.map((s) => s.playerId)).toEqual([riser.id]);
     expect(sliders.map((s) => s.playerId)).toEqual([slider.id]);
+  });
+});
+
+describe('windowForm', () => {
+  const UNTIL = '2026-12-08T12:00:00Z';
+  const log = [
+    match({ date: '2026-12-06T18:00:00Z', goals: 1, assists: 1, rating: 8 }),
+    match({ date: '2026-11-20T18:00:00Z', goals: 1, rating: 7 }),
+    match({ date: '2026-11-01T18:00:00Z', goals: 2, rating: 9 }), // 37 days back: the window before
+    match({ date: '2026-11-25T18:00:00Z', teamId: 6720, intl: true, goals: 3 }),
+    match({ date: '2026-11-28T18:00:00Z', onBench: true, minutes: 0 }),
+  ];
+
+  it('counts club matches in the last n days', () => {
+    const f = windowForm(log, UNTIL, 30, { seasonStart: SEASON });
+    expect(f).toEqual({ matches: 2, minutes: 180, goals: 2, assists: 1, avgRating: 7.5 });
+  });
+
+  it('can look at the window before the current one', () => {
+    const f = windowForm(log, UNTIL, 30, { seasonStart: SEASON }, 30);
+    expect(f.matches).toBe(1);
+    expect(f.goals).toBe(2);
+  });
+
+  it('is empty with no matches in the window', () => {
+    const f = windowForm(log, '2027-03-01T00:00:00Z', 30, { seasonStart: SEASON });
+    expect(f).toEqual({ matches: 0, minutes: 0, goals: 0, assists: 0, avgRating: null });
   });
 });

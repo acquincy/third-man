@@ -110,7 +110,7 @@ export default function App() {
   const [playerB, setPlayerB] = useState<Player | null>(null);
   const [vsScope, setVsScope] = useState<ScopeKind>('league');
 
-  // Max 2 players staged in the Index bottom Compare tray
+  // Up to 2 players staged in the home page's VS picker, in the order they were picked
   const [compareTray, setCompareTray] = useState<Player[]>([]);
 
   const [searchOpen, setSearchOpen] = useState(false);
@@ -309,14 +309,12 @@ export default function App() {
     setCompareTray((prev) => prev.filter((p) => p.id !== playerId));
   }, []);
 
-  const handleClearTray = useCallback(() => {
-    setCompareTray([]);
-  }, []);
-
   const handleLaunchVsFromTray = useCallback(() => {
     if (compareTray.length < 2) return;
-    const first = defaultViewOf(compareTray[0]);
-    const second = defaultViewOf(compareTray[1]);
+    // The picker shows the first pick right of the VS and the second left, and the VS page keeps
+    // those sides: the second pick is player A (left), the first is player B (right).
+    const first = defaultViewOf(compareTray[1]);
+    const second = defaultViewOf(compareTray[0]);
     // Two picks from the Champions League list are compared there.
     setVsScope(compareTray.every((p) => p.comp === 'ucl') ? 'ucl' : 'league');
     const firstIsGK = first.roleGroup === 'GK';
@@ -439,7 +437,6 @@ export default function App() {
                 onOpenProfile={handleOpenProfile}
                 onToggleCompare={handleToggleCompareTray}
                 onRemoveFromTray={handleRemoveFromTray}
-                onClearTray={handleClearTray}
                 onLaunchVs={handleLaunchVsFromTray}
                 debate={debate}
                 onOpenDebate={handleOpenDebate}

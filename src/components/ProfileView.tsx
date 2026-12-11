@@ -6,6 +6,7 @@ import {
   DISPLAY_METRICS,
   GROUP_NAME,
   formatMetric,
+  howCounted,
   isFact,
   metricLabel,
   metricValue,
@@ -25,7 +26,6 @@ import {
 import {
   canRankAgainstBig5,
   cardFor,
-  compLabelOf,
   getCompareSuggestions,
   peerLabelFor,
   peerLeaguePhrase,
@@ -35,6 +35,7 @@ import {
   viewIn,
   type CardStat,
   type PoolChoice,
+  type SeasonCard,
 } from '../services/playerRepository';
 import type { MetricEvaluation, PercentileProfile, Player, StatMode } from '../types/player';
 import { getMinutesBreakdown } from '../lib/minutes';
@@ -45,6 +46,7 @@ import { InfoPopover } from './InfoPopover';
 import { PercentileBar, ordinal } from './PercentileBar';
 import { PlayerCard } from './PlayerCard';
 import { CopyLinkButton } from './Poster';
+import { SeasonTally } from './SeasonTally';
 import { Segmented } from './Segmented';
 import { ShotMap } from './ShotMap';
 import { VsEmblemIcon } from './VsEmblemIcon';
@@ -58,6 +60,23 @@ interface ProfileViewProps {
   onOpenProfile: (player: Player) => void;
   onComparePlayer: (player: Player, opponent?: Player) => void;
   onExportCard: (payload: ExportCardPayload) => void;
+}
+
+/** The card's finish as a colour for the page's pills; Base is lifted so it reads on the dark page. */
+const RARITY_ACCENT: Record<SeasonCard['rarity'], string> = {
+  base: '#b9b8b1',
+  rare: '#c3cad6',
+  elite: '#dcb450',
+  icon: '#9fe3d8',
+};
+
+/** A pill tinted with the card's colour. */
+function accentPill(accent: string) {
+  return {
+    color: accent,
+    backgroundColor: `color-mix(in srgb, ${accent} 16%, transparent)`,
+    boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${accent} 45%, transparent)`,
+  };
 }
 
 /** One ranked stat as a row: name, per-90 value, bar from the halfway line, percentile. */
@@ -103,6 +122,7 @@ export function ProfileView({
   const pool = useMemo(() => poolFor(player, poolChoice), [player, poolChoice]);
   const peerLabel = useMemo(() => peerLabelFor(player, pool, poolChoice), [player, pool, poolChoice]);
   const card = useMemo(() => cardFor(player, poolChoice), [player, poolChoice]);
+  const accent = RARITY_ACCENT[card.rarity];
   const comparePeers = useMemo(
     () => getCompareSuggestions(ranked ? player : basePlayer),
     [player, basePlayer, ranked]
@@ -282,7 +302,9 @@ export function ProfileView({
 
               <h1 className="font-editorial text-name sm:text-hero text-ink mt-3 break-words">{player.name}</h1>
               <p className="text-lead text-ink-2 mt-2">
-                {ranked ? `${RARITY_LABEL[card.rarity]} card` : 'Season card'}
+                <span className="font-medium" style={{ color: accent }}>
+                  {ranked ? `${RARITY_LABEL[card.rarity]} card` : 'Season card'}
+                </span>
                 {card.archetype && (
                   <>
                     <span aria-hidden="true" className="text-ink-4"> · </span>
@@ -291,69 +313,39 @@ export function ProfileView({
                 )}
               </p>
 
-              {/* The claim: the page's one bright element */}
-              {claim ? (
-                <p className="mt-5">
-                  <span className="block font-editorial text-hero sm:text-score text-signal">{claim.kicker}</span>
-                  <span className="block text-lead text-ink-2 mt-1.5">{claim.line}</span>
-                </p>
-              ) : ranked && !player.qualified ? (
-                <p className="mt-5 text-body text-ink-3 max-w-[60ch]">
+              {ranked && !player.qualified && (
+                <p className="mt-4 text-body text-ink-3 max-w-[60ch]">
                   An early read: {player.minutes.toLocaleString('en-US')} of the{' '}
-                  {player.minMinutes.toLocaleString('en-US')} {minutesWord} minutes needed for a ranking, so the
-                  card stays Base and makes no claim.
+                  {player.minMinutes.toLocaleString('en-US')} {minutesWord} minutes needed for a ranking.
                 </p>
-              ) : !ranked ? (
-                <p className="mt-5 text-body text-ink-3 max-w-[60ch]">
-                  All competitions counts club matches only
-                  {player.allx && Object.keys(player.allx.byComp).length > 0 && (
-                    <>
-                      :{' '}
-                      {Object.entries(player.allx.byComp)
-                        .sort((a, b) => b[1] - a[1])
-                        .map(([name, n]) => `${name} ${n}`)
-                        .join(' · ')}
-                    </>
-                  )}
-                  . FotMob&apos;s match logs carry goals, assists, cards and ratings, so nothing here is ranked.
-                  {player.allx?.truncated && ' The log is capped, so early-season matches may be missing.'}
-                </p>
-              ) : null}
+              )}
 
-              {/* Competition, and who the rankings are against */}
-              {(player.scopes.length > 1 || poolToggle) && (
-                <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
-                  {player.scopes.length > 1 && (
-                    <Segmented
-                      ariaLabel="Competition"
-                      value={player.comp}
-                      onChange={onSelectComp}
-                      options={player.scopes.map((key) => ({
-                        value: key,
-                        label: key === 'all' ? 'All comps' : compLabelOf(key),
-                      }))}
-                    />
-                  )}
-                  {poolToggle && (
-                    <div className="flex items-center gap-2.5">
-                      <span className="text-xs text-ink-3">Ranked against</span>
-                      <Segmented
-                        ariaLabel="Ranked against"
-                        value={poolChoice}
-                        onChange={setAgainst}
-                        options={[
-                          { value: 'own', label: player.league },
-                          { value: 'big5', label: 'Big 5 leagues' },
-                        ]}
-                      />
-                    </div>
-                  )}
+              {/* The season at a glance, every competition; the breakdown picks the stats below */}
+              <div className="mt-5">
+                <SeasonTally player={basePlayer} comp={player.comp} onSelectComp={onSelectComp} accent={accent} />
+              </div>
+
+              {/* Who the rankings are against */}
+              {poolToggle && (
+                <div className="mt-4 flex flex-wrap items-center gap-2.5">
+                  <span className="text-xs text-ink-3">Ranked against</span>
+                  <Segmented
+                    ariaLabel="Ranked against"
+                    value={poolChoice}
+                    onChange={setAgainst}
+                    accent={accent}
+                    options={[
+                      { value: 'own', label: player.league },
+                      { value: 'big5', label: 'Big 5 leagues' },
+                    ]}
+                  />
                 </div>
               )}
 
               {/* The sample behind every number on the page */}
               <div className="mt-5">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-body text-ink-2 tabular-nums">
+                  <span className="text-ink-3">{player.compLabel}:</span>
                   <span>
                     <span className="text-ink font-semibold">{player.minutes.toLocaleString('en-US')}</span>
                     {ranked ? ` of ${minutes.totalPossible.toLocaleString('en-US')} minutes` : ' minutes'}
@@ -366,7 +358,8 @@ export function ProfileView({
                   {ranked && !player.qualified && (
                     <span
                       title={`Rankings settle at ${player.minMinutes.toLocaleString('en-US')} ${minutesWord} minutes`}
-                      className="inline-flex items-center h-5 px-2 rounded-full border border-line-strong text-meta font-medium text-ink-2"
+                      className="inline-flex items-center h-5 px-2 rounded-full text-meta font-medium"
+                      style={accentPill(accent)}
                     >
                       Early read · low sample
                     </span>
@@ -391,11 +384,6 @@ export function ProfileView({
                 <div key={stat.label} className="px-4 py-4 sm:px-7 sm:py-5 min-w-0">
                   <div className="label-quiet text-ink-3 line-clamp-2">{stat.label}</div>
                   <div className="font-editorial text-figure sm:text-name text-ink mt-2">{stat.value}</div>
-                  {stat.percentile !== null && (
-                    <div className="text-meta text-ink-4 tabular-nums mt-1.5">
-                      {ordinal(stat.percentile)} percentile
-                    </div>
-                  )}
                 </div>
               ))}
             </div>
@@ -491,7 +479,7 @@ export function ProfileView({
                 <span className="block text-xs text-ink-3 mt-1">{player.compLabel}, 2026/27 season</span>
               </span>
               <span className="flex items-center gap-2 shrink-0">
-                <span className="px-2 py-0.5 rounded-full bg-sunken border border-line text-meta font-medium text-ink-3 tabular-nums">
+                <span className="px-2 py-0.5 rounded-full text-meta font-medium tabular-nums" style={accentPill(accent)}>
                   {statCount}
                 </span>
                 <ChevronDown
@@ -505,14 +493,15 @@ export function ProfileView({
               <div id="full-stats" className="border-t border-line px-3 sm:px-3.5 pb-4">
                 <div className="px-2 sm:px-2.5 pt-4 flex flex-wrap items-center justify-between gap-3">
                   <p className="text-xs text-ink-3 max-w-[48ch]">
-                    {ranked
-                      ? 'Rankings always use per-90 rates, even when you are viewing season totals.'
-                      : 'Season totals from the match logs. Nothing here is ranked.'}
+                    {mode === 'total'
+                      ? 'Season totals. Rates such as pass accuracy are shown as they are.'
+                      : 'Per 90: each count divided by minutes played, times 90, so players with different minutes compare fairly.'}
                   </p>
                   <Segmented
                     ariaLabel="Season performance stat display mode"
                     value={mode}
                     onChange={setMode}
+                    accent={accent}
                     options={[
                       { value: 'total', label: 'Totals' },
                       { value: 'per90', label: 'Per 90' },
@@ -522,40 +511,26 @@ export function ProfileView({
 
                 <div className="mt-2 divide-y divide-line">
                   {categoryEvaluations.map((cat) => (
-                    <div key={cat.id} className="pt-3 pb-3 last:pb-0">
-                      <div className="px-2 sm:px-2.5 mb-1">
-                        <h3 className="label-quiet text-ink-3">{cat.title}</h3>
-                        {cat.note && <p className="text-xs text-ink-4 mt-0.5">{cat.note}</p>}
+                    <div key={cat.id} className="pt-4 pb-3 last:pb-0">
+                      <div className="px-2 sm:px-2.5 mb-1.5">
+                        <h3 className="label-quiet text-ink-2">{cat.title}</h3>
+                        <p className="text-xs text-ink-3 mt-1 leading-relaxed max-w-[68ch]">{cat.about}</p>
                       </div>
                       <ul>
-                        {cat.rows.map((ev) => {
-                          const rankedRow = ev.percentile !== null && !cat.neutral;
-                          return (
-                            <li
-                              key={ev.metric.id}
-                              className="px-2 sm:px-2.5 py-2.5 grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_5rem_minmax(0,11rem)_2.25rem] items-center gap-x-3 gap-y-2 text-body tabular-nums"
-                            >
-                              <span
-                                title={`${ev.metric.short} · ${ev.metric.description}`}
-                                className="min-w-0 leading-snug text-ink sm:truncate"
-                              >
-                                {metricLabel(ev.metric, mode)}
+                        {cat.rows.map((ev) => (
+                          <li
+                            key={ev.metric.id}
+                            className="px-2 sm:px-2.5 py-2.5 grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 text-body tabular-nums"
+                          >
+                            <span className="min-w-0">
+                              <span className="block leading-snug text-ink">{metricLabel(ev.metric, mode)}</span>
+                              <span className="block mt-0.5 text-meta leading-snug text-ink-4">
+                                {howCounted(ev.metric)}
                               </span>
-                              <span className="text-right font-medium text-ink">{ev.formattedValue}</span>
-                              {ranked && (
-                                <>
-                                  <PercentileBar pct={rankedRow ? ev.percentile : null} />
-                                  <span
-                                    className="text-right text-ink-3"
-                                    aria-label={rankedRow ? `${ordinal(ev.percentile!)} percentile` : 'Not ranked'}
-                                  >
-                                    {rankedRow ? ev.percentile : ''}
-                                  </span>
-                                </>
-                              )}
-                            </li>
-                          );
-                        })}
+                            </span>
+                            <span className="text-right font-editorial text-title text-ink">{ev.formattedValue}</span>
+                          </li>
+                        ))}
                       </ul>
                     </div>
                   ))}

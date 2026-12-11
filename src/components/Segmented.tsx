@@ -12,6 +12,8 @@ interface SegmentedProps<T extends string> {
   value: T;
   onChange: (value: T) => void;
   className?: string;
+  /** Colour for the chosen option (a card's rarity colour, say); neutral when left out. */
+  accent?: string;
 }
 
 /** A row of mutually exclusive choices. Scrolls sideways when it does not fit. */
@@ -21,6 +23,7 @@ export function Segmented<T extends string>({
   value,
   onChange,
   className = '',
+  accent,
 }: SegmentedProps<T>) {
   return (
     <div
@@ -38,6 +41,15 @@ export function Segmented<T extends string>({
             disabled={opt.disabled}
             title={opt.title}
             onClick={() => onChange(opt.value)}
+            style={
+              active && accent
+                ? {
+                    color: accent,
+                    backgroundColor: `color-mix(in srgb, ${accent} 16%, transparent)`,
+                    boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${accent} 45%, transparent)`,
+                  }
+                : undefined
+            }
             className={`shrink-0 px-3 h-9 sm:h-7 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60 disabled:opacity-40 disabled:cursor-not-allowed ${
               active
                 ? 'bg-raised text-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'

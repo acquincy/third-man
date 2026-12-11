@@ -7,6 +7,7 @@ import {
   getPlayerById,
   getPlayers,
   loadDataset,
+  otherCompsView,
   peerLabelFor,
   poolFor,
   resolveVsScope,
@@ -84,7 +85,7 @@ players.push(
     57,
     {
       'league:57': pack('league:57', { teamIds: [ERE_CLUB], minutes: 1000, apps: 12, goals: 8, assists: 4 }),
-      all: pack('all', { teamIds: [ERE_CLUB], minutes: 1100, apps: 13, goals: 9, assists: 4 }),
+      all: pack('all', { teamIds: [ERE_CLUB, 99], minutes: 1100, apps: 13, goals: 9, assists: 4 }),
     },
     ERE_CLUB
   )
@@ -211,5 +212,33 @@ describe('filters and pools', () => {
     expect(poolFor(ucl).size).toBe(5);
     expect(peerLabelFor(ucl)).toMatch(/^Champions League /);
     expect(byId(300).qualified).toBe(false);
+  });
+});
+
+describe('other competitions', () => {
+  it('is what is left of all competitions without the league and the Champions League', () => {
+    // League 10 games, all competitions 14: four cup games with one goal and one assist.
+    const other = otherCompsView(byId(110))!;
+    expect(other.compLabel).toBe('Other competitions');
+    expect(other.line.apps).toBe(4);
+    expect(other.line.goals).toBe(1);
+    expect(other.line.assists).toBe(1);
+    expect(other.minutes).toBe(300);
+  });
+
+  it('is empty when the league and the Champions League account for every game', () => {
+    // 10 league and 4 Champions League games make up all 14.
+    expect(otherCompsView(byId(100))).toBeNull();
+  });
+
+  it('leaves out players with games for another club', () => {
+    // The Dutch winger's all-competitions games include one for a club outside his league line.
+    expect(otherCompsView(byId(200))).toBeNull();
+  });
+
+  it('feeds the home boards for the big five', () => {
+    const list = getPlayers({ scope: 'other' });
+    expect(list).toHaveLength(25);
+    expect(list.every((p) => p.compLabel === 'Other competitions')).toBe(true);
   });
 });

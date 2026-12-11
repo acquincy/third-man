@@ -1,18 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, RotateCcw, Scale, X } from 'lucide-react';
+import { ChevronDown, RotateCcw } from 'lucide-react';
 import { formatShortClubName } from '../lib/clubs';
 import type { Debate } from '../lib/debates';
-import { buildStoryRail, inFormLeaders } from '../lib/homeFeed';
+import { buildStoryRail, inFormBoard } from '../lib/homeFeed';
 import { getPlayers } from '../services/playerRepository';
-import type { FilterMetadata, Player, ScopeKind } from '../types/player';
+import type { FilterMetadata, Player } from '../types/player';
 import { DebateOfTheWeek } from './DebateOfTheWeek';
 import { InFormBoard } from './InFormBoard';
-import { PlayerAvatar } from './PlayerAvatar';
 import { ChartTabBar, RaceChart, chartTabsFor, type HomeChartTab } from './RaceCharts';
 import { ScatterPlot, type ScatterPresetId } from './ScatterPlot';
 import { Segmented } from './Segmented';
 import { SelectMenu, type SelectOption } from './SelectMenu';
 import { StoryRail } from './StoryRail';
+import { VsPicker } from './VsPicker';
 
 interface IndexViewProps {
   metadata: FilterMetadata;
@@ -20,7 +20,6 @@ interface IndexViewProps {
   onOpenProfile: (player: Player) => void;
   onToggleCompare: (player: Player) => void;
   onRemoveFromTray: (playerId: string) => void;
-  onClearTray: () => void;
   onLaunchVs: () => void;
   /** The face-off the page leads with; null when the data cannot make one. */
   debate: Debate | null;
@@ -31,32 +30,42 @@ interface IndexViewProps {
 
 const UCL_NAME = 'Champions League';
 
+/** The leaderboards open on the general tally (every competition); the rest sit behind a toggle. */
+type HomeScope = 'all' | 'league' | 'ucl' | 'other';
+
+const SCOPE_NAME: Record<HomeScope, string> = {
+  all: 'General tally',
+  league: 'League',
+  ucl: 'Champions League',
+  other: 'Other competitions',
+};
+
 export function IndexView({
   metadata,
   compareTray,
   onOpenProfile,
   onToggleCompare,
   onRemoveFromTray,
-  onClearTray,
   onLaunchVs,
   debate,
   onOpenDebate,
   onCompare,
 }: IndexViewProps) {
-  const [scope, setScope] = useState<ScopeKind>('league');
+  const [scope, setScope] = useState<HomeScope>('all');
+  const [compsOpen, setCompsOpen] = useState(false);
   const [league, setLeague] = useState<string>('ALL');
   const [squad, setSquad] = useState<string>('ALL');
   const [search, setSearch] = useState('');
   const [scatterPreset, setScatterPreset] = useState<ScatterPresetId>('xg_xa');
-  const [chartTab, setChartTab] = useState<HomeChartTab>('npg');
-  const [isPointerOverTray, setIsPointerOverTray] = useState(false);
+  const [chartTab, setChartTab] = useState<HomeChartTab>('ga');
 
   const hasUcl = metadata.leagues.includes(UCL_NAME);
-  const scopeOptions = useMemo(
+  // League first, then the Champions League, then everything else.
+  const compOptions = useMemo(
     () => [
-      { value: 'league' as const, label: 'League' },
-      ...(hasUcl ? [{ value: 'ucl' as const, label: 'Champions League' }] : []),
-      { value: 'all' as const, label: 'All competitions' },
+      { value: 'league' as const, label: SCOPE_NAME.league },
+      ...(hasUcl ? [{ value: 'ucl' as const, label: SCOPE_NAME.ucl }] : []),
+      { value: 'other' as const, label: SCOPE_NAME.other },
     ],
     [hasUcl]
   );
@@ -88,12 +97,9 @@ export function IndexView({
     if (squad !== 'ALL' && !availableSquads.includes(squad)) setSquad('ALL');
   }, [squad, availableSquads]);
 
-  useEffect(() => {
-    if (compareTray.length === 0) setIsPointerOverTray(false);
-  }, [compareTray.length]);
-
   // The boards a competition can fill; a board it cannot falls back to the first it can.
-  const tabs = useMemo(() => chartTabsFor(scope), [scope]);
+  // Other competitions carry goals and assists only, like the general tally.
+  const tabs = useMemo(() => chartTabsFor(scope === 'other' ? 'all' : scope), [scope]);
   const activeTab = tabs.includes(chartTab) ? chartTab : tabs[0];
 
   // Leaderboard pool: every position in the chosen competition, league and club
@@ -102,11 +108,12 @@ export function IndexView({
   // Stories and form read the big five, whatever the leaderboards are filtered to
   const big5 = useMemo(() => getPlayers(), []);
   const stories = useMemo(() => buildStoryRail(big5), [big5]);
-  const formLeaders = useMemo(() => inFormLeaders(big5), [big5]);
+  const formBoard = useMemo(() => inFormBoard(big5), [big5]);
 
-  const isNarrowed = scope !== 'league' || league !== 'ALL' || squad !== 'ALL' || search.trim() !== '';
+  const isNarrowed = scope !== 'all' || league !== 'ALL' || squad !== 'ALL' || search.trim() !== '';
   const resetFilters = () => {
-    setScope('league');
+    setScope('all');
+    setCompsOpen(false);
     setLeague('ALL');
     setSquad('ALL');
     setSearch('');
@@ -115,7 +122,7 @@ export function IndexView({
   return (
     <section
       aria-label="Europe's Best Players and Leaderboards"
-      className={`space-y-6 sm:space-y-8 ${compareTray.length > 0 ? 'pb-36 sm:pb-24' : 'pb-6'}`}
+      className="space-y-6 sm:space-y-8 pb-6"
     >
       {/* Header */}
       <div className="pb-4 sm:pb-5 border-b border-line">
@@ -154,14 +161,60 @@ export function IndexView({
 
       <StoryRail stories={stories} onOpenProfile={onOpenProfile} onCompare={onCompare} />
 
-      <InFormBoard leaders={formLeaders} onOpenProfile={onOpenProfile} />
+      <InFormBoard board={formBoard} onOpenProfile={onOpenProfile} />
 
       {/* Leaderboards: ranked boards first, the scatter kept as an explorer tab */}
       <section aria-label="Leaderboards" className="space-y-4 min-w-0">
         <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-3">
           <h2 className="text-title font-medium text-ink">Leaderboards</h2>
           <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 min-w-0">
-            <Segmented ariaLabel="Competition" options={scopeOptions} value={scope} onChange={setScope} />
+            {/* The general tally, and a toggle that opens the single competitions */}
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              <div className="inline-flex items-center gap-1 p-1 bg-sunken border border-line rounded-lg h-11 sm:h-9">
+                <button
+                  type="button"
+                  aria-pressed={scope === 'all'}
+                  onClick={() => {
+                    setScope('all');
+                    setCompsOpen(false);
+                  }}
+                  className={`shrink-0 px-3 h-9 sm:h-7 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60 ${
+                    scope === 'all'
+                      ? 'bg-raised text-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                      : 'text-ink-3 hover:text-ink'
+                  }`}
+                >
+                  {SCOPE_NAME.all}
+                </button>
+                <button
+                  type="button"
+                  aria-expanded={compsOpen || scope !== 'all'}
+                  aria-controls="leaderboard-competitions"
+                  onClick={() => setCompsOpen((open) => !open)}
+                  className={`shrink-0 inline-flex items-center gap-1 pl-3 pr-2 h-9 sm:h-7 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60 ${
+                    scope !== 'all'
+                      ? 'bg-raised text-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                      : 'text-ink-3 hover:text-ink'
+                  }`}
+                >
+                  {scope === 'all' ? 'Competitions' : SCOPE_NAME[scope]}
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 transition-transform duration-200 ${compsOpen ? 'rotate-180' : ''}`}
+                    strokeWidth={1.75}
+                  />
+                </button>
+              </div>
+              {compsOpen && (
+                <div id="leaderboard-competitions">
+                  <Segmented
+                    ariaLabel="Competition"
+                    options={compOptions}
+                    value={scope === 'all' ? ('' as 'league') : scope}
+                    onChange={(value) => setScope(value)}
+                  />
+                </div>
+              )}
+            </div>
             <div className="grid grid-cols-2 sm:flex sm:flex-nowrap items-center gap-2 min-w-0">
               {scope !== 'ucl' && (
                 <SelectMenu
@@ -195,7 +248,15 @@ export function IndexView({
           </div>
         </div>
 
-        <ChartTabBar active={activeTab} tabs={tabs} onChange={setChartTab} />
+        {/* Board tabs, with the head-to-head picker in the top-right corner; both stay in view */}
+        <div className="sticky top-[calc(4rem+env(safe-area-inset-top))] z-20 -mx-4 px-4 sm:mx-0 sm:px-0 bg-canvas flex items-end">
+          <div className="flex-1 min-w-0">
+            <ChartTabBar active={activeTab} tabs={tabs} onChange={setChartTab} />
+          </div>
+          <div className="shrink-0 pl-3 py-1 border-b border-line">
+            <VsPicker picks={compareTray} onRemove={onRemoveFromTray} onLaunch={onLaunchVs} />
+          </div>
+        </div>
 
         {activeTab === 'scatter' ? (
           <ScatterPlot
@@ -206,7 +267,6 @@ export function IndexView({
             onSearchChange={setSearch}
             compareTray={compareTray}
             onToggleCompare={onToggleCompare}
-            suppressTooltip={isPointerOverTray}
           />
         ) : (
           <RaceChart
@@ -218,71 +278,17 @@ export function IndexView({
           />
         )}
 
-        {scope === 'all' && (
+        {(scope === 'all' || scope === 'other') && (
           <p className="text-xs text-ink-4 leading-relaxed">
-            All-competitions totals carry goals, assists and ratings only, so the expected-goals boards and the
-            scatter are League and Champions League views.
+            {scope === 'all'
+              ? 'The general tally counts every club match: league, cups and Europe. '
+              : 'Other competitions are the domestic cups, the Europa League and the rest, outside the league and the Champions League. '}
+            Those totals carry goals and assists only, so the expected-goals boards and the scatter sit under
+            League and Champions League.
           </p>
         )}
       </section>
 
-      {/* Sticky Bottom Compare Tray */}
-      {compareTray.length > 0 && (
-        <div
-          role="region"
-          aria-label="Selected players for comparison"
-          onMouseEnter={() => setIsPointerOverTray(true)}
-          onMouseLeave={() => setIsPointerOverTray(false)}
-          className="fixed bottom-[calc(4.75rem+max(1rem,env(safe-area-inset-bottom)))] left-1/2 -translate-x-1/2 z-40 w-[calc(100vw-2rem)] max-w-2xl px-4 py-3 bg-surface border border-line-strong rounded-2xl shadow-[0_12px_36px_rgba(0,0,0,0.6)] flex flex-wrap sm:flex-nowrap items-center justify-between gap-3"
-        >
-          <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
-            <Scale className="w-4 h-4 text-ink-3 shrink-0 hidden sm:block" strokeWidth={1.5} />
-
-            {compareTray.map((p, idx) => (
-              <div
-                key={p.id}
-                className="inline-flex items-center gap-1.5 pl-1 pr-1.5 py-1 bg-raised border border-line rounded-lg text-xs max-w-[220px]"
-              >
-                <PlayerAvatar player={p} size={22} />
-                <span className="text-ink font-medium truncate">{p.lastName}</span>
-                <span className="text-ink-4 text-meta shrink-0">{formatShortClubName(p.squad)}</span>
-                <button
-                  type="button"
-                  onClick={() => onRemoveFromTray(p.id)}
-                  aria-label={`Remove ${p.name} from comparison`}
-                  className="min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 -my-2 -mr-1 inline-flex items-center justify-center p-1 sm:p-0.5 text-ink-3 hover:text-ink rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
-                >
-                  <X className="w-3.5 h-3.5" strokeWidth={1.5} />
-                </button>
-                {idx === 0 && compareTray.length === 2 && <span className="sr-only">versus</span>}
-              </div>
-            ))}
-
-            {compareTray.length === 1 && (
-              <span className="text-xs text-ink-3 truncate">Select 1 more player to compare</span>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0 ml-auto">
-            <button
-              type="button"
-              onClick={onClearTray}
-              className="min-h-[44px] sm:min-h-0 px-3 sm:px-2.5 py-1.5 text-xs text-ink-3 hover:text-ink rounded-lg transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
-            >
-              Clear
-            </button>
-            <button
-              type="button"
-              disabled={compareTray.length < 2}
-              onClick={onLaunchVs}
-              className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 px-4 py-2 text-xs font-medium bg-ink hover:bg-white text-signal-ink rounded-lg transition-colors duration-150 disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/70"
-            >
-              <span>Compare</span>
-              <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.75} />
-            </button>
-          </div>
-        </div>
-      )}
     </section>
   );
 }

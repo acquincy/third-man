@@ -3,10 +3,9 @@ import { ChevronDown, Search, Share } from 'lucide-react';
 import { buildVsRows, type ExportCardPayload, type VsComparisonRow, type VsRadarAxis } from '../lib/cardRenderer';
 import { formatShortClubName } from '../lib/clubs';
 import { GROUP_NAME, VS_SECTIONS, radarLabel, vsSectionOf } from '../lib/metrics';
-import { CARD_SKILL_NAME, METRICS_BY_ID, RADAR_BY_GROUP, formatValue, per90, percentileIn } from '../lib/stats';
+import { METRICS_BY_ID, RADAR_BY_GROUP, per90, percentileIn } from '../lib/stats';
 import {
   cardFor,
-  referencePoolLabel,
   scoreMatchup,
   sharedScopeKinds,
   viewForKind,
@@ -15,8 +14,7 @@ import type { Player, ScopeKind, StatMode } from '../types/player';
 import { InfoPopover } from './InfoPopover';
 import { PlayerAvatar } from './PlayerAvatar';
 import { PlayerCard } from './PlayerCard';
-import { CopyLinkButton, useCountUp } from './Poster';
-import { RadarPlot, type RadarAxisPoint } from './RadarPlot';
+import { CopyLinkButton } from './Poster';
 import { Segmented } from './Segmented';
 
 interface VsViewProps {
@@ -40,115 +38,81 @@ interface VsMatchupProps extends Omit<VsViewProps, 'playerB'> {
   sharedScopes: ScopeKind[];
 }
 
-type RowOutcome = VsComparisonRow['outcome'] | 'none';
+/** Per 90 keeps the bars fair between players with different minutes. */
+const MODE: StatMode = 'per90';
 
-/** W for the round's winner, D for a draw; the side keeps its own colour. */
-function RoundMark({ side, outcome }: { side: 'A' | 'B'; outcome: RowOutcome }) {
-  const base = 'inline-flex items-center justify-center size-5 shrink-0 rounded text-meta font-semibold leading-none';
-  if (outcome === side) {
-    return (
-      <span className={`${base} ${side === 'A' ? 'bg-signal text-signal-ink' : 'bg-rival text-signal-ink'}`}>
-        W<span className="sr-only"> (won)</span>
-      </span>
-    );
-  }
-  if (outcome === 'draw') {
-    return (
-      <span className={`${base} border border-line-strong text-ink-3`}>
-        D<span className="sr-only"> (drawn)</span>
-      </span>
-    );
-  }
-  return <span aria-hidden="true" className={base} />;
+interface TugBarProps {
+  /** How much each side has; the bigger one gets the longer bar. */
+  a: number;
+  b: number;
+  /** Taller, for the overall bar at the top. */
+  size?: 'row' | 'hero';
 }
 
-/** One side of a round: a bar as long as the player's percentile, growing out from the middle. */
-function SideBar({ side, pct, lead, median }: { side: 'A' | 'B'; pct: number | null; lead: boolean; median: boolean }) {
-  const colour = side === 'A' ? 'bg-signal' : 'bg-rival';
+/**
+ * Two bars that meet in the middle: each grows out from the centre line, and the side with
+ * more fills its half. The trailing side keeps its colour, dimmed.
+ */
+function TugBar({ a, b, size = 'row' }: TugBarProps) {
+  const max = Math.max(a, b);
+  const widthA = max > 0 ? (a / max) * 100 : 0;
+  const widthB = max > 0 ? (b / max) * 100 : 0;
+  const height = size === 'hero' ? 'h-3.5' : 'h-2.5';
   return (
-    <div className={`relative h-2 bg-raised overflow-hidden ${side === 'A' ? 'rounded-l-full' : 'rounded-r-full'}`}>
-      {pct !== null && (
+    <div aria-hidden="true" className={`flex w-full ${height}`}>
+      <div className="flex-1 flex justify-end bg-raised rounded-l-full overflow-hidden">
         <div
-          className={`absolute inset-y-0 ${side === 'A' ? 'right-0 rounded-l-full' : 'left-0 rounded-r-full'} ${colour} ${lead ? '' : 'opacity-35'}`}
-          style={{ width: `${Math.max(3, pct)}%` }}
+          className={`h-full bg-signal rounded-l-full transition-[width] duration-500 ${a >= b ? '' : 'opacity-40'}`}
+          style={{ width: `${widthA}%` }}
         />
-      )}
-      {/* The median of the pool, on both sides */}
-      {median && <span aria-hidden="true" className="halfway-line absolute inset-y-0 left-1/2" />}
+      </div>
+      <div className="flex-1 flex justify-start bg-raised rounded-r-full overflow-hidden">
+        <div
+          className={`h-full bg-rival rounded-r-full transition-[width] duration-500 ${b >= a ? '' : 'opacity-40'}`}
+          style={{ width: `${widthB}%` }}
+        />
+      </div>
     </div>
   );
 }
 
-interface RoundRowProps {
-  /** Skill name above the stat ("Finishing"); left out on the unscored comparison. */
-  skill?: string;
+interface TugRowData {
+  id: string;
   label: string;
-  note?: string;
-  formattedA: string;
-  formattedB: string;
-  /** Bar lengths, 0–100. */
-  barA: number | null;
-  barB: number | null;
-  outcome: RowOutcome;
-  /** True when the bars are percentiles, so the median mark applies. */
-  percentiles?: boolean;
+  /** More-is-better amounts for each side (already flipped for fewer-is-better stats). */
+  a: number;
+  b: number;
 }
 
-/** One round of the scorecard: mark, value and bar on each side, the skill in the middle. */
-function RoundRow({ skill, label, note, formattedA, formattedB, barA, barB, outcome, percentiles = false }: RoundRowProps) {
-  const valueClass = (side: 'A' | 'B') => (outcome === side ? 'text-ink font-semibold' : 'text-ink-3');
+/** One stat: its name above, the joined bar below. No figures. */
+function TugRow({ label, a, b, nameA, nameB }: TugRowData & { nameA: string; nameB: string }) {
+  const leader = a === b ? 'Level' : a > b ? `${nameA} has more` : `${nameB} has more`;
   return (
-    <li className="px-1 md:px-2 py-2.5 flex flex-col gap-1.5 md:grid md:grid-cols-[20px_64px_1fr_176px_1fr_64px_20px] md:items-center md:gap-3">
-      <div className="text-center px-1 min-w-0 md:order-4">
-        {skill && <div className="text-meta leading-tight text-ink-4">{skill}</div>}
-        <div className="text-xs font-medium leading-snug text-ink">{label}</div>
-        {note && <div className="text-meta leading-snug text-ink-4">{note}</div>}
-      </div>
-
-      <div className="flex items-center gap-1.5 w-full md:contents">
-        <span className="inline-flex md:order-1">
-          <RoundMark side="A" outcome={outcome} />
-        </span>
-        <div className={`w-11 md:w-auto shrink-0 text-meta md:text-body tabular-nums md:order-2 ${valueClass('A')}`}>
-          {formattedA}
-        </div>
-        <div className="flex-1 min-w-0 md:order-3">
-          <SideBar side="A" pct={barA} lead={outcome === 'A'} median={percentiles} />
-        </div>
-        <div className="flex-1 min-w-0 md:order-5">
-          <SideBar side="B" pct={barB} lead={outcome === 'B'} median={percentiles} />
-        </div>
-        <div className={`w-11 md:w-auto shrink-0 text-right text-meta md:text-body tabular-nums md:order-6 ${valueClass('B')}`}>
-          {formattedB}
-        </div>
-        <span className="inline-flex md:order-7">
-          <RoundMark side="B" outcome={outcome} />
-        </span>
+    <li className="py-2" aria-label={`${label}: ${leader}`}>
+      <div className="text-center text-xs font-medium text-ink-2 leading-snug">{label}</div>
+      <div className="mt-1.5">
+        <TugBar a={a} b={b} />
       </div>
     </li>
   );
 }
 
-/** A plain, unscored row for the all-competitions comparison: bars are relative to the larger value. */
-function basicRow(
-  label: string,
-  a: number | null,
-  b: number | null,
-  format: 'integer' | 'decimal2',
-  opts: { lead?: boolean } = {}
-): RoundRowProps & { id: string } {
-  const max = Math.max(a ?? 0, b ?? 0);
-  const width = (v: number | null) => (v === null || max <= 0 ? null : (v / max) * 100);
-  const lead = opts.lead === false || a === null || b === null || a === b ? 'none' : a > b ? 'A' : 'B';
-  return {
-    id: label,
-    label,
-    formattedA: formatValue(a, format),
-    formattedB: formatValue(b, format),
-    barA: width(a),
-    barB: width(b),
-    outcome: lead,
-  };
+/**
+ * Turns two values into bar amounts where more is always better: fewer-is-better stats are
+ * swapped, and values below zero (goals prevented can be) are shifted so both sit at or above it.
+ */
+function tugAmounts(
+  valA: number | null,
+  valB: number | null,
+  lowerIsBetter = false
+): { a: number; b: number } | null {
+  if (valA === null && valB === null) return null;
+  let a = valA ?? 0;
+  let b = valB ?? 0;
+  const floor = Math.min(0, a, b);
+  a -= floor;
+  b -= floor;
+  return lowerIsBetter ? { a: b, b: a } : { a, b };
 }
 
 /** Goals plus assists per 90, once there are enough minutes for it to mean something. */
@@ -156,27 +120,9 @@ function gaPer90(player: Player): number | null {
   return player.minutes >= 270 ? per90(player.line.goals + player.line.assists, player.minutes) : null;
 }
 
-/** Minutes and games under a card, with the low-sample flag when the player is under the bar. */
-function SampleLine({ player, scored, align }: { player: Player; scored: boolean; align: 'left' | 'right' }) {
-  return (
-    <div
-      className={`mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-meta sm:text-xs text-ink-3 tabular-nums ${
-        align === 'right' ? 'justify-end text-right' : ''
-      }`}
-    >
-      <span>
-        {player.minutes.toLocaleString('en-US')} min · {player.matchesPlayed} {player.matchesPlayed === 1 ? 'game' : 'games'}
-      </span>
-      {scored && !player.qualified && (
-        <span
-          title={`Rankings settle at ${player.minMinutes.toLocaleString('en-US')} minutes`}
-          className="inline-flex items-center h-5 px-2 rounded-full border border-line-strong text-meta font-medium text-ink-2"
-        >
-          Low sample
-        </span>
-      )}
-    </div>
-  );
+function basicTug(id: string, label: string, a: number | null, b: number | null): TugRowData | null {
+  const amounts = tugAmounts(a, b);
+  return amounts ? { id, label, ...amounts } : null;
 }
 
 function VsMatchupView({
@@ -193,102 +139,80 @@ function VsMatchupView({
 }: VsMatchupProps) {
   // All competitions has goals, assists and ratings only: shown side by side, never scored.
   const scored = scope !== 'all';
-  // Per 90 is the fair default; Totals only changes the figures shown, never who wins a round.
-  const [mode, setMode] = useState<StatMode>('per90');
   const isGKMatchup = playerA.roleGroup === 'GK' && playerB.roleGroup === 'GK';
 
   // The contest itself: rounds, score and verdict, always on per-90 / rate values.
   const { result, pool } = useMemo(() => scoreMatchup(playerA, playerB), [playerA, playerB]);
   const { score, verdict } = result;
-  const decided = score.a + score.b + score.draws;
-  const poolLabel = useMemo(() => referencePoolLabel(playerA, playerB, pool), [playerA, playerB, pool]);
   const cardA = useMemo(() => cardFor(playerA), [playerA]);
   const cardB = useMemo(() => cardFor(playerB), [playerB]);
 
-  // FotMob publishes fewer Champions League stats; a round neither player has a number for is
-  // left out there instead of being listed as void.
-  const unpublished = useMemo(
+  // A round neither player has a number for (FotMob publishes fewer Champions League stats,
+  // or a sample is too small) is left out.
+  const rows: VsComparisonRow[] = useMemo(
+    () => buildVsRows(playerA, playerB, result, MODE).filter((row) => row.outcome !== 'void'),
+    [playerA, playerB, result]
+  );
+
+  // One bar per stat, grouped by the part of the game.
+  const groupedSections = useMemo(
     () =>
-      new Set(
-        scope === 'ucl'
-          ? result.rounds.filter((r) => r.a === null && r.b === null).map((r) => r.metric.id)
-          : []
-      ),
-    [result, scope]
+      VS_SECTIONS.map((sec) => ({
+        ...sec,
+        rows: rows
+          .filter((r) => vsSectionOf(r.metric) === sec.id)
+          .map((r): TugRowData | null => {
+            const amounts = tugAmounts(r.valA, r.valB, r.metric.lowerIsBetter);
+            if (!amounts) return null;
+            // Fewer-is-better stats are named the way round that more is better ("Ball security").
+            const label = r.metric.lowerIsBetter ? radarLabel(r.metric) : r.plainLabel.replace(/ \(PAdj\)$/, '');
+            return { id: r.metric.id, label, ...amounts };
+          })
+          .filter((r): r is TugRowData => r !== null),
+      })).filter((sec) => sec.rows.length > 0),
+    [rows]
   );
-  const rows = useMemo(
-    () => buildVsRows(playerA, playerB, result, mode).filter((row) => !unpublished.has(row.metric.id)),
-    [playerA, playerB, result, mode, unpublished]
-  );
-  const voidShown = score.voided - unpublished.size;
 
   // The unscored all-competitions comparison.
   const basicSections = useMemo(() => {
     const a = playerA;
     const b = playerB;
     const season = [
-      basicRow('Games', a.line.apps, b.line.apps, 'integer', { lead: false }),
-      basicRow('Minutes', a.minutes, b.minutes, 'integer', { lead: false }),
-      basicRow('Goals', a.line.goals, b.line.goals, 'integer'),
-      basicRow('Assists', a.line.assists, b.line.assists, 'integer'),
-      basicRow('Goals + assists per 90', gaPer90(a), gaPer90(b), 'decimal2'),
-      basicRow('Average rating', a.line.rating, b.line.rating, 'decimal2'),
-      basicRow('Player of the match', a.allx?.potm ?? null, b.allx?.potm ?? null, 'integer'),
-    ];
-    const form =
-      a.form5 && b.form5
-        ? [
-            basicRow('Goals', a.form5.goals, b.form5.goals, 'integer'),
-            basicRow('Assists', a.form5.assists, b.form5.assists, 'integer'),
-            basicRow('Average rating', a.form5.avgRating, b.form5.avgRating, 'decimal2'),
-          ]
-        : [];
+      basicTug('games', 'Games', a.line.apps, b.line.apps),
+      basicTug('goals', 'Goals', a.line.goals, b.line.goals),
+      basicTug('assists', 'Assists', a.line.assists, b.line.assists),
+      basicTug('ga90', 'Goals + assists per 90', gaPer90(a), gaPer90(b)),
+      basicTug('rating', 'Average rating', a.line.rating, b.line.rating),
+      basicTug('potm', 'Player of the match', a.allx?.potm ?? null, b.allx?.potm ?? null),
+    ].filter((r): r is TugRowData => r !== null);
+    const recent = a.form30 && b.form30 ? { a: a.form30, b: b.form30, title: 'Last 30 days' } : null;
+    const form = recent
+      ? [
+          basicTug('f-goals', 'Goals', recent.a.goals, recent.b.goals),
+          basicTug('f-assists', 'Assists', recent.a.assists, recent.b.assists),
+          basicTug('f-rating', 'Average rating', recent.a.avgRating, recent.b.avgRating),
+        ].filter((r): r is TugRowData => r !== null)
+      : [];
     return [
       { id: 'season', title: 'Season, all competitions', rows: season },
-      { id: 'form', title: 'Last 5 club matches', rows: form },
+      { id: 'form', title: recent?.title ?? '', rows: form },
     ].filter((sec) => sec.rows.length > 0);
   }, [playerA, playerB]);
 
-  const matchupKey = `${playerA.id}|${playerB.id}|${scope}`;
-  const shownA = useCountUp(score.a, matchupKey);
-  const shownB = useCountUp(score.b, matchupKey);
-
-  const groupedSections = useMemo(
-    () =>
-      VS_SECTIONS.map((sec) => ({
-        ...sec,
-        rows: rows.filter((r) => vsSectionOf(r.metric) === sec.id),
-      })).filter((sec) => sec.rows.length > 0),
-    [rows]
-  );
-
-  // Radar: both outlines are percentiles in the same shared pool as the rounds.
-  const radarPoints: RadarAxisPoint[] = useMemo(() => {
+  // Radar axes for the share card only; the page itself no longer draws the radar.
+  const exportRadarAxes: VsRadarAxis[] = useMemo(() => {
     const ids =
       playerA.roleGroup === playerB.roleGroup
         ? RADAR_BY_GROUP[playerA.roleGroup]
         : result.rounds.map((r) => r.metric.id);
     return ids
-      .filter((id) => !unpublished.has(id))
-      .map((id) => {
-        const def = METRICS_BY_ID[id];
-        return {
-          id,
-          shortLabel: def.short,
-          label: radarLabel(def),
-          pctA: percentileIn(pool, id, playerA.ctx),
-          valA: '',
-          pctB: percentileIn(pool, id, playerB.ctx),
-          valB: '',
-        };
-      })
-      .filter((pt) => scope !== 'ucl' || pt.pctA !== null || pt.pctB !== null);
-  }, [playerA, playerB, result, pool, unpublished, scope]);
-
-  const exportRadarAxes: VsRadarAxis[] = useMemo(
-    () => radarPoints.map((pt) => ({ label: pt.label, pctA: pt.pctA, pctB: pt.pctB ?? null })),
-    [radarPoints]
-  );
+      .map((id) => ({
+        label: radarLabel(METRICS_BY_ID[id]),
+        pctA: percentileIn(pool, id, playerA.ctx),
+        pctB: percentileIn(pool, id, playerB.ctx),
+      }))
+      .filter((axis) => axis.pctA !== null || axis.pctB !== null);
+  }, [playerA, playerB, result, pool]);
 
   const openShare = () =>
     onExportCard({
@@ -299,7 +223,7 @@ function VsMatchupView({
       score,
       verdict,
       radarAxes: exportRadarAxes,
-      mode,
+      mode: MODE,
       cardA,
       cardB,
     });
@@ -331,8 +255,6 @@ function VsMatchupView({
     },
   ];
 
-  const tally = [score.draws > 0 && `${score.draws} drawn`, voidShown > 0 && `${voidShown} void`].filter(Boolean);
-
   const side = (player: Player, card: typeof cardA, which: 'A' | 'B') => (
     <div className="min-w-0">
       <div className={`mb-2.5 flex ${which === 'B' ? 'justify-end' : ''}`}>
@@ -353,11 +275,10 @@ function VsMatchupView({
       <div className="hidden sm:block">
         <PlayerCard card={card} flippable animate from={which === 'A' ? 'left' : 'right'} />
       </div>
-      <SampleLine player={player} scored={scored} align={which === 'A' ? 'left' : 'right'} />
       <button
         type="button"
         onClick={() => onOpenProfile(player)}
-        className={`mt-1.5 flex items-center gap-1.5 min-h-[44px] sm:min-h-0 text-xs font-medium text-ink-2 hover:text-ink rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60 ${
+        className={`mt-2 flex items-center gap-1.5 min-h-[44px] sm:min-h-0 text-xs font-medium text-ink-2 hover:text-ink rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60 ${
           which === 'B' ? 'ml-auto' : ''
         }`}
       >
@@ -367,14 +288,29 @@ function VsMatchupView({
     </div>
   );
 
+  const legend = (
+    <div className="flex items-center justify-between gap-3 text-xs font-semibold text-ink">
+      <span className="inline-flex items-center gap-1.5 min-w-0">
+        <span aria-hidden="true" className="size-2.5 shrink-0 rounded-sm bg-signal" />
+        <span className="truncate">{playerA.lastName}</span>
+      </span>
+      <span className="inline-flex items-center gap-1.5 min-w-0">
+        <span className="truncate">{playerB.lastName}</span>
+        <span aria-hidden="true" className="size-2.5 shrink-0 rounded-sm bg-rival" />
+      </span>
+    </div>
+  );
+
+  const sections = scored ? groupedSections : basicSections;
+
   return (
     <section aria-label="VS Head-to-Head Comparison" className="space-y-6 min-w-0">
-      {/* The face-off: two season cards, the scoreline between them */}
+      {/* The face-off: two season cards, who comes out on top between them */}
       <div className="bg-surface border border-line rounded-2xl p-4 sm:p-6 lg:p-8 min-w-0">
         <div className="grid grid-cols-2 lg:grid-cols-[minmax(0,300px)_minmax(0,1fr)_minmax(0,300px)] gap-x-4 sm:gap-x-6 lg:gap-x-8 gap-y-6 items-start lg:items-center">
           {side(playerA, cardA, 'A')}
 
-          {/* Score and verdict: under the cards on small screens, between them on wide ones */}
+          {/* Verdict: under the cards on small screens, between them on wide ones */}
           <div className="order-last lg:order-none col-span-2 lg:col-span-1 min-w-0 text-center">
             <div className="flex justify-center">
               <Segmented ariaLabel="Competition" value={scope} onChange={onSelectScope} options={scopeOptions} />
@@ -382,34 +318,26 @@ function VsMatchupView({
 
             {scored ? (
               <>
-                <div
-                  role="img"
-                  aria-label={`Rounds won out of ${decided}: ${playerA.lastName} ${score.a}, ${playerB.lastName} ${score.b}${
-                    score.draws > 0 ? `, ${score.draws} drawn` : ''
-                  }`}
-                  className="mt-5 font-score text-ink leading-none tabular-nums select-none text-[clamp(4.5rem,13vw,8.5rem)]"
-                >
-                  {shownA}
-                  <span className="text-ink-4 mx-[0.08em]">–</span>
-                  {shownB}
-                </div>
-                {tally.length > 0 && <p className="mt-1 text-body text-ink-3 tabular-nums">({tally.join(', ')})</p>}
-                <p className="mt-4 font-editorial text-figure sm:text-name leading-[0.95] text-signal">
+                <p className="mt-6 font-editorial text-figure sm:text-name leading-[0.95] text-ink">
                   {verdict.headline}
                 </p>
-                <p className="mt-2 text-lead text-ink-2 leading-snug max-w-[44ch] mx-auto">{verdict.line}</p>
-                <p className="mt-1.5 text-xs text-ink-4">
-                  {scope === 'ucl' && 'Champions League · '}
-                  {verdict.detail}
-                </p>
+                {/* Stats won, as one bar: no figures, just who has more of them */}
+                <div className="mt-5 max-w-[360px] mx-auto">
+                  {legend}
+                  <div
+                    className="mt-2"
+                    role="img"
+                    aria-label={`Stats won: ${playerA.lastName} ${score.a}, ${playerB.lastName} ${score.b}`}
+                  >
+                    <TugBar a={score.a} b={score.b} size="hero" />
+                  </div>
+                  <p className="mt-2 text-meta text-ink-4">Stats won</p>
+                </div>
               </>
             ) : (
               <>
-                <p className="mt-5 font-editorial text-figure sm:text-name leading-[0.95] text-ink">All competitions</p>
-                <p className="mt-2 text-lead text-ink-2 leading-snug max-w-[44ch] mx-auto">
-                  Goals, assists and ratings across every club match, side by side.
-                </p>
-                <p className="mt-1.5 text-xs text-ink-4">Not scored: there is no xG in all competitions.</p>
+                <p className="mt-6 font-editorial text-figure sm:text-name leading-[0.95] text-ink">All competitions</p>
+                <p className="mt-2 text-body text-ink-3">Every club match, side by side.</p>
               </>
             )}
 
@@ -438,181 +366,64 @@ function VsMatchupView({
         )}
       </div>
 
-      {/* Rounds scorecard + radar overlay */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start min-w-0">
-        <div
-          className={`${scored ? 'lg:col-span-7' : 'lg:col-span-12'} bg-surface border border-line rounded-2xl py-5 sm:py-6 px-2 sm:px-4 min-w-0`}
-        >
-          <div className="px-2 pb-4 border-b border-line flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-1 sm:gap-2">
-              <h2 className="text-title font-medium text-ink">{scored ? 'Rounds' : 'Side by side'}</h2>
-              <InfoPopover title={scored ? 'How the rounds are scored' : 'How to read this'} align="left">
-                {scored ? (
-                  <>
-                    <p>
-                      Each row is one round, and each round is one skill. Rounds are decided on per-90 values and
-                      success rates, so the winner never changes when you switch to Totals.
-                    </p>
-                    <p>
-                      A bar is the player&apos;s percentile among {poolLabel}; the dashed mark is the median. W marks
-                      the winner of a round and D a draw, when the gap is too small to matter. A round is void when
-                      a player does not have enough data.
-                    </p>
-                    <p>
-                      Penalties, fouls, cards and team results never score. For stats marked fewer-is-better, the
-                      lower number wins.
-                    </p>
-                  </>
-                ) : (
-                  <>
-                    <p>
-                      Season totals across every club match: league, cups and Europe. Friendlies and internationals
-                      are left out.
-                    </p>
-                    <p>
-                      This view is not scored. FotMob&apos;s match logs carry goals, assists, cards and ratings, with
-                      no xG, passing or defensive numbers, so there is nothing fair to decide rounds on.
-                    </p>
-                  </>
-                )}
-              </InfoPopover>
-            </div>
-
-            {scored && (
-              <Segmented
-                ariaLabel="Comparison stat display mode"
-                value={mode}
-                onChange={setMode}
-                options={[
-                  { value: 'total', label: 'Totals' },
-                  { value: 'per90', label: 'Per 90' },
-                ]}
-              />
-            )}
+      {/* Stat by stat: one bar each, meeting in the middle */}
+      <div className="bg-surface border border-line rounded-2xl py-5 sm:py-6 px-4 sm:px-6 min-w-0 max-w-[880px] mx-auto">
+        <div className="pb-4 border-b border-line flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="text-title font-medium text-ink">Stat by stat</h2>
+            <p className="text-xs text-ink-3 mt-1">
+              {scored ? 'The longer bar has more, per 90 minutes' : 'The longer bar has more'}
+            </p>
           </div>
-
-          {/* Whose side is whose */}
-          <div className="px-2 pt-3 flex items-center justify-between gap-3 text-xs font-medium text-ink">
-            <span className="inline-flex items-center gap-1.5 min-w-0">
-              <span aria-hidden="true" className="size-2 shrink-0 bg-signal" />
-              <span className="truncate">{playerA.lastName}</span>
-            </span>
-            <span className="inline-flex items-center gap-1.5 min-w-0">
-              <span className="truncate">{playerB.lastName}</span>
-              <span aria-hidden="true" className="size-2 shrink-0 bg-rival" />
-            </span>
-          </div>
-
-          {/* All competitions: plain rows, nothing scored */}
-          {!scored && (
-            <div className="divide-y divide-line">
-              {basicSections.map((sec) => (
-                <div key={sec.id} className="py-4 first:pt-3 last:pb-1">
-                  <h3 className="px-2 pb-2 label-quiet text-ink-4">{sec.title}</h3>
-                  <ul>
-                    {sec.rows.map(({ id, ...row }) => (
-                      <RoundRow key={id} {...row} />
-                    ))}
-                  </ul>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* One row per round, grouped by the part of the game */}
-          {scored && (
-            <div className="divide-y divide-line">
-              {groupedSections.map((sec) => (
-                <div key={sec.id} className="py-4 first:pt-3 last:pb-1">
-                  <h3 className="px-2 pb-2 label-quiet text-ink-4">{sec.title}</h3>
-                  <ul>
-                    {sec.rows.map((row) => (
-                      <RoundRow
-                        key={row.metric.id}
-                        skill={CARD_SKILL_NAME[row.metric.skill]}
-                        label={row.plainLabel}
-                        note={
-                          row.outcome === 'draw'
-                            ? 'Too close to call'
-                            : row.outcome === 'void'
-                              ? 'Void: not enough data'
-                              : row.metric.lowerIsBetter
-                                ? 'Fewer is better'
-                                : undefined
-                        }
-                        formattedA={row.formattedA}
-                        formattedB={row.formattedB}
-                        barA={percentileIn(pool, row.metric.id, playerA.ctx)}
-                        barB={percentileIn(pool, row.metric.id, playerB.ctx)}
-                        outcome={row.outcome}
-                        percentiles
-                      />
-                    ))}
-                  </ul>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* What the rounds were ranked against, and any caveats */}
-          <div className="mx-2 mt-3 pt-3 border-t border-line text-xs text-ink-3 space-y-1">
-            {!scored && (
+          <InfoPopover title="How to read the bars">
+            {scored ? (
+              <>
+                <p>
+                  Each stat is one bar split down the middle. The player with more of it fills their half; the
+                  other&apos;s bar is as long as their share of that. Counts are per 90 minutes, so a player with
+                  fewer minutes is not punished for it.
+                </p>
+                <p>
+                  Where fewer is better (losing the ball, being dribbled past) the stat is named the other way
+                  round, so a longer bar is always the better one.
+                </p>
+              </>
+            ) : (
               <p>
-                Club matches in every competition; friendlies and internationals are left out.
-                {(playerA.allx?.truncated || playerB.allx?.truncated) &&
-                  ' FotMob caps the match log, so early-season matches may be missing.'}
+                Club matches in every competition; friendlies and internationals are left out. FotMob&apos;s match
+                logs carry goals, assists and ratings, so that is what is compared here.
               </p>
             )}
-            {scored && (
-              <p>
-                Bars are percentiles among {pool.size.toLocaleString('en-US')} {poolLabel}, on per-90 rates.
-              </p>
-            )}
-            {scope === 'ucl' && unpublished.size > 0 && (
-              <p>
-                Champions League · {decided} {decided === 1 ? 'round' : 'rounds'}. FotMob publishes fewer
-                Champions League stats, so {unpublished.size} {unpublished.size === 1 ? 'round is' : 'rounds are'}{' '}
-                left out.
-              </p>
-            )}
-            {scored && verdict.crossPosition && (
-              <p>
-                Different positions: {playerA.lastName} ({GROUP_NAME[playerA.roleGroup].toLowerCase()}) vs{' '}
-                {playerB.lastName} ({GROUP_NAME[playerB.roleGroup].toLowerCase()}), judged on the skills both are
-                measured on.
-              </p>
-            )}
-            {scope === 'league' &&
-              playerA.leagueId !== playerB.leagueId &&
-              (verdict.crossLeague || playerA.leagueTier === 'other') && (
-                <p>Different leagues: the numbers are not adjusted for league strength.</p>
-              )}
-          </div>
+          </InfoPopover>
         </div>
 
-        {/* Both profiles on one radar */}
-        {scored && radarPoints.length >= 3 && (
-          <div className="lg:col-span-5 lg:sticky lg:top-20 bg-surface border border-line rounded-2xl p-4 sm:p-6 flex flex-col justify-between min-w-0">
-            <div className="pb-3 border-b border-line mb-3 flex items-center justify-between gap-3">
-              <h2 className="text-title font-medium text-ink">Profiles overlaid</h2>
-              <InfoPopover title="Profiles overlaid">
-                <p>Both players&apos; profiles on one chart, so you can see where each is stronger.</p>
-                <p>
-                  Each axis is a percentile: how a player&apos;s per-90 rate ranks among {poolLabel}. Both are
-                  ranked in the same pool, so this chart does not change with the Totals / Per 90 toggle.
-                </p>
-                <p>Where the two outlines separate shows where one clearly leads.</p>
-              </InfoPopover>
-            </div>
+        <div className="pt-4 sticky top-[calc(4rem+env(safe-area-inset-top))] z-10 bg-surface pb-2">{legend}</div>
 
-            <RadarPlot
-              points={radarPoints}
-              nameA={playerA.lastName}
-              nameB={playerB.lastName}
-              usePlainLabels
-              interactive={false}
-              showLegend
-            />
+        <div className="divide-y divide-line">
+          {sections.map((sec) => (
+            <div key={sec.id} className="py-3 first:pt-1 last:pb-0">
+              <h3 className="pb-1 label-quiet text-ink-4 text-center">{sec.title}</h3>
+              <ul>
+                {sec.rows.map((row) => (
+                  <TugRow key={row.id} {...row} nameA={playerA.lastName} nameB={playerB.lastName} />
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+
+        {(verdict.crossPosition ||
+          (scope === 'league' && playerA.leagueId !== playerB.leagueId && (verdict.crossLeague || playerA.leagueTier === 'other'))) && (
+          <div className="mt-3 pt-3 border-t border-line text-xs text-ink-4 space-y-1">
+            {scored && verdict.crossPosition && (
+              <p>
+                Different positions ({GROUP_NAME[playerA.roleGroup].toLowerCase()} and{' '}
+                {GROUP_NAME[playerB.roleGroup].toLowerCase()}): only the stats both are measured on are shown.
+              </p>
+            )}
+            {scope === 'league' && playerA.leagueId !== playerB.leagueId && (
+              <p>Different leagues: the numbers are not adjusted for league strength.</p>
+            )}
           </div>
         )}
       </div>
