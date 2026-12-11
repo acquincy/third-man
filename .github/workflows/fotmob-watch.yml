@@ -2,9 +2,11 @@
 # by about half an hour instead of up to a day. Each check takes ten HEAD requests to FotMob and one
 # small file from the live site, in well under a minute; see scripts/fotmob/watch.mjs.
 #
-# Scheduled runs only start from the default branch, so this file must be on main. GitHub can start
-# scheduled runs late or skip them when busy; the daily run in build-deploy.yml happens either way.
-# Can also be started by hand from the Actions tab.
+# Started every 15 minutes by a pg_cron job in the Supabase project (supabase/fotmob-watch-trigger.sql),
+# because GitHub starts its own scheduled runs late or skips them when busy. The schedule below stays
+# as a backup; overlapping runs are harmless, as each one only starts a build when none covers the
+# latest FotMob change. Scheduled runs only start from the default branch, so this file must be on
+# main. Can also be started by hand from the Actions tab.
 name: FotMob watch
 
 on:
@@ -39,3 +41,6 @@ jobs:
       - run: node scripts/fotmob/watch.mjs
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          # Optional: reports on the Supabase trigger and keeps the project from pausing as idle.
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}

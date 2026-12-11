@@ -9,6 +9,10 @@
  *   GITHUB_TOKEN        token allowed to read and start workflow runs (actions: write)
  *   GITHUB_REPOSITORY   owner/name; set by GitHub Actions
  *   SITE_URL            optional: the live site's base URL; asked of the Pages API when unset
+ *   SUPABASE_URL, SUPABASE_ANON_KEY
+ *                       optional: report on the Supabase job that starts this workflow every
+ *                       15 minutes (pg_cron; see supabase/fotmob-watch-trigger.sql). The call also
+ *                       counts as project activity, so a free-plan project is not paused as idle.
  *
  * One check costs one small file from the live site and ten HEAD requests to FotMob:
  *   1. build.json from the live site: when its data was built and FotMob's season id for each
@@ -82,6 +86,32 @@ async function feedStamp(comp) {
   return { compId: comp.id, name: comp.name, lastModified: res.ok ? res.headers.get('last-modified') : null };
 }
 
+/**
+ * The Supabase trigger's health, as a line for the log. Never fails the run: the GitHub schedule
+ * and the daily build still work without Supabase.
+ */
+async function supabaseTrigger() {
+  const { SUPABASE_URL, SUPABASE_ANON_KEY } = process.env;
+  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) return { line: 'Supabase trigger: not checked (no SUPABASE_URL / SUPABASE_ANON_KEY)' };
+  try {
+    const res = await fetchRetry(`${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/rpc/fotmob_watch_status`, {
+      method: 'POST',
+      headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}`, 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+    if (!res.ok) return { warn: `Supabase trigger: status check failed, HTTP ${res.status}` };
+    const s = await res.json();
+    if (!s.token_configured) return { warn: 'Supabase trigger: Vault secret github_actions_token is missing, so Supabase is not starting this workflow' };
+    const ageMin = s.last_requested_at ? Math.round((Date.now() - Date.parse(s.last_requested_at)) / 60000) : null;
+    const line = `Supabase trigger: last start ${ageMin ?? '?'} min ago (GitHub answered ${s.last_status ?? 'nothing yet'}), ${s.requests_last_hour} in the last hour`;
+    if (ageMin === null || ageMin > 45) return { warn: `${line}; it should start every 15 minutes` };
+    if (s.last_status && s.last_status !== '204' && s.last_status !== 'pending') return { warn: `${line}; GitHub should answer 204 (check the token)` };
+    return { line };
+  } catch (err) {
+    return { warn: `Supabase trigger: status check failed, ${err.message}` };
+  }
+}
+
 const siteUrl = (process.env.SITE_URL || (await github('/pages')).html_url).replace(/\/?$/, '/');
 const live = await liveBuild(siteUrl);
 const feeds = await Promise.all(live.comps.map(feedStamp));
@@ -89,8 +119,12 @@ const { workflow_runs } = await github(`/actions/workflows/${BUILD_WORKFLOW}/run
 const runs = workflow_runs.map((r) => ({ id: r.id, status: r.status, conclusion: r.conclusion, createdAt: r.created_at }));
 
 const result = decide({ liveAt: live.generatedAt, feeds, runs });
+const trigger = await supabaseTrigger();
+// ::warning:: shows on the run's summary page in GitHub Actions.
+if (trigger.warn) console.log(`${process.env.GITHUB_ACTIONS ? '::warning::' : 'Warning: '}${trigger.warn}`);
 
 const lines = [
+  trigger.line ?? trigger.warn,
   `Live data built ${live.generatedAt}`,
   ...feeds.map((f) => `  ${(f.name ?? String(f.compId)).padEnd(18)} ${f.lastModified ? new Date(f.lastModified).toISOString() : 'no Last-Modified'}${result.changed.includes(f) ? '  changed' : ''}`),
   `${result.build ? (DRY_RUN ? 'Would start' : 'Starting') + ' Build and deploy' : 'No build'}: ${result.reason}.`,
