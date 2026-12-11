@@ -2,8 +2,16 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, Search, Share } from 'lucide-react';
 import { buildVsRows, type ExportCardPayload, type VsComparisonRow, type VsRadarAxis } from '../lib/cardRenderer';
 import { formatShortClubName } from '../lib/clubs';
-import { GROUP_NAME, VS_SECTIONS, radarLabel, vsSectionOf } from '../lib/metrics';
-import { METRICS_BY_ID, RADAR_BY_GROUP, per90, percentileIn } from '../lib/stats';
+import {
+  DISPLAY_METRICS,
+  GROUP_NAME,
+  formatMetric,
+  metricLabel,
+  metricValue,
+  profileSections,
+  radarLabel,
+} from '../lib/metrics';
+import { METRICS_BY_ID, RADAR_BY_GROUP, formatValue, per90, percentileIn, type MetricDef } from '../lib/stats';
 import {
   cardFor,
   scoreMatchup,
@@ -38,7 +46,7 @@ interface VsMatchupProps extends Omit<VsViewProps, 'playerB'> {
   sharedScopes: ScopeKind[];
 }
 
-/** Per 90 keeps the bars fair between players with different minutes. */
+/** The rounds, the verdict and the share card are always judged per 90. */
 const MODE: StatMode = 'per90';
 
 interface TugBarProps {
@@ -79,40 +87,49 @@ function TugBar({ a, b, size = 'row' }: TugBarProps) {
 interface TugRowData {
   id: string;
   label: string;
-  /** More-is-better amounts for each side (already flipped for fewer-is-better stats). */
+  /** Bar amounts for each side: whoever has more gets the longer bar. */
   a: number;
   b: number;
+  /** The figures shown at each end of the bar. */
+  textA: string;
+  textB: string;
+  /** Shown under the name for stats where the smaller number is the better one. */
+  note?: string;
 }
 
-/** One stat: its name above, the joined bar below. No figures. */
-function TugRow({ label, a, b, nameA, nameB }: TugRowData & { nameA: string; nameB: string }) {
-  const leader = a === b ? 'Level' : a > b ? `${nameA} has more` : `${nameB} has more`;
+/** One stat: its name above, each player's figure at their end of the joined bar. */
+function TugRow({ label, a, b, textA, textB, note }: TugRowData) {
+  const figure = (lead: boolean, side: 'A' | 'B') =>
+    `w-12 sm:w-14 shrink-0 tabular-nums text-body ${side === 'B' ? 'text-right' : ''} ${
+      lead ? 'font-semibold text-ink' : 'text-ink-3'
+    }`;
   return (
-    <li className="py-2" aria-label={`${label}: ${leader}`}>
-      <div className="text-center text-xs font-medium text-ink-2 leading-snug">{label}</div>
-      <div className="mt-1.5">
-        <TugBar a={a} b={b} />
+    <li className="py-2" aria-label={`${label}: ${textA} against ${textB}`}>
+      <div className="text-center text-xs font-medium text-ink-2 leading-snug">
+        {label}
+        {note && <span className="font-normal text-ink-4"> · {note}</span>}
+      </div>
+      <div className="mt-1.5 flex items-center gap-2 sm:gap-3">
+        <span className={figure(a > b, 'A')}>{textA}</span>
+        <div className="flex-1 min-w-0">
+          <TugBar a={a} b={b} />
+        </div>
+        <span className={figure(b > a, 'B')}>{textB}</span>
       </div>
     </li>
   );
 }
 
-/**
- * Turns two values into bar amounts where more is always better: fewer-is-better stats are
- * swapped, and values below zero (goals prevented can be) are shifted so both sit at or above it.
- */
-function tugAmounts(
-  valA: number | null,
-  valB: number | null,
-  lowerIsBetter = false
-): { a: number; b: number } | null {
+/** Bar amounts for two values: the bigger value gets the longer bar. */
+function tugAmounts(valA: number | null, valB: number | null): { a: number; b: number } | null {
   if (valA === null && valB === null) return null;
   let a = valA ?? 0;
   let b = valB ?? 0;
+  // Values below zero (goals prevented, finishing) are shifted so both bars start at the centre.
   const floor = Math.min(0, a, b);
   a -= floor;
   b -= floor;
-  return lowerIsBetter ? { a: b, b: a } : { a, b };
+  return { a, b };
 }
 
 /** Goals plus assists per 90, once there are enough minutes for it to mean something. */
@@ -120,9 +137,15 @@ function gaPer90(player: Player): number | null {
   return player.minutes >= 270 ? per90(player.line.goals + player.line.assists, player.minutes) : null;
 }
 
-function basicTug(id: string, label: string, a: number | null, b: number | null): TugRowData | null {
+function basicTug(
+  id: string,
+  label: string,
+  a: number | null,
+  b: number | null,
+  format: 'integer' | 'decimal2' = 'integer'
+): TugRowData | null {
   const amounts = tugAmounts(a, b);
-  return amounts ? { id, label, ...amounts } : null;
+  return amounts ? { id, label, ...amounts, textA: formatValue(a, format), textB: formatValue(b, format) } : null;
 }
 
 function VsMatchupView({
@@ -140,6 +163,8 @@ function VsMatchupView({
   // All competitions has goals, assists and ratings only: shown side by side, never scored.
   const scored = scope !== 'all';
   const isGKMatchup = playerA.roleGroup === 'GK' && playerB.roleGroup === 'GK';
+  // Figures as season totals or per 90; the bars follow the figures.
+  const [mode, setMode] = useState<StatMode>('total');
 
   // The contest itself: rounds, score and verdict, always on per-90 / rate values.
   const { result, pool } = useMemo(() => scoreMatchup(playerA, playerB), [playerA, playerB]);
@@ -154,24 +179,34 @@ function VsMatchupView({
     [playerA, playerB, result]
   );
 
-  // One bar per stat, grouped by the part of the game.
-  const groupedSections = useMemo(
-    () =>
-      VS_SECTIONS.map((sec) => ({
-        ...sec,
-        rows: rows
-          .filter((r) => vsSectionOf(r.metric) === sec.id)
-          .map((r): TugRowData | null => {
-            const amounts = tugAmounts(r.valA, r.valB, r.metric.lowerIsBetter);
+  // Every stat both players are measured on, in the profile's sections and order.
+  const groupedSections = useMemo(() => {
+    const sections = profileSections(isGKMatchup ? 'GK' : playerA.roleGroup);
+    return sections
+      .map((sec) => ({
+        id: sec.id,
+        title: sec.title,
+        rows: sec.metricIds
+          .map((id) => DISPLAY_METRICS[id])
+          .filter((def): def is MetricDef => Boolean(def))
+          .map((def): TugRowData | null => {
+            const valA = metricValue(playerA, def, mode);
+            const valB = metricValue(playerB, def, mode);
+            const amounts = tugAmounts(valA, valB);
             if (!amounts) return null;
-            // Fewer-is-better stats are named the way round that more is better ("Ball security").
-            const label = r.metric.lowerIsBetter ? radarLabel(r.metric) : r.plainLabel.replace(/ \(PAdj\)$/, '');
-            return { id: r.metric.id, label, ...amounts };
+            return {
+              id: def.id,
+              label: metricLabel(def, mode).replace(/ \(PAdj\)$/, ''),
+              ...amounts,
+              textA: formatMetric(valA, def, mode),
+              textB: formatMetric(valB, def, mode),
+              note: def.lowerIsBetter ? 'fewer is better' : undefined,
+            };
           })
           .filter((r): r is TugRowData => r !== null),
-      })).filter((sec) => sec.rows.length > 0),
-    [rows]
-  );
+      }))
+      .filter((sec) => sec.rows.length > 0);
+  }, [playerA, playerB, mode, isGKMatchup]);
 
   // The unscored all-competitions comparison.
   const basicSections = useMemo(() => {
@@ -181,8 +216,9 @@ function VsMatchupView({
       basicTug('games', 'Games', a.line.apps, b.line.apps),
       basicTug('goals', 'Goals', a.line.goals, b.line.goals),
       basicTug('assists', 'Assists', a.line.assists, b.line.assists),
-      basicTug('ga90', 'Goals + assists per 90', gaPer90(a), gaPer90(b)),
-      basicTug('rating', 'Average rating', a.line.rating, b.line.rating),
+      basicTug('minutes', 'Minutes', a.minutes, b.minutes),
+      basicTug('ga90', 'Goals + assists per 90', gaPer90(a), gaPer90(b), 'decimal2'),
+      basicTug('rating', 'Average rating', a.line.rating, b.line.rating, 'decimal2'),
       basicTug('potm', 'Player of the match', a.allx?.potm ?? null, b.allx?.potm ?? null),
     ].filter((r): r is TugRowData => r !== null);
     const recent = a.form30 && b.form30 ? { a: a.form30, b: b.form30, title: 'Last 30 days' } : null;
@@ -190,7 +226,8 @@ function VsMatchupView({
       ? [
           basicTug('f-goals', 'Goals', recent.a.goals, recent.b.goals),
           basicTug('f-assists', 'Assists', recent.a.assists, recent.b.assists),
-          basicTug('f-rating', 'Average rating', recent.a.avgRating, recent.b.avgRating),
+          basicTug('f-games', 'Games', recent.a.matches, recent.b.matches),
+          basicTug('f-rating', 'Average rating', recent.a.avgRating, recent.b.avgRating, 'decimal2'),
         ].filter((r): r is TugRowData => r !== null)
       : [];
     return [
@@ -368,25 +405,30 @@ function VsMatchupView({
 
       {/* Stat by stat: one bar each, meeting in the middle */}
       <div className="bg-surface border border-line rounded-2xl py-5 sm:py-6 px-4 sm:px-6 min-w-0 max-w-[880px] mx-auto">
-        <div className="pb-4 border-b border-line flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <h2 className="text-title font-medium text-ink">Stat by stat</h2>
-            <p className="text-xs text-ink-3 mt-1">
-              {scored ? 'The longer bar has more, per 90 minutes' : 'The longer bar has more'}
-            </p>
-          </div>
+        <div className="pb-4 border-b border-line flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0 flex items-start gap-1">
+            <div className="min-w-0">
+              <h2 className="text-title font-medium text-ink">Stat by stat</h2>
+              <p className="text-xs text-ink-3 mt-1">
+                {!scored
+                  ? 'Every club match. The longer bar has more'
+                  : mode === 'total'
+                    ? 'Season totals. The longer bar has more'
+                    : 'Per 90 minutes. The longer bar has more'}
+              </p>
+            </div>
           <InfoPopover title="How to read the bars">
             {scored ? (
               <>
                 <p>
-                  Each stat is one bar split down the middle. The player with more of it fills their half; the
-                  other&apos;s bar is as long as their share of that. Counts are per 90 minutes, so a player with
-                  fewer minutes is not punished for it.
+                  Each stat is one bar split down the middle, with each player&apos;s figure at their end. The
+                  player with more fills their half; the other&apos;s bar is as long as their share of that.
                 </p>
                 <p>
-                  Where fewer is better (losing the ball, being dribbled past) the stat is named the other way
-                  round, so a longer bar is always the better one.
+                  Totals are season counts. Per 90 divides by minutes played and multiplies by 90, so a player
+                  with fewer minutes is not punished for it. Rates such as pass accuracy are the same in both.
                 </p>
+                <p>For stats marked fewer is better, the smaller number is the better one.</p>
               </>
             ) : (
               <p>
@@ -395,6 +437,18 @@ function VsMatchupView({
               </p>
             )}
           </InfoPopover>
+          </div>
+          {scored && (
+            <Segmented
+              ariaLabel="Figures as totals or per 90"
+              value={mode}
+              onChange={setMode}
+              options={[
+                { value: 'total', label: 'Totals' },
+                { value: 'per90', label: 'Per 90' },
+              ]}
+            />
+          )}
         </div>
 
         <div className="pt-4 sticky top-[calc(4rem+env(safe-area-inset-top))] z-10 bg-surface pb-2">{legend}</div>
@@ -405,7 +459,7 @@ function VsMatchupView({
               <h3 className="pb-1 label-quiet text-ink-4 text-center">{sec.title}</h3>
               <ul>
                 {sec.rows.map((row) => (
-                  <TugRow key={row.id} {...row} nameA={playerA.lastName} nameB={playerB.lastName} />
+                  <TugRow key={row.id} {...row} />
                 ))}
               </ul>
             </div>
