@@ -12,6 +12,7 @@
     "lint": "tsc --noEmit",
     "data:build": "tsx scripts/fotmob/build.mjs && node scripts/headshots/build.mjs",
     "data:pull": "node scripts/fotmob/pull.mjs",
+    "data:watch": "node scripts/fotmob/watch.mjs",
     "test": "vitest run",
     "test:watch": "vitest"
   },

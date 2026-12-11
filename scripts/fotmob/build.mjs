@@ -14,8 +14,9 @@
  *   - player pages  www.fotmob.com/players/{id}/{slug} (__NEXT_DATA__ → fallback['player:{id}']):
  *     positions, league deep stats, shot map, match log, market value, height, foot, injury
  *
- * Output (gitignored, rebuilt daily by .github/workflows/build-deploy.yml):
+ * Output (gitignored, rebuilt by .github/workflows/build-deploy.yml daily and after FotMob updates):
  *   public/data/2026-27/index.json          every player, one entry per FotMob id (IndexPayload)
+ *   public/data/2026-27/build.json          generatedAt and season ids, read by scripts/fotmob/watch.mjs
  *   public/data/2026-27/players/{id}.json   lazy detail: match log, shots, profile facts (PlayerDetail)
  *   scripts/fotmob/report-v2.json           coverage, position-key histogram, checks
  * Cache (gitignored, kept between CI runs by actions/cache):
@@ -933,6 +934,14 @@ for (const e of entries.slice(0, 50)) {
 
 const indexJson = JSON.stringify(index);
 writeFileSync(resolve(tmpDir, 'index.json'), indexJson);
+// A small stamp for scripts/fotmob/watch.mjs, which checks it every 15 minutes instead of index.json.
+const buildStamp = {
+  schema: 1,
+  season: SEASON_DIR,
+  generatedAt: index.generatedAt,
+  comps: Object.fromEntries(Object.values(index.comps).map((c) => [c.id, { id: c.id, name: c.name, seasonId: c.seasonId }])),
+};
+writeFileSync(resolve(tmpDir, 'build.json'), JSON.stringify(buildStamp));
 rmSync(OUT_DIR, { recursive: true, force: true });
 try {
   renameSync(tmpDir, OUT_DIR);

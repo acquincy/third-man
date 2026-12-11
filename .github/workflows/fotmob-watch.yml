@@ -1,0 +1,41 @@
+# Starts "Build and deploy" soon after FotMob updates its season stats, so the site trails FotMob
+# by about half an hour instead of up to a day. Each check takes ten HEAD requests to FotMob and one
+# small file from the live site, in well under a minute; see scripts/fotmob/watch.mjs.
+#
+# Scheduled runs only start from the default branch, so this file must be on main. GitHub can start
+# scheduled runs late or skip them when busy; the daily run in build-deploy.yml happens either way.
+# Can also be started by hand from the Actions tab.
+name: FotMob watch
+
+on:
+  schedule:
+    # Every 15 minutes, off the quarter hours: GitHub delays more runs at :00, :15, :30 and :45.
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read # check out the script
+  actions: write # read recent runs and start build-deploy.yml (GITHUB_TOKEN may start workflow_dispatch runs)
+  pages: read # find the live site's URL
+
+concurrency:
+  group: fotmob-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/fotmob
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # Needs no npm install: the script uses only Node's own modules.
+      - run: node scripts/fotmob/watch.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
