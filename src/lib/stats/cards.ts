@@ -1,6 +1,6 @@
-import { METRICS_BY_ID, RADAR_BY_GROUP, ROUNDS_BY_GROUP, type MetricDef, type Skill } from './catalog';
-import { percentileIn, type PeerPool } from './percentiles';
-import type { PlayerCtx, PosGroup } from './types';
+import { METRICS_BY_ID, RADAR_BY_GROUP, ROUNDS_BY_GROUP, faceSlotsFor, type MetricDef, type Skill } from './catalog';
+import { percentileIn, tierFor, type PeerPool } from './percentiles';
+import { POS_GROUPS, type PlayerCtx, type PosGroup } from './types';
 
 /**
  * The card layer: rarity, skill bars, archetype, strengths and weaknesses. All of it is read
@@ -201,4 +201,116 @@ export function strengthsAndWeaknesses(
     strengths: best.filter((s) => s.pct >= 50).slice(0, 3),
     weaknesses: worst.filter((s) => s.pct < 50).slice(0, 2),
   };
+}
+
+// ---- Face stats (FC-style card) ----------------------------------------------------------
+
+/** One of the six stats on the face of a card. */
+export interface FaceStat {
+  id: string;
+  /** Three letters, as printed ("SHO"). */
+  label: string;
+  /** What it measures ("Shooting"). */
+  name: string;
+  /** 0–99 percentile for a ranked view; null when none of its metrics has data. */
+  pct: number | null;
+  /** What the slot prints: the percentile, a raw figure for unranked views, or "–". */
+  value: string;
+  /**
+   * The slot's metrics that have data, one skill at a time (the first metric of each skill, then
+   * the second...), so the first three cover as many skills as possible. Empty when unranked.
+   */
+  parts: MetricStanding[];
+}
+
+/** Every outfield group: face stats are ranked across all of them, not within a position. */
+export const OUTFIELD_GROUPS: readonly PosGroup[] = POS_GROUPS.filter((g) => g !== 'GK');
+
+/**
+ * The groups a player's face stats are ranked against. Keepers are ranked among keepers;
+ * everyone else among every outfield player, so a striker out-shoots a centre-back on the card
+ * the way he does on the pitch.
+ */
+export function faceStatGroups(group: PosGroup): readonly PosGroup[] {
+  return group === 'GK' ? ['GK'] : OUTFIELD_GROUPS;
+}
+
+/**
+ * The six face stats. Like the role score, a slot averages its metrics' percentiles within each
+ * skill first and then across skills, so a skill with more metrics does not weigh more. Metrics
+ * under their minimum sample drop out; a slot with nothing left is null.
+ *
+ * Display only: nothing scored (VS rounds, rarity, stories) reads these.
+ */
+export function faceStats(p: PlayerCtx, pool: PeerPool): FaceStat[] {
+  return faceSlotsFor(p.pos.primary).map((slot) => {
+    const bySkill = new Map<Skill, MetricStanding[]>();
+    for (const id of slot.metrics) {
+      const pct = percentileIn(pool, id, p);
+      if (pct === null) continue;
+      const metric = METRICS_BY_ID[id];
+      bySkill.set(metric.skill, [...(bySkill.get(metric.skill) ?? []), { metric, pct }]);
+    }
+    const groups = [...bySkill.values()];
+    const means = groups.map((v) => v.reduce((a, b) => a + b.pct, 0) / v.length);
+    const pct = means.length > 0 ? Math.round(means.reduce((a, b) => a + b, 0) / means.length) : null;
+    const parts: MetricStanding[] = [];
+    for (let i = 0; parts.length < groups.reduce((n, g) => n + g.length, 0); i++) {
+      for (const g of groups) if (g[i]) parts.push(g[i]);
+    }
+    return { id: slot.id, label: slot.label, name: slot.name, pct, value: pct === null ? '–' : String(pct), parts };
+  });
+}
+
+/** Season figures for a view nothing is ranked in (all competitions). */
+export interface RawFaceInput {
+  apps: number;
+  minutes: number;
+  goals: number;
+  assists: number;
+  rating: number | null;
+  /** Player-of-the-match awards; null when unknown. */
+  potm: number | null;
+}
+
+/**
+ * The six slots for an unranked view: raw season figures under their own labels, so the card
+ * keeps its shape without inventing a percentile.
+ */
+export function rawFaceStats(input: RawFaceInput): FaceStat[] {
+  const n = (v: number) => v.toLocaleString('en-US');
+  const raw = (id: string, label: string, name: string, value: string): FaceStat => ({
+    id,
+    label,
+    name,
+    pct: null,
+    value,
+    parts: [],
+  });
+  return [
+    raw('apps', 'APP', 'Appearances', n(input.apps)),
+    raw('min', 'MIN', 'Minutes', n(input.minutes)),
+    raw('gls', 'GLS', 'Goals', n(input.goals)),
+    raw('ast', 'AST', 'Assists', n(input.assists)),
+    raw('rat', 'RAT', 'Average rating', input.rating !== null ? input.rating.toFixed(2) : '–'),
+    raw('potm', 'POTM', 'Player of the match', input.potm !== null ? n(input.potm) : '–'),
+  ];
+}
+
+/** A skill the player is elite at for their position, shown as an icon on the card. */
+export interface SignatureSkill extends SkillScore {
+  /** 97th percentile or above: drawn with a ring. */
+  plus: boolean;
+}
+
+export const SIGNATURE_PLUS_PCT = 97;
+const MAX_SIGNATURES = 3;
+
+/** Up to three skills in the elite tier (90+), strongest first. */
+export function signatureSkills(skills: SkillScore[]): SignatureSkill[] {
+  return [...skills]
+    .sort((a, b) => b.pct - a.pct)
+    .filter((s) => tierFor(s.pct) === 'elite')
+    .slice(0, MAX_SIGNATURES)
+    .map((s) => ({ ...s, plus: s.pct >= SIGNATURE_PLUS_PCT }));
 }

@@ -298,13 +298,17 @@ export const RACE_CHARTS: Record<RaceChartId, RaceChartDef> = {
 };
 
 /**
- * The boards a kind of competition can fill. All-competitions totals carry goals, assists and
- * ratings only, so the expected-goals boards and the scatter are league and Champions League views.
+ * Boards that read all-competitions totals under All competitions. Those totals carry goals,
+ * assists and ratings only, so every other board (and the scatter) reads League + Champions
+ * League combined there.
  */
+export const ALL_COMPS_BOARDS: readonly HomeChartTab[] = ['ga', 'u21'];
+
+/** The boards for a kind of competition, the scatter first. */
 export function chartTabsFor(scope: ScopeKind): HomeChartTab[] {
   return scope === 'all'
-    ? ['ga', 'u21']
-    : ['npg', 'xa', 'npxg', 'prevented', 'winners', 'u21', 'scatter'];
+    ? ['scatter', 'ga', 'npg', 'xa', 'npxg', 'prevented', 'winners', 'u21']
+    : ['scatter', 'npg', 'xa', 'npxg', 'prevented', 'winners', 'u21'];
 }
 
 export function ChartTabBar({
@@ -322,13 +326,13 @@ export function ChartTabBar({
       aria-label="Leaderboard"
       className="flex items-center gap-5 sm:gap-6 border-b border-line overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
-      {tabs.map((id) => {
+      {tabs.map((id, i) => {
         const label = id === 'scatter' ? 'Scatter' : RACE_CHARTS[id].tab;
         const isActive = active === id;
         return (
           <Fragment key={id}>
-            {/* The scatter is a different kind of view, so it sits apart */}
-            {id === 'scatter' && (
+            {/* The scatter is a different kind of view, so a rule sets it apart from the boards */}
+            {id === 'scatter' && i > 0 && (
               <span aria-hidden="true" className="w-px h-4 bg-line-strong shrink-0" />
             )}
             <button
@@ -358,6 +362,9 @@ export function ChartTabBar({
                 label
               )}
             </button>
+            {id === 'scatter' && i < tabs.length - 1 && (
+              <span aria-hidden="true" className="w-px h-4 bg-line-strong shrink-0" />
+            )}
           </Fragment>
         );
       })}

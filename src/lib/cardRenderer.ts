@@ -1,10 +1,11 @@
-import { cardFor, type SeasonCard } from '../services/playerRepository';
+import { cardFor, compShortOf, type SeasonCard } from '../services/playerRepository';
+import { FRAME_INSET, PANEL_INSET, panelPath, shieldPath } from './cardShape';
+import { flagUrlFor } from './flags';
 import type { PercentileProfile, Player, StatMode } from '../types/player';
 import { getClubColors } from './clubColors';
-import { buildClaim, posterField, posterSurname, type PlayerClaim, type PosterField } from './poster';
+import { buildClaim, posterSurname, type PlayerClaim } from './poster';
 import { formatShortClubName } from './clubs';
 import { getClubLogoUrl } from './clubLogos';
-import { measureCrestBounds } from './crestBounds';
 import { loadHeadshotImage } from './headshots';
 import { formatMetric, metricLabel, metricValue } from './metrics';
 import { RARITY_LABEL, type MetricDef, type Rarity, type RoundOutcome, type VsResult } from './stats';
@@ -283,32 +284,54 @@ function drawClubBadge(
 
 type PosterFormat = 'land' | 'port' | 'story';
 
-/** Frame foils, matching --foil-* in index.css. */
-const RARITY_FOIL: Record<Rarity, string[]> = {
-  base: ['#46464D', '#2A2A30', '#3C3C43'],
-  rare: ['#F1F4F8', '#8E97A6', '#DFE4EC', '#7D8696'],
-  elite: ['#FBE7A1', '#B98A25', '#F3D77C', '#A3761A'],
-  icon: ['#8FF0DE', '#8FB6FF', '#D7A8FF', '#FFD98A', '#8FF0DE'],
-};
-
-const RARITY_INK: Record<Rarity, string> = {
-  base: COLORS.muted,
-  rare: '#C3CAD6',
-  elite: '#DCB450',
-  icon: '#9FE3D8',
-};
-
-function dashedLine(ctx: CanvasRenderingContext2D, x0: number, x1: number, y: number, color: string) {
-  ctx.save();
-  ctx.beginPath();
-  ctx.moveTo(x0, Math.round(y) + 0.5);
-  ctx.lineTo(x1, Math.round(y) + 0.5);
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 1;
-  ctx.setLineDash([4, 4]);
-  ctx.stroke();
-  ctx.restore();
+/** A #RRGGBB colour at the given opacity. */
+function withAlpha(hex: string, a: number): string {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
 }
+
+/** Tier finishes for the shield, matching .fc-card in index.css. */
+const TIER: Record<
+  Rarity,
+  { foil: string[]; body: string[]; ink: string; ink2: string; line: string; glow: string; panel: string }
+> = {
+  base: {
+    foil: ['#E9BD92', '#7A4A2C', '#D9A676', '#5E3720'],
+    body: ['#DCAB80', '#BB8459', '#A36F47', '#C9966A'],
+    ink: '#2B170A',
+    ink2: 'rgba(43, 23, 10, 0.72)',
+    line: 'rgba(43, 23, 10, 0.3)',
+    glow: 'rgba(255, 236, 214, 0.5)',
+    panel: 'rgba(255, 226, 196, 0.2)',
+  },
+  rare: {
+    foil: ['#FFFFFF', '#8E97A6', '#EEF1F5', '#6F7887'],
+    body: ['#F3F5F8', '#CFD5DE', '#B7BEC9', '#E2E6EC'],
+    ink: '#14171C',
+    ink2: 'rgba(20, 23, 28, 0.7)',
+    line: 'rgba(20, 23, 28, 0.26)',
+    glow: 'rgba(255, 255, 255, 0.7)',
+    panel: 'rgba(255, 255, 255, 0.3)',
+  },
+  elite: {
+    foil: ['#FFF1B8', '#B98A25', '#F7DC84', '#8F6514'],
+    body: ['#F8E6A2', '#E3BE5E', '#CFA441', '#F1D67F'],
+    ink: '#2A1D05',
+    ink2: 'rgba(42, 29, 5, 0.72)',
+    line: 'rgba(42, 29, 5, 0.3)',
+    glow: 'rgba(255, 249, 220, 0.7)',
+    panel: 'rgba(255, 246, 206, 0.32)',
+  },
+  icon: {
+    foil: ['#8FF0DE', '#8FB6FF', '#D7A8FF', '#FFD98A', '#8FF0DE'],
+    body: ['#FCF9F2', '#EEE5D1', '#E3D7BC', '#F7F1E3'],
+    ink: '#2B2210',
+    ink2: 'rgba(43, 34, 16, 0.7)',
+    line: 'rgba(43, 34, 16, 0.26)',
+    glow: 'rgba(255, 255, 255, 0.8)',
+    panel: 'rgba(255, 253, 247, 0.45)',
+  },
+};
 
 /** Breaks text into at most `maxLines` lines that fit `maxWidth` in the current font. */
 function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, maxLines = 2): string[] {
@@ -354,77 +377,82 @@ function drawHalfwayBar(
   drawHalfwayLine(ctx, mid, y - h * 0.7, y + h * 1.7);
 }
 
-/** The club field of a card: crest behind, the player in front, clipped to the field. */
-function drawFieldArt(
+/** Flags for the card's base row, loaded before drawing (see renderCardToCanvas). */
+const cardFlags = new Map<string, HTMLImageElement>();
+
+function gradientAcross(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  colors: string[],
+  stops?: number[]
+): CanvasGradient {
+  const g = ctx.createLinearGradient(x, y, x + w * 0.75, y + h);
+  colors.forEach((c, i) => g.addColorStop(stops?.[i] ?? i / (colors.length - 1), c));
+  return g;
+}
+
+/**
+ * The player cut-out, standing on the bottom of its box. With `fade`, it fades out over its last
+ * fifth; without, the caller clips it.
+ */
+function drawCutout(
   ctx: CanvasRenderingContext2D,
   player: Player,
   img: HTMLImageElement | null,
-  field: PosterField,
-  fx: number,
-  fy: number,
-  fw: number,
-  fh: number,
-  edge: number
+  bx: number,
+  by: number,
+  bw: number,
+  bh: number,
+  ink: string,
+  fade = true
 ) {
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(fx, fy, fw, fh);
-  ctx.clip();
-  ctx.fillStyle = field.fill;
-  ctx.fillRect(fx, fy, fw, fh);
-
-  const cx = fx + fw / 2;
-  const crest = cardLogos.get(player.squad);
-  if (crest && crest.naturalWidth > 0) {
-    // Zoom past the file's own padding so every crest's badge is the same size.
-    const size = fh * 0.74;
-    const b = measureCrestBounds(crest);
-    const k = size / Math.max(b.w, b.h);
-    const fit = Math.min(k / crest.naturalWidth, k / crest.naturalHeight);
-    const dw = crest.naturalWidth * fit;
-    const dh = crest.naturalHeight * fit;
-    const sqX = cx - (b.x + b.w / 2) * k;
-    const sqY = fy + fh * 0.07 + size / 2 - (b.y + b.h / 2) * k;
-    ctx.save();
-    ctx.globalAlpha = 0.9;
-    ctx.shadowColor = 'rgba(0,0,0,0.35)';
-    ctx.shadowBlur = 18;
-    ctx.shadowOffsetY = 6;
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(crest, sqX + (k - dw) / 2, sqY + (k - dh) / 2, dw, dh);
-    ctx.restore();
-  }
-
-  const bottom = fy + fh - edge;
-  if (img && img.naturalWidth > 0) {
-    const height = fh * 0.86;
-    const iw = (img.naturalWidth / img.naturalHeight) * height;
-    ctx.save();
-    ctx.shadowColor = 'rgba(0,0,0,0.38)';
-    ctx.shadowBlur = 16;
-    ctx.shadowOffsetY = 8;
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(img, cx - iw / 2, bottom - height, iw, height);
-    ctx.restore();
-  } else {
+  if (!img || img.naturalWidth === 0 || typeof document === 'undefined') {
     const initials =
       ((player.firstName.trim()[0] ?? '') + (player.lastName.trim()[0] ?? '')).toUpperCase() || '?';
-    ctx.globalAlpha = 0.3;
-    ctx.fillStyle = field.ink;
+    ctx.save();
+    ctx.globalAlpha = 0.18;
+    ctx.fillStyle = ink;
     ctx.textAlign = 'center';
-    ctx.font = `800 ${Math.round(fh * 0.62)}px ${DISPLAY}`;
-    ctx.fillText(initials, cx, bottom - fh * 0.06);
-    ctx.globalAlpha = 1;
+    ctx.font = `800 ${Math.round(bh * 0.5)}px ${DISPLAY}`;
+    ctx.fillText(initials, bx + bw / 2, by + bh * 0.92);
+    ctx.restore();
+    return;
   }
-  // The club's other colour as the foot of the field
-  ctx.fillStyle = field.edge;
-  ctx.fillRect(fx, fy + fh - edge, fw, edge);
+  const scale = Math.min(bw / img.naturalWidth, bh / img.naturalHeight);
+  const dw = img.naturalWidth * scale;
+  const dh = img.naturalHeight * scale;
+  const off = document.createElement('canvas');
+  const k = 2;
+  off.width = Math.ceil(bw * k);
+  off.height = Math.ceil(bh * k);
+  const o = off.getContext('2d');
+  if (!o) return;
+  o.scale(k, k);
+  o.imageSmoothingQuality = 'high';
+  o.drawImage(img, (bw - dw) / 2, bh - dh, dw, dh);
+  if (fade) {
+    o.globalCompositeOperation = 'destination-in';
+    const g = o.createLinearGradient(0, 0, 0, bh);
+    g.addColorStop(0, '#000');
+    g.addColorStop(0.8, '#000');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    o.fillStyle = g;
+    o.fillRect(0, 0, bw, bh);
+  }
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.3)';
+  ctx.shadowBlur = bw * 0.04;
+  ctx.shadowOffsetY = bw * 0.02;
+  ctx.drawImage(off, bx, by, bw, bh);
   ctx.restore();
 }
 
 /**
- * The season card: the same matchday ticket as the page's PlayerCard. `w` sets every size
- * (the card is 5:7); `ground` is the colour behind it, which shows through the stub notches.
+ * The season card: the same FC-style shield as the page's PlayerCard. `w` sets every size (the
+ * card is 5:7); positions are in the page card's cqw units (`u` = 1% of the width).
  */
 function drawSeasonCard(
   ctx: CanvasRenderingContext2D,
@@ -433,167 +461,135 @@ function drawSeasonCard(
   x: number,
   y: number,
   w: number,
-  ground: string
+  _ground: string
 ) {
   const { player } = card;
   const u = w / 100;
   const h = w * 1.4;
-  const radius = 5.5 * u;
-  const band = Math.max(2, 0.7 * u);
-  const padX = 5 * u;
-  const meta = 3.3 * u;
-  const body = 3.7 * u;
-  const field = posterField(player.squad);
+  const tier = TIER[card.rarity];
   const surname = posterSurname(player).toUpperCase();
+  const at = (px: number, py: number) => [x + px * u, y + py * u] as const;
 
-  // Frame: a band of foil, with its shadow
-  const foil = RARITY_FOIL[card.rarity];
-  const gradient = ctx.createLinearGradient(x, y, x + w * 0.7, y + h);
-  foil.forEach((c, i) => gradient.addColorStop(i / (foil.length - 1), c));
+  // Foil band, with the card's shadow
   ctx.save();
+  ctx.translate(x, y);
+  const outer = new Path2D(shieldPath(w, h));
   ctx.shadowColor = 'rgba(0,0,0,0.6)';
   ctx.shadowBlur = 9 * u;
   ctx.shadowOffsetY = 5 * u;
-  roundedPath(ctx, x, y, w, h, radius);
-  ctx.fillStyle = gradient;
-  ctx.fill();
+  ctx.fillStyle = gradientAcross(ctx, 0, 0, w, h, tier.foil);
+  ctx.fill(outer);
   ctx.restore();
 
-  const ix = x + band;
-  const iy = y + band;
-  const iw = w - band * 2;
-  const ih = h - band * 2;
+  // Body, clipped to the inner edge
   ctx.save();
-  roundedPath(ctx, ix, iy, iw, ih, radius - band);
-  ctx.fillStyle = COLORS.stock;
-  ctx.fill();
-  ctx.clip();
-
-  // Stub: position chip and label, rarity
-  const stubH = 13.5 * u - band;
-  const stubMid = iy + stubH / 2;
-  ctx.textBaseline = 'middle';
-  ctx.font = `600 ${meta}px ${SANS}`;
-  const chipW = ctx.measureText(player.roleGroup).width + 3.4 * u;
-  const chipH = 5.4 * u;
-  roundedPath(ctx, x + padX, stubMid - chipH / 2, chipW, chipH, 1.2 * u);
-  ctx.fillStyle = COLORS.stock2;
-  ctx.fill();
-  ctx.strokeStyle = COLORS.stockLine;
-  ctx.lineWidth = 1;
-  ctx.stroke();
-  ctx.textAlign = 'center';
-  ctx.fillStyle = COLORS.ink;
-  ctx.fillText(player.roleGroup, x + padX + chipW / 2, stubMid + 0.2 * u);
-
-  const rarity = RARITY_LABEL[card.rarity].toUpperCase();
-  ctx.textAlign = 'right';
-  ctx.fillStyle = RARITY_INK[card.rarity];
-  ctx.fillText(rarity, x + w - padX, stubMid + 0.2 * u);
-  const rarityW = ctx.measureText(rarity).width;
-  const d = 1.25 * u;
-  const dx = x + w - padX - rarityW - 2.6 * u;
-  ctx.beginPath();
-  ctx.moveTo(dx, stubMid - d);
-  ctx.lineTo(dx + d, stubMid);
-  ctx.lineTo(dx, stubMid + d);
-  ctx.lineTo(dx - d, stubMid);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.textAlign = 'left';
-  ctx.font = `500 ${meta}px ${SANS}`;
-  ctx.fillStyle = SOFT;
-  const posLabel = player.pos.label || player.roleGroup;
-  const posMax = dx - d - (x + padX + chipW + 1.8 * u) - 2 * u;
-  if (ctx.measureText(posLabel).width <= posMax) {
-    ctx.fillText(posLabel, x + padX + chipW + 1.8 * u, stubMid + 0.2 * u);
-  }
-  ctx.textBaseline = 'alphabetic';
-
-  // Heights below the field, so the field takes what is left
-  const hasSkills = card.skills.length > 0;
-  const footH = 11 * u;
-  const skillsH = hasSkills ? 20.5 * u : 0;
-  const plateH = 25.5 * u;
-  const fieldTop = iy + stubH;
-  const fieldH = ih - stubH - plateH - skillsH - footH;
-  drawFieldArt(ctx, player, headshot, field, ix, fieldTop, iw, fieldH, Math.max(2, 0.7 * u));
-  dashedLine(ctx, ix, ix + iw, fieldTop, 'rgba(242, 240, 234, 0.28)');
-
-  // Name plate
-  const plateTop = fieldTop + fieldH;
-  ctx.textAlign = 'left';
-  ctx.font = `500 ${meta}px ${SANS}`;
-  ctx.fillStyle = COLORS.muted;
-  if (player.firstName) ctx.fillText(player.firstName, x + padX, plateTop + 6.6 * u);
-  const nameSize = fitText(ctx, surname, w - padX * 2, (sz) => `800 ${sz}px ${DISPLAY}`, Math.round(13 * u), 12);
-  ctx.fillStyle = COLORS.ink;
-  ctx.fillText(surname, x + padX, plateTop + 7.6 * u + nameSize * 0.8);
-
-  const lineY = plateTop + 22.2 * u;
-  const lead = card.archetype ?? player.pos.label ?? player.roleGroup;
-  ctx.font = `${card.archetype ? 600 : 500} ${meta}px ${SANS}`;
-  ctx.fillStyle = card.archetype ? COLORS.ink : SOFT;
-  ctx.fillText(lead, x + padX, lineY);
-  let cursor = x + padX + ctx.measureText(lead).width + 1.6 * u;
-  ctx.font = `500 ${meta}px ${SANS}`;
-  ctx.fillStyle = LOSER;
-  ctx.fillText('·', cursor, lineY);
-  cursor += ctx.measureText('·').width + 1.6 * u;
-  const badge = 3.6 * u;
-  const club = formatShortClubName(player.squad);
-  if (cursor + clubBadgeWidth(player.squad, badge) + 1.2 * u + ctx.measureText(club).width <= x + w - padX) {
-    drawClubBadge(ctx, player.squad, cursor, lineY - badge * 0.84, badge);
-    ctx.fillStyle = SOFT;
-    ctx.fillText(club, cursor + clubBadgeWidth(player.squad, badge) + 1.2 * u, lineY);
-  }
-
-  // Best skills
-  if (hasSkills) {
-    const rowH = 5.7 * u;
-    const top = plateTop + plateH;
-    const barX = x + padX + 36.6 * u;
-    const barW = w - padX * 2 - 36.6 * u - 9.6 * u;
-    card.skills.slice(0, 3).forEach((skill, i) => {
-      const mid = top + i * rowH + rowH / 2;
-      ctx.textAlign = 'left';
-      ctx.font = `500 ${body}px ${SANS}`;
-      ctx.fillStyle = SOFT;
-      ctx.fillText(skill.name, x + padX, mid + body * 0.36);
-      drawHalfwayBar(ctx, barX, mid - 0.85 * u, barW, 1.7 * u, skill.pct, COLORS.stock2);
-      ctx.textAlign = 'right';
-      ctx.font = `600 ${body}px ${SANS}`;
-      ctx.fillStyle = COLORS.ink;
-      ctx.fillText(String(skill.pct), x + w - padX, mid + body * 0.36);
-    });
-  }
-
-  // Footer stub: the sample
-  const footTop = iy + ih - footH;
-  dashedLine(ctx, ix, ix + iw, footTop, COLORS.stockLine);
-  ctx.textAlign = 'left';
-  ctx.font = `500 ${meta}px ${SANS}`;
-  ctx.fillStyle = COLORS.muted;
-  ctx.fillText(
-    `${player.minutes.toLocaleString('en-US')} min · ${player.matchesPlayed} ${player.matchesPlayed === 1 ? 'game' : 'games'}`,
-    x + padX,
-    footTop + footH / 2 + meta * 0.36
-  );
+  ctx.translate(x, y);
+  ctx.clip(new Path2D(shieldPath(w, h, FRAME_INSET)));
+  ctx.fillStyle = gradientAcross(ctx, 0, 0, w, h, tier.body, [0, 0.38, 0.64, 1]);
+  ctx.fillRect(0, 0, w, h);
   if (!player.qualified) {
-    ctx.textAlign = 'right';
-    ctx.fillStyle = SOFT;
-    ctx.fillText('Early read', x + w - padX, footTop + footH / 2 + meta * 0.36);
+    // Under the minutes bar: a little duller, as on the page.
+    ctx.fillStyle = 'rgba(128, 118, 108, 0.22)';
+    ctx.fillRect(0, 0, w, h);
   }
+  const glow = ctx.createRadialGradient(60 * u, 42 * u, 0, 60 * u, 42 * u, 55 * u);
+  glow.addColorStop(0, tier.glow);
+  glow.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, w, h);
   ctx.restore();
 
-  // Ticket notches where the stub tears off
-  ctx.fillStyle = ground;
-  for (const nx of [x, x + w]) {
-    ctx.beginPath();
-    ctx.arc(nx, y + 13.5 * u, 2.6 * u, 0, Math.PI * 2);
-    ctx.fill();
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.clip(new Path2D(shieldPath(w, h, FRAME_INSET)));
+  ctx.translate(-x, -y);
+
+  // The player on a tinted panel shaped like the shield, cut at the neck, with a hairline edge (as on the page's PlayerCard)
+  ctx.save();
+  const panel = new Path2D();
+  panel.addPath(new Path2D(panelPath(w, h, PANEL_INSET, 81)), new DOMMatrix().translate(x, y));
+  ctx.fillStyle = tier.panel;
+  ctx.fill(panel);
+  ctx.clip(panel);
+  drawCutout(ctx, player, headshot, x + 23 * u, y + 9 * u, 74 * u, 78 * u, tier.ink, false);
+  ctx.strokeStyle = withAlpha(tier.ink, 0.16);
+  ctx.lineWidth = Math.max(2, 0.6 * u);
+  ctx.stroke(panel);
+  ctx.restore();
+
+  // Overall, position, Early tag
+  const colX = x + 18.5 * u;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = tier.ink;
+  ctx.globalAlpha = player.qualified ? 1 : 0.6;
+  ctx.font = `900 ${19 * u}px ${DISPLAY}`;
+  ctx.fillText(card.roleScore !== null ? String(card.roleScore) : '–', colX, y + 30.2 * u);
+  ctx.globalAlpha = 1;
+  ctx.font = `800 ${6.6 * u}px ${DISPLAY}`;
+  ctx.fillText(player.roleGroup, colX, y + 37.6 * u);
+  if (!player.qualified && player.comp !== 'all') {
+    ctx.font = `700 ${2.6 * u}px ${SANS}`;
+    const tw = ctx.measureText('EARLY').width + 2.4 * u;
+    roundedPath(ctx, colX - tw / 2, y + 39.8 * u, tw, 3.6 * u, 0.8 * u);
+    ctx.strokeStyle = tier.line;
+    ctx.lineWidth = Math.max(1, 0.25 * u);
+    ctx.stroke();
+    ctx.fillText('EARLY', colX, y + 42.5 * u);
   }
+
+  // Name
+  const nameSize = fitText(ctx, surname, 86 * u, (sz) => `800 ${sz}px ${DISPLAY}`, Math.round(10.5 * u), 10);
+  ctx.fillStyle = tier.ink;
+  ctx.fillText(surname, x + 50 * u, y + 85.5 * u + nameSize * 0.86);
+
+  // Stat row
+  ctx.fillStyle = tier.line;
+  ctx.fillRect(...at(12, 97.5), 76 * u, Math.max(1, 0.2 * u));
+  const colW = 88 / 6;
+  card.face.forEach((s, i) => {
+    const cx = x + (6 + colW * i + colW / 2) * u;
+    ctx.fillStyle = tier.ink2;
+    ctx.font = `700 ${3.4 * u}px ${SANS}`;
+    ctx.fillText(s.label, cx, y + 102.6 * u);
+    ctx.fillStyle = tier.ink;
+    ctx.font = `900 ${7.4 * u}px ${DISPLAY}`;
+    ctx.fillText(s.value, cx, y + 110.6 * u);
+  });
+  ctx.fillStyle = tier.line;
+  ctx.fillRect(...at(32, 114.5), 36 * u, Math.max(1, 0.2 * u));
+
+  // Base row: flag · league · crest
+  const league = compShortOf(player);
+  const flag = cardFlags.get(player.nationCode);
+  const gap = 2.6 * u;
+  const flagW = flag ? 5.9 * u : 0;
+  ctx.font = `700 ${3.2 * u}px ${SANS}`;
+  const codeW = flag ? 0 : ctx.measureText(player.nationCode).width;
+  const leagueW = league ? ctx.measureText(league).width : 0;
+  const crestW = clubBadgeWidth(player.squad, 5.6 * u);
+  const parts = [flag ? flagW : codeW, leagueW, crestW].filter((v) => v > 0);
+  let cursor = x + 50 * u - (parts.reduce((a, b) => a + b, 0) + gap * (parts.length - 1)) / 2;
+  const mid = y + 119.8 * u;
+  ctx.textAlign = 'left';
+  ctx.fillStyle = tier.ink;
+  if (flag) {
+    ctx.save();
+    roundedPath(ctx, cursor, mid - 2.2 * u, flagW, 4.4 * u, 0.5 * u);
+    ctx.clip();
+    ctx.drawImage(flag, cursor, mid - 2.2 * u, flagW, 4.4 * u);
+    ctx.restore();
+    cursor += flagW + gap;
+  } else if (codeW) {
+    ctx.fillText(player.nationCode, cursor, mid + 1.15 * u);
+    cursor += codeW + gap;
+  }
+  if (league) {
+    ctx.fillText(league, cursor, mid + 1.15 * u);
+    cursor += leagueW + gap;
+  }
+  drawClubBadge(ctx, player.squad, cursor, mid - 2.8 * u, 5.6 * u);
+  ctx.restore();
 }
 
 function drawTopBar(
@@ -793,8 +789,10 @@ function renderVsCard(
 
   ctx.fillStyle = COLORS.bg;
   ctx.fillRect(0, 0, w, h);
-  // A Champions League comparison says so; a league one needs no label.
-  drawTopBar(ctx, w, pad, barH, k, `Head to head  ·  ${playerA.comp === 'ucl' ? 'Champions League ' : ''}2026/27`);
+  // A Champions League or all-competitions comparison says so; a league one needs no label.
+  const compTag =
+    playerA.comp === 'ucl' ? 'Champions League ' : playerA.comp === 'combined' ? 'League + Champions League ' : '';
+  drawTopBar(ctx, w, pad, barH, k, `Head to head  ·  ${compTag}2026/27`);
 
   let tapeTop: number;
   let tapeBottom: number;
@@ -895,7 +893,9 @@ function renderProfileCard(
 
   ctx.fillStyle = COLORS.bg;
   ctx.fillRect(0, 0, w, h);
-  drawTopBar(ctx, w, pad, barH, k, `${player.comp === 'ucl' ? 'Champions League' : player.league}  ·  2026/27`);
+  const compText =
+    player.comp === 'ucl' ? 'Champions League' : player.comp === 'combined' ? `${player.league} + Champions League` : player.league;
+  drawTopBar(ctx, w, pad, barH, k, `${compText}  ·  2026/27`);
 
   /** The claim, or the headline figures when the numbers make no claim. Returns the bottom. */
   const drawLead = (x: number, top: number, width: number, align: 'left' | 'center', kickerSize: number): number => {
@@ -953,7 +953,12 @@ function renderProfileCard(
     ctx.fillText(name, x, cardY + 14 + nameSize * 0.78);
     ctx.font = `500 17px ${SANS}`;
     ctx.fillStyle = SOFT;
-    const sub = [`${RARITY_LABEL[card.rarity]} card`, card.archetype, formatShortClubName(player.squad)]
+    const sub = [
+      `${RARITY_LABEL[card.rarity]} card`,
+      card.roleScore !== null && player.qualified ? `${card.roleScore} OVR` : null,
+      card.archetype,
+      formatShortClubName(player.squad),
+    ]
       .filter(Boolean)
       .join('  ·  ');
     ctx.fillText(sub, x, cardY + 14 + nameSize * 0.78 + 30);
@@ -1021,6 +1026,17 @@ export async function renderCardToCanvas(
     squads.map(async (squad) => {
       const img = await loadHeadshotImage(getClubLogoUrl(squad));
       if (img && img.naturalWidth > 0) cardLogos.set(squad, img);
+    })
+  );
+  const nations =
+    payload.kind === 'profile'
+      ? [payload.profile.player.nationCode]
+      : [payload.playerA.nationCode, payload.playerB.nationCode];
+  cardFlags.clear();
+  await Promise.all(
+    nations.map(async (code) => {
+      const img = await loadHeadshotImage(flagUrlFor(code));
+      if (img && img.naturalWidth > 0) cardFlags.set(code, img);
     })
   );
 

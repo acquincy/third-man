@@ -38,6 +38,14 @@ const StyleguideView = lazy(() => import('./components/StyleguideView'));
 
 type ActiveTab = 'index' | 'profile' | 'vs' | 'styleguide';
 
+/** VS opens on all competitions (league and Champions League combined) when both players have it. */
+const VS_DEFAULT_SCOPE: ScopeKind = 'all';
+
+/** A profile opens in all competitions when the player has numbers there, else their own league. */
+function profileDefaultCompOf(player: Player): CompKey {
+  return viewIn(player, 'all') ? 'all' : player.comp;
+}
+
 const TAB_PATH: Record<ActiveTab, string> = {
   index: '/',
   profile: '/profile',
@@ -108,7 +116,7 @@ export default function App() {
   const [profileScope, setProfileScope] = useState<CompKey | null>(null);
   const [playerA, setPlayerA] = useState<Player | null>(null);
   const [playerB, setPlayerB] = useState<Player | null>(null);
-  const [vsScope, setVsScope] = useState<ScopeKind>('league');
+  const [vsScope, setVsScope] = useState<ScopeKind>(VS_DEFAULT_SCOPE);
 
   // Max 2 players staged in the Index bottom Compare tray
   const [compareTray, setCompareTray] = useState<Player[]>([]);
@@ -191,21 +199,28 @@ export default function App() {
   const linkIndexRef = useRef(linkIndex);
   linkIndexRef.current = linkIndex;
 
-  // The competition actually shown: the one asked for when the player (or the pair) has it.
+  // The competition actually shown: the one asked for when the player (or the pair) has it,
+  // else all competitions.
+  const profileDefaultComp: CompKey | null = selectedProfilePlayer ? profileDefaultCompOf(selectedProfilePlayer) : null;
   const profileComp: CompKey | null =
     selectedProfilePlayer && profileScope && viewIn(selectedProfilePlayer, profileScope)
       ? profileScope
-      : (selectedProfilePlayer?.comp ?? null);
-  const vsDefaultScope: ScopeKind = playerA && playerB ? resolveVsScope(playerA, playerB, 'league') : 'league';
+      : profileDefaultComp;
+  const vsDefaultScope: ScopeKind =
+    playerA && playerB ? resolveVsScope(playerA, playerB, VS_DEFAULT_SCOPE) : VS_DEFAULT_SCOPE;
   const vsShownScope: ScopeKind = playerA && playerB ? resolveVsScope(playerA, playerB, vsScope) : vsScope;
+  // A competition other than the default rides in the link; the league one by its id (?scope=league-87).
+  const vsScopeQuery =
+    playerA && playerB && vsShownScope !== vsDefaultScope
+      ? scopeQuery(vsShownScope === 'league' ? playerA.comp : vsShownScope)
+      : '';
 
   const profileLink = selectedProfilePlayer
     ? profilePath(linkIndex, selectedProfilePlayer) +
-      scopeQuery(profileComp !== selectedProfilePlayer.comp ? profileComp : null)
+      scopeQuery(profileComp !== profileDefaultComp ? profileComp : null)
     : '/profile';
   const vsLink = playerA
-    ? vsPath(linkIndex, playerA, playerB) +
-      scopeQuery(playerB && vsShownScope !== vsDefaultScope && vsShownScope !== 'league' ? vsShownScope : null)
+    ? vsPath(linkIndex, playerA, playerB) + vsScopeQuery
     : '/vs';
 
   // The address always names the player or matchup on screen, so it can be shared as is.
@@ -268,7 +283,7 @@ export default function App() {
       if (linked.vsA) {
         setPlayerA(linked.vsA);
         setPlayerB(linked.vsB ?? null);
-        setVsScope(linkedScope ? scopeKindOf(linkedScope) : 'league');
+        setVsScope(linkedScope ? scopeKindOf(linkedScope) : VS_DEFAULT_SCOPE);
       }
     };
     window.addEventListener('hashchange', handleLocationChange);
@@ -282,9 +297,13 @@ export default function App() {
   const handleOpenProfile = useCallback(
     (player: Player) => {
       // A view from a competition list (say the Champions League leaders) opens in that competition.
+      // A default view (search, rails) carries no choice, so it opens where every profile opens;
+      // League + Champions League combined opens as all competitions.
       const base = defaultViewOf(player);
+      const asked: CompKey | null =
+        player.comp === base.comp ? null : player.comp === 'combined' ? 'all' : player.comp;
       setSelectedProfilePlayer(base);
-      setProfileScope(player.comp === base.comp ? null : player.comp);
+      setProfileScope(asked === null || asked === profileDefaultCompOf(base) ? null : asked);
       selectTab('profile');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     },
@@ -318,7 +337,7 @@ export default function App() {
     const first = defaultViewOf(compareTray[0]);
     const second = defaultViewOf(compareTray[1]);
     // Two picks from the Champions League list are compared there.
-    setVsScope(compareTray.every((p) => p.comp === 'ucl') ? 'ucl' : 'league');
+    setVsScope(compareTray.every((p) => p.comp === 'ucl') ? 'ucl' : VS_DEFAULT_SCOPE);
     const firstIsGK = first.roleGroup === 'GK';
     const secondIsGK = second.roleGroup === 'GK';
 
@@ -364,8 +383,8 @@ export default function App() {
       setPlayerA(defaultViewOf(player));
       // No opponent means the user wants to pick one inside VS; leave slot B open.
       setPlayerB(opponent ? defaultViewOf(opponent) : null);
-      // Stay in the competition the profile was showing.
-      setVsScope(scopeKindOf(player.comp));
+      // Stay in the competition the profile was showing; its default one opens the VS default.
+      setVsScope(player.comp === defaultViewOf(player).comp ? VS_DEFAULT_SCOPE : scopeKindOf(player.comp));
       selectTab('vs');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     },
@@ -452,7 +471,7 @@ export default function App() {
                 player={selectedProfilePlayer}
                 comp={profileComp ?? selectedProfilePlayer.comp}
                 onSelectComp={(comp) =>
-                  setProfileScope(comp === selectedProfilePlayer.comp ? null : comp)
+                  setProfileScope(comp === profileDefaultComp ? null : comp)
                 }
                 onOpenProfile={handleOpenProfile}
                 onComparePlayer={handleCompareFromProfile}
@@ -528,10 +547,9 @@ export default function App() {
         sharePath={
           exportPayload?.kind === 'profile'
             ? shortProfilePath(linkIndex, exportPayload.profile.player) +
-              scopeQuery(profileComp !== selectedProfilePlayer?.comp ? profileComp : null)
+              scopeQuery(profileComp !== profileDefaultComp ? profileComp : null)
             : exportPayload?.kind === 'vs'
-              ? shortVsPath(linkIndex, exportPayload.playerA, exportPayload.playerB) +
-                scopeQuery(vsShownScope !== vsDefaultScope && vsShownScope !== 'league' ? vsShownScope : null)
+              ? shortVsPath(linkIndex, exportPayload.playerA, exportPayload.playerB) + vsScopeQuery
               : '/'
         }
       />

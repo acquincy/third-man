@@ -43,9 +43,9 @@
   --color-stock-2: #1f1e23;
   --color-stock-line: rgba(242, 240, 234, 0.1);
 
-  /* Rarity: the finish of a card's frame. Base is matte, Rare a silver line,
-     Elite a gold line, Icon a moving foil (see .card-frame). */
-  --color-rarity-base: #3a3a41;
+  /* Rarity: the finish of a card. Base is bronze, Rare silver, Elite gold,
+     Icon pearl with a moving foil (see .fc-card). */
+  --color-rarity-base: #b98257;
   --color-rarity-rare: #c3cad6;
   --color-rarity-elite: #dcb450;
   --color-rarity-icon: #9fe3d8;
@@ -206,13 +206,13 @@
 .vs-glow { animation: vs-glow 900ms ease-out both; }
 
 
-/* ---- Season cards ------------------------------------------------------- */
+/* ---- Season cards (FC-style shield) ------------------------------------- */
 
-/* Foil gradients by rarity. The frame is a thin band of this around the stock. */
+/* Each tier is a finish: the foil band around the shield, the card body, and
+   the ink that reads on it. Base is bronze, Rare silver, Elite gold, Icon a
+   pearl card with a moving holographic band. The share renderer
+   (src/lib/cardRenderer.ts, TIER) carries the same values. */
 :root {
-  --foil-base: linear-gradient(160deg, #46464d, #2a2a30 55%, #3c3c43);
-  --foil-rare: linear-gradient(160deg, #f1f4f8, #8e97a6 38%, #dfe4ec 62%, #7d8696);
-  --foil-elite: linear-gradient(160deg, #fbe7a1, #b98a25 38%, #f3d77c 62%, #a3761a);
   --foil-icon: linear-gradient(
     115deg,
     #8ff0de 0%,
@@ -247,60 +247,93 @@
   -webkit-backface-visibility: hidden;
 }
 .card-face-back {
-  position: absolute;
-  inset: 0;
   transform: rotateY(180deg);
 }
 
-/* The frame: a band of foil with the ticket notches punched out of both edges
-   where the stub tears off. */
-.card-frame {
-  --notch-r: 2.6cqw;
-  --notch-y: 13.5cqw;
-  padding: max(1.5px, 0.7cqw);
-  border-radius: 5.5cqw;
-  background: var(--foil-base);
-  -webkit-mask:
-    radial-gradient(circle at 0 var(--notch-y), transparent var(--notch-r), #000 calc(var(--notch-r) + 0.6px)),
-    radial-gradient(circle at 100% var(--notch-y), transparent var(--notch-r), #000 calc(var(--notch-r) + 0.6px));
-  -webkit-mask-composite: source-in;
-  mask:
-    radial-gradient(circle at 0 var(--notch-y), transparent var(--notch-r), #000 calc(var(--notch-r) + 0.6px)),
-    radial-gradient(circle at 100% var(--notch-y), transparent var(--notch-r), #000 calc(var(--notch-r) + 0.6px));
-  mask-composite: intersect;
+.fc-card {
+  --card-foil: linear-gradient(160deg, #e9bd92, #7a4a2c 40%, #d9a676 62%, #5e3720);
+  --card-body: linear-gradient(165deg, #dcab80 0%, #bb8459 38%, #a36f47 64%, #c9966a 100%);
+  --card-ink: #2b170a;
+  --card-ink-2: rgba(43, 23, 10, 0.72);
+  --card-line: rgba(43, 23, 10, 0.3);
+  --card-glow: rgba(255, 236, 214, 0.5);
+  /* The lighter panel behind the player, rating and signatures. */
+  --card-panel: rgba(255, 226, 196, 0.2);
+  color: var(--card-ink);
 }
-.card-frame[data-rarity='rare'] { background: var(--foil-rare); }
-.card-frame[data-rarity='elite'] { background: var(--foil-elite); }
-.card-frame[data-rarity='icon'] {
-  background: var(--foil-icon);
+.fc-card[data-rarity='rare'] {
+  --card-foil: linear-gradient(160deg, #ffffff, #8e97a6 38%, #eef1f5 62%, #6f7887);
+  --card-body: linear-gradient(165deg, #f3f5f8 0%, #cfd5de 40%, #b7bec9 64%, #e2e6ec 100%);
+  --card-ink: #14171c;
+  --card-ink-2: rgba(20, 23, 28, 0.7);
+  --card-line: rgba(20, 23, 28, 0.26);
+  --card-glow: rgba(255, 255, 255, 0.7);
+  --card-panel: rgba(255, 255, 255, 0.3);
+}
+.fc-card[data-rarity='elite'] {
+  --card-foil: linear-gradient(160deg, #fff1b8, #b98a25 38%, #f7dc84 62%, #8f6514);
+  --card-body: linear-gradient(165deg, #f8e6a2 0%, #e3be5e 38%, #cfa441 64%, #f1d67f 100%);
+  --card-ink: #2a1d05;
+  --card-ink-2: rgba(42, 29, 5, 0.72);
+  --card-line: rgba(42, 29, 5, 0.3);
+  --card-glow: rgba(255, 249, 220, 0.7);
+  --card-panel: rgba(255, 246, 206, 0.32);
+}
+.fc-card[data-rarity='icon'] {
+  --card-foil: var(--foil-icon);
+  --card-body: linear-gradient(165deg, #fcf9f2 0%, #eee5d1 40%, #e3d7bc 64%, #f7f1e3 100%);
+  --card-ink: #2b2210;
+  --card-ink-2: rgba(43, 34, 16, 0.7);
+  --card-line: rgba(43, 34, 16, 0.26);
+  --card-glow: rgba(255, 255, 255, 0.8);
+  --card-panel: rgba(255, 253, 247, 0.45);
+}
+/* Under the minutes bar: the plain Base finish, a little duller. */
+.fc-card[data-early] .fc-body {
+  filter: saturate(0.6);
+}
+
+.fc-foil {
+  background: var(--card-foil);
+}
+.fc-card[data-rarity='icon'] .fc-foil {
   background-size: 260% 260%;
   animation: foil-shift 7s linear infinite;
+}
+/* Tiles hold still: a rail of moving foils is heavy and loud. Only full cards move. */
+.season-card[data-density='tile'] .fc-card[data-rarity='icon'] .fc-foil {
+  animation: none;
 }
 @keyframes foil-shift {
   from { background-position: 0% 50%; }
   to { background-position: 100% 50%; }
 }
 
-.card-stock {
-  border-radius: calc(5.5cqw - max(1.5px, 0.7cqw));
-  background-color: var(--color-stock);
+.fc-body {
+  background: var(--card-body);
+}
+/* A burst of light behind the player. */
+.fc-glow {
+  pointer-events: none;
+  background: radial-gradient(60% 42% at 60% 30%, var(--card-glow), transparent 70%);
 }
 
-/* Where the stub tears off: the same dashed mark as the halfway line. */
-.card-perforation {
-  border-top: 1px dashed var(--color-stock-line);
+.fc-portrait {
+  background: var(--card-panel);
 }
 
-/* Icon only: a band of light crosses the club field. */
-.card-sheen {
-  background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, 0.22) 50%, transparent 62%);
-  background-size: 240% 100%;
-  animation: card-sheen 5.5s ease-in-out infinite;
-  mix-blend-mode: soft-light;
+.fc-ovr {
+  letter-spacing: -0.02em;
 }
-@keyframes card-sheen {
-  0%, 55% { background-position: 130% 0; }
-  100% { background-position: -40% 0; }
+
+/* Signature skills: a ring for 90+, a double ring for 97+. */
+.fc-signature {
+  border: max(1px, 0.35cqw) solid var(--card-line);
+  background: rgba(255, 255, 255, 0.18);
+}
+.fc-signature-plus {
+  border-color: var(--card-ink);
+  box-shadow: 0 0 0 max(1px, 0.45cqw) rgba(255, 255, 255, 0.35), 0 0 0 max(2px, 0.9cqw) var(--card-line);
 }
 
 /* Reduced motion: the foil holds still and the card swaps faces without turning. */
@@ -319,11 +352,7 @@
   .card-flip-inner[data-flipped='true'] .card-face-front {
     visibility: hidden;
   }
-  .card-frame[data-rarity='icon'],
-  .card-sheen {
+  .fc-card[data-rarity='icon'] .fc-foil {
     animation: none;
-  }
-  .card-sheen {
-    display: none;
   }
 }

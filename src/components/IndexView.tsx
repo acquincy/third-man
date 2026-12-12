@@ -1,16 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, RotateCcw, Scale, X } from 'lucide-react';
+import { ArrowRight, RotateCcw, Scale, Shield, Trophy, X } from 'lucide-react';
 import { formatShortClubName } from '../lib/clubs';
+import { flagUrlFor } from '../lib/flags';
 import type { Debate } from '../lib/debates';
 import { buildStoryRail, inFormLeaders } from '../lib/homeFeed';
-import { getPlayers } from '../services/playerRepository';
+import { getPlayers, leagueCountryOf } from '../services/playerRepository';
+import { ClubBadge } from './ClubBadge';
 import type { FilterMetadata, Player, ScopeKind } from '../types/player';
 import { DebateOfTheWeek } from './DebateOfTheWeek';
 import { InFormBoard } from './InFormBoard';
 import { PlayerAvatar } from './PlayerAvatar';
-import { ChartTabBar, RaceChart, chartTabsFor, type HomeChartTab } from './RaceCharts';
+import { ALL_COMPS_BOARDS, ChartTabBar, RaceChart, chartTabsFor, type HomeChartTab } from './RaceCharts';
 import { ScatterPlot, type ScatterPresetId } from './ScatterPlot';
-import { Segmented } from './Segmented';
+import { CompIcon } from './CompIcon';
 import { SelectMenu, type SelectOption } from './SelectMenu';
 import { StoryRail } from './StoryRail';
 
@@ -43,20 +45,20 @@ export function IndexView({
   onOpenDebate,
   onCompare,
 }: IndexViewProps) {
-  const [scope, setScope] = useState<ScopeKind>('league');
+  const [scope, setScope] = useState<ScopeKind>('all');
   const [league, setLeague] = useState<string>('ALL');
   const [squad, setSquad] = useState<string>('ALL');
   const [search, setSearch] = useState('');
   const [scatterPreset, setScatterPreset] = useState<ScatterPresetId>('xg_xa');
-  const [chartTab, setChartTab] = useState<HomeChartTab>('npg');
+  const [chartTab, setChartTab] = useState<HomeChartTab>('scatter');
   const [isPointerOverTray, setIsPointerOverTray] = useState(false);
 
   const hasUcl = metadata.leagues.includes(UCL_NAME);
   const scopeOptions = useMemo(
     () => [
-      { value: 'league' as const, label: 'League' },
-      ...(hasUcl ? [{ value: 'ucl' as const, label: 'Champions League' }] : []),
-      { value: 'all' as const, label: 'All competitions' },
+      { value: 'all' as const, label: 'All competitions', icon: <CompIcon comp="all" /> },
+      { value: 'league' as const, label: 'League', icon: <CompIcon comp="league" /> },
+      ...(hasUcl ? [{ value: 'ucl' as const, label: 'Champions League', icon: <CompIcon comp="ucl" /> }] : []),
     ],
     [hasUcl]
   );
@@ -64,8 +66,10 @@ export function IndexView({
   // The Champions League is its own toggle, so the league list is leagues only.
   const leagueOptions = useMemo<SelectOption<string>[]>(
     () => [
-      { value: 'ALL', label: 'Top 5 leagues' },
-      ...metadata.leagues.filter((lg) => lg !== UCL_NAME).map((lg) => ({ value: lg, label: lg })),
+      { value: 'ALL', label: 'Top 5 leagues', icon: <Trophy className="w-5 h-5" strokeWidth={1.75} /> },
+      ...metadata.leagues
+        .filter((lg) => lg !== UCL_NAME)
+        .map((lg) => ({ value: lg, label: lg, icon: <LeagueFlag league={lg} /> })),
     ],
     [metadata.leagues]
   );
@@ -78,8 +82,12 @@ export function IndexView({
 
   const squadOptions = useMemo<SelectOption<string>[]>(
     () => [
-      { value: 'ALL', label: 'All clubs' },
-      ...availableSquads.map((sq) => ({ value: sq, label: formatShortClubName(sq) })),
+      { value: 'ALL', label: 'All clubs', icon: <Shield className="w-5 h-5" strokeWidth={1.75} /> },
+      ...availableSquads.map((sq) => ({
+        value: sq,
+        label: formatShortClubName(sq),
+        icon: <ClubBadge squad={sq} size={18} />,
+      })),
     ],
     [availableSquads]
   );
@@ -98,15 +106,22 @@ export function IndexView({
 
   // Leaderboard pool: every position in the chosen competition, league and club
   const poolPlayers = useMemo(() => getPlayers({ scope, league, squad }), [scope, league, squad]);
+  // All-competitions totals carry goals, assists and ratings only; the other boards and the
+  // scatter read League + Champions League combined, which has every stat.
+  const detailedPool = useMemo(
+    () => (scope === 'all' ? getPlayers({ scope, league, squad, detailed: true }) : poolPlayers),
+    [scope, league, squad, poolPlayers]
+  );
+  const boardPlayers = ALL_COMPS_BOARDS.includes(activeTab) ? poolPlayers : detailedPool;
 
   // Stories and form read the big five, whatever the leaderboards are filtered to
   const big5 = useMemo(() => getPlayers(), []);
   const stories = useMemo(() => buildStoryRail(big5), [big5]);
   const formLeaders = useMemo(() => inFormLeaders(big5), [big5]);
 
-  const isNarrowed = scope !== 'league' || league !== 'ALL' || squad !== 'ALL' || search.trim() !== '';
+  const isNarrowed = scope !== 'all' || league !== 'ALL' || squad !== 'ALL' || search.trim() !== '';
   const resetFilters = () => {
-    setScope('league');
+    setScope('all');
     setLeague('ALL');
     setSquad('ALL');
     setSearch('');
@@ -161,7 +176,13 @@ export function IndexView({
         <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-3">
           <h2 className="text-title font-medium text-ink">Leaderboards</h2>
           <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 min-w-0">
-            <Segmented ariaLabel="Competition" options={scopeOptions} value={scope} onChange={setScope} />
+            <SelectMenu
+              ariaLabel="Competition"
+              options={scopeOptions}
+              value={scope}
+              onChange={setScope}
+              className="w-full sm:w-auto min-w-0"
+            />
             <div className="grid grid-cols-2 sm:flex sm:flex-nowrap items-center gap-2 min-w-0">
               {scope !== 'ucl' && (
                 <SelectMenu
@@ -177,6 +198,7 @@ export function IndexView({
                 options={squadOptions}
                 onChange={setSquad}
                 ariaLabel="Filter by club"
+                searchPlaceholder="Search clubs"
                 align="end"
                 className={`w-full sm:w-auto sm:max-w-[180px] min-w-0 ${scope === 'ucl' ? 'col-span-2' : ''}`}
               />
@@ -199,7 +221,7 @@ export function IndexView({
 
         {activeTab === 'scatter' ? (
           <ScatterPlot
-            players={poolPlayers}
+            players={boardPlayers}
             preset={scatterPreset}
             onPresetChange={setScatterPreset}
             searchQuery={search}
@@ -211,7 +233,7 @@ export function IndexView({
         ) : (
           <RaceChart
             chart={activeTab}
-            players={poolPlayers}
+            players={boardPlayers}
             compareTray={compareTray}
             onOpenProfile={onOpenProfile}
             onToggleCompare={onToggleCompare}
@@ -220,8 +242,8 @@ export function IndexView({
 
         {scope === 'all' && (
           <p className="text-xs text-ink-4 leading-relaxed">
-            All-competitions totals carry goals, assists and ratings only, so the expected-goals boards and the
-            scatter are League and Champions League views.
+            Goals + assists and Wonderkids count every competition. The other boards and the scatter add up
+            League and Champions League: FotMob publishes no detailed stats for domestic cups.
           </p>
         )}
       </section>
@@ -285,4 +307,11 @@ export function IndexView({
       )}
     </section>
   );
+}
+
+/** A league's country flag, for the league filter; a trophy when the country has no flag. */
+function LeagueFlag({ league }: { league: string }) {
+  const url = flagUrlFor(leagueCountryOf(league));
+  if (!url) return <Trophy className="w-5 h-5" strokeWidth={1.75} />;
+  return <img src={url} alt="" loading="lazy" className="w-5 h-[15px] rounded-[3px] object-cover" />;
 }

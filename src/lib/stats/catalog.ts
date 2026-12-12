@@ -505,6 +505,55 @@ export const HEADLINE_BY_GROUP: Record<PosGroup, string[]> = {
   GK: ['goalsPrevented', 'savePct', 'highClaims'],
 };
 
+/**
+ * The six stat slots on the face of a card, FC-style. Face stats are display only: they never
+ * decide a VS round, a rarity or a story. Each slot averages its metrics' percentiles within each
+ * skill first, then across skills (see faceStats in cards.ts).
+ *
+ * FotMob has no speed data, so the outfield's first slot is pressing (PRS) rather than pace, and
+ * the keeper's sixth is short passing (PAS) rather than positioning.
+ */
+export interface FaceSlot {
+  id: string;
+  /** Three letters, as printed on the card. */
+  label: string;
+  /** What the slot measures, in words. */
+  name: string;
+  metrics: readonly string[];
+}
+
+export const FACE_SLOTS_OUTFIELD: readonly FaceSlot[] = [
+  { id: 'prs', label: 'PRS', name: 'Pressing', metrics: ['possWonF3'] },
+  { id: 'sho', label: 'SHO', name: 'Shooting', metrics: ['npg', 'npxg', 'boxTouches', 'npxgPerShot'] },
+  {
+    id: 'pas',
+    label: 'PAS',
+    name: 'Passing',
+    metrics: ['xa', 'chancesCreated', 'bigChancesCreated', 'crossesWon', 'lbp', 'longBalls', 'passPct'],
+  },
+  { id: 'dri', label: 'DRI', name: 'Dribbling', metrics: ['dribbles', 'dribblePct', 'dispPer100'] },
+  {
+    id: 'def',
+    label: 'DEF',
+    name: 'Defending',
+    metrics: ['tklIntPadj', 'recoveriesPadj', 'dribbledPast', 'clearancesPadj', 'blocksPadj'],
+  },
+  { id: 'phy', label: 'PHY', name: 'Physical', metrics: ['duelPct', 'aerialsWon', 'aerialPct'] },
+];
+
+export const FACE_SLOTS_GK: readonly FaceSlot[] = [
+  { id: 'div', label: 'DIV', name: 'Shot-stopping', metrics: ['goalsPrevented'] },
+  { id: 'han', label: 'HAN', name: 'Claiming', metrics: ['highClaims'] },
+  { id: 'kic', label: 'KIC', name: 'Long distribution', metrics: ['gkLongPct'] },
+  { id: 'ref', label: 'REF', name: 'Save rate', metrics: ['savePct'] },
+  { id: 'spd', label: 'SPD', name: 'Sweeping', metrics: ['sweeper'] },
+  { id: 'gkpas', label: 'PAS', name: 'Short distribution', metrics: ['gkPassPct'] },
+];
+
+export function faceSlotsFor(group: PosGroup): readonly FaceSlot[] {
+  return group === 'GK' ? FACE_SLOTS_GK : FACE_SLOTS_OUTFIELD;
+}
+
 /** Every metric a pool must rank so percentiles exist wherever the app shows one. */
 export const RANKED_METRIC_IDS: readonly string[] = [
   ...new Set([
@@ -512,6 +561,8 @@ export const RANKED_METRIC_IDS: readonly string[] = [
     ...Object.values(RADAR_BY_GROUP).flat(),
     ...Object.values(HEADLINE_BY_GROUP).flat(),
     ...CROSS_GROUP_ROUNDS,
+    ...FACE_SLOTS_OUTFIELD.flatMap((s) => s.metrics),
+    ...FACE_SLOTS_GK.flatMap((s) => s.metrics),
   ]),
 ];
 

@@ -14,7 +14,7 @@ Everything the app judges players on comes from here.
 | `percentiles.ts` | Percentile rank, tiers (elite ≥ 90), dynamic minutes threshold, peer pools, role score |
 | `vs.ts` | `scoreVs`: per-skill rounds, draw margin, void rounds, verdict sentence |
 | `form.ts` | Last-n form and all-competition totals from the match log |
-| `cards.ts` | Season cards: rarity from the role score, skill scores, archetypes, strengths and weaknesses |
+| `cards.ts` | Season cards: rarity from the role score, skill scores, archetypes, strengths and weaknesses, face stats and signature skills |
 | `stories.ts` | Homepage stories: hot/cold finishers, unlucky creators, big chances missed, keepers, penalties, form |
 
 Test fixtures in `src/lib/stats/__fixtures__/` are trimmed real FotMob data. Refresh them with
@@ -37,6 +37,16 @@ Test fixtures in `src/lib/stats/__fixtures__/` are trimmed real FotMob data. Ref
 ## Judgement rules in one place
 
 - **Card rarity:** from the role score. Base under 50, Rare from 50, Elite from 62, Icon from 72. Under the minutes bar a card is always Base.
+- **Face stats (FC-style card):** six slots from `FACE_SLOTS_OUTFIELD` / `FACE_SLOTS_GK` in `catalog.ts`,
+  ranked among every outfield player in the scope (keepers among keepers), averaged within each skill
+  and then across skills. Pressing (PRS) takes the pace slot because FotMob has no speed data. All
+  competitions shows raw figures instead. Display only: never used for VS, rarity or stories.
+- **League + Champions League combined** (`combineLines` / `combinedViewOf` in `playerRepository.ts`):
+  the scored version of all competitions, used by VS (its default scope) and by every home board
+  except goals + assists and wonderkids. Counts are summed, success rates re-weighted by attempts,
+  rating weighted by minutes; where the Champions League publishes no number, the league's
+  per-minute rate stands in for those minutes. Ranked against everyone's combined numbers from
+  the same leagues. Domestic cups are left out: FotMob has no detailed stats for them.
 - **Archetype:** the player's best skill for their position, named. Needs three scored skills and a best skill above the median, else none.
 - **Home stories:** big-5 players over the minutes bar, each with its own minimum (20 non-penalty shots for a finishing story, 30 shots on target faced for a keeper story, 300 minutes in the last five for a form story).
 - **In form:** last five club games, at least four of them and 270 minutes, and only runs whose latest game is within three weeks of the newest in the data.
