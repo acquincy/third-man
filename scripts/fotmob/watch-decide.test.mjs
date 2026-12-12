@@ -28,11 +28,20 @@ describe('decide', () => {
     expect(decide({ liveAt: LIVE, feeds, runs: [run(3, '2026-12-11T21:30:00Z', 'queued', null)] }).build).toBe(false);
   });
 
-  it('queues another build when FotMob changed again after the running build started', () => {
+  it('starts nothing while any build is queued or running, even if FotMob changed since it started', () => {
+    const feeds = [feed(54, '2026-12-11T21:25:33Z'), feed(53, '2026-12-11T21:35:32Z')];
+    for (const status of ['in_progress', 'queued', 'waiting', 'pending']) {
+      const r = decide({ liveAt: LIVE, feeds, runs: [run(2, '2026-12-11T21:30:00Z', status, null)] });
+      expect(r.build).toBe(false);
+      expect(r.reason).toMatch(/run 2 is/);
+    }
+  });
+
+  it('builds again once the running build has finished and FotMob changed after it started', () => {
     const r = decide({
       liveAt: LIVE,
       feeds: [feed(54, '2026-12-11T21:25:33Z'), feed(53, '2026-12-11T21:35:32Z')],
-      runs: [run(2, '2026-12-11T21:30:00Z', 'in_progress', null)],
+      runs: [run(2, '2026-12-11T21:30:00Z')],
     });
     expect(r.build).toBe(true);
   });
