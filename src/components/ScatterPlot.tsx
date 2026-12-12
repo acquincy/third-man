@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { HALFWAY_STROKE, median } from '../lib/halfway';
-import { Info, Search, X } from 'lucide-react';
+import { Crosshair, Hand, Info, Search, Target, X } from 'lucide-react';
 import { formatShortClubName } from '../lib/clubs';
 import { npGoals, npShots, npxg } from '../lib/stats';
 import type { Player } from '../types/player';
@@ -143,16 +143,19 @@ const PRESET_OPTIONS: SelectOption<ScatterPresetId>[] = [
   {
     value: 'xg_xa',
     label: 'Chances had vs made',
+    icon: <Crosshair className="w-5 h-5" strokeWidth={1.75} />,
     description: 'npxG vs expected assists',
   },
   {
     value: 'shot_quality',
     label: 'Shot quality vs volume',
+    icon: <Target className="w-5 h-5" strokeWidth={1.75} />,
     description: 'npxG per shot vs shots',
   },
   {
     value: 'gk_prevented',
     label: 'Goalkeepers',
+    icon: <Hand className="w-5 h-5" strokeWidth={1.75} />,
     description: 'Goals prevented vs save %',
   },
 ];

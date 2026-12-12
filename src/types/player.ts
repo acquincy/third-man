@@ -198,6 +198,11 @@ export interface PlayerFilterOptions {
   searchQuery?: string;
   /** Which numbers: league (default), the Champions League, or all competitions. */
   scope?: ScopeKind;
+  /**
+   * With scope 'all': League + Champions League combined, which carries every stat, instead of
+   * the all-competitions totals (goals, assists and ratings only).
+   */
+  detailed?: boolean;
 }
 
 export interface FilterMetadata {

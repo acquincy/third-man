@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react';
+import { Hand, Layers, Star, Target, Trophy } from 'lucide-react';
 import { RARITY_CUTS, RARITY_LABEL, type Rarity } from '../lib/stats';
-import { cardFor, roleScoreOf, type SeasonCard } from '../services/playerRepository';
+import { cardFor, roleScoreOf, viewIn, type SeasonCard } from '../services/playerRepository';
 import type { Player } from '../types/player';
 import { InfoPopover } from './InfoPopover';
 import { PlayerCard } from './PlayerCard';
 import { Segmented } from './Segmented';
+import { SelectMenu } from './SelectMenu';
 
 /**
  * The design system on one page, with real players: tokens, type, the season card in every
@@ -49,6 +51,9 @@ interface StyleguideViewProps {
 
 export default function StyleguideView({ players }: StyleguideViewProps) {
   const [choice, setChoice] = useState<'one' | 'two' | 'three'>('one');
+  const [comp, setComp] = useState<'all' | 'league' | 'ucl'>('all');
+  const [chart, setChart] = useState<'shots' | 'keepers'>('shots');
+  const [plain, setPlain] = useState<'a' | 'b'>('a');
 
   // One real card per rarity (the best scorer in each band), plus the edge cases.
   const samples = useMemo(() => {
@@ -66,6 +71,8 @@ export default function StyleguideView({ players }: StyleguideViewProps) {
     const early = players.find((p) => !p.qualified && p.minutes > 200 && p.headshotUrl) ?? null;
     const noPhoto = ranked.find((p) => !p.headshotUrl) ?? null;
     const longName = [...ranked].sort((a, b) => b.lastName.length - a.lastName.length)[0] ?? null;
+    // All competitions: nothing ranked, so raw season figures fill the six slots.
+    const allComps = ranked.map((p) => viewIn(p, 'all')).find((v): v is Player => v !== null) ?? null;
     return {
       byRarity,
       counts,
@@ -74,6 +81,7 @@ export default function StyleguideView({ players }: StyleguideViewProps) {
       early: early ? cardFor(early) : null,
       noPhoto: noPhoto ? cardFor(noPhoto) : null,
       longName: longName ? cardFor(longName) : null,
+      allComps: allComps ? cardFor(allComps) : null,
       tiles: cards.slice(0, 6),
     };
   }, [players]);
@@ -118,7 +126,7 @@ export default function StyleguideView({ players }: StyleguideViewProps) {
 
       <Section
         title="Rarity"
-        note={`From the role score, for players over the minutes bar: Rare from ${RARITY_CUTS.rare}, Elite from ${RARITY_CUTS.elite}, Icon from ${RARITY_CUTS.icon}. Only Icon moves, and it holds still under reduced motion.`}
+        note={`From the role score, for players over the minutes bar: Rare from ${RARITY_CUTS.rare}, Elite from ${RARITY_CUTS.elite}, Icon from ${RARITY_CUTS.icon}. Base is bronze, Rare silver, Elite gold, Icon pearl. The big number is the role score; the six face stats are percentiles among every outfield player (keepers: every keeper). Only Icon moves, and it holds still under reduced motion.`}
       >
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
           {RARITIES.map((r) => {
@@ -139,7 +147,7 @@ export default function StyleguideView({ players }: StyleguideViewProps) {
         </div>
       </Section>
 
-      <Section title="Card back" note="Tap a card to turn it over: radar, three best and two worst stats, last five matches, minutes.">
+      <Section title="Card back" note="Tap a card to turn it over: each face stat with the metrics behind it (percentiles), last five matches, minutes. All competitions shows season figures instead.">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 max-w-[980px]">
           {samples.byRarity.icon && <PlayerCard card={samples.byRarity.icon} flippable flipped />}
           {samples.keeper && <PlayerCard card={samples.keeper} flippable flipped />}
@@ -147,15 +155,15 @@ export default function StyleguideView({ players }: StyleguideViewProps) {
         </div>
       </Section>
 
-      <Section title="Edge cases" note="A goalkeeper, a player under the minutes bar (always Base, no archetype), a player with no photo, and the longest surname in the data.">
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-          {[samples.keeper, samples.early, samples.noPhoto, samples.longName].map((card, i) =>
+      <Section title="Edge cases" note="A goalkeeper, a player under the minutes bar (always Base, no archetype, EARLY overall), a player with no photo, the longest surname in the data, and an all-competitions card (no overall; raw season figures in the six slots).">
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-4 sm:gap-6">
+          {[samples.keeper, samples.early, samples.noPhoto, samples.longName, samples.allComps].map((card, i) =>
             card ? <PlayerCard key={i} card={card} flippable /> : null
           )}
         </div>
       </Section>
 
-      <Section title="Tiles" note="The small card for rails and lists: stub, field and name plate only.">
+      <Section title="Tiles" note="The small card for rails and lists: overall, position, player, name, flag and crest.">
         <div className="flex gap-3 overflow-x-auto pb-2 -mx-1 px-1">
           {samples.tiles.map((card) => (
             <PlayerCard key={card.player.id} card={card} density="tile" className="w-[150px] shrink-0" />
@@ -194,6 +202,56 @@ export default function StyleguideView({ players }: StyleguideViewProps) {
           >
             Secondary
           </button>
+        </div>
+      </Section>
+
+      <Section
+        title="Dropdowns"
+        note="One design for every dropdown: a pill with the chosen option's icon, its label and a chevron, opening a panel of full-width rows with an icon and a check on the chosen row. See docs/dropdown-plan.md."
+      >
+        <div className="flex flex-wrap items-start gap-4">
+          <SelectMenu
+            ariaLabel="Example competition"
+            value={comp}
+            onChange={setComp}
+            className="w-auto"
+            options={[
+              {
+                value: 'all',
+                label: 'All competitions',
+                description: 'League and Champions League combined',
+                icon: <Layers className="w-5 h-5" strokeWidth={1.75} />,
+              },
+              { value: 'league', label: 'League', icon: <Trophy className="w-5 h-5" strokeWidth={1.75} /> },
+              {
+                value: 'ucl',
+                label: 'Champions League',
+                description: 'Disabled example',
+                disabled: true,
+                icon: <Star className="w-5 h-5" strokeWidth={1.75} />,
+              },
+            ]}
+          />
+          <SelectMenu
+            ariaLabel="Example without icons"
+            value={plain}
+            onChange={setPlain}
+            className="w-auto"
+            options={[
+              { value: 'a', label: 'No icons' },
+              { value: 'b', label: 'Still the same pill' },
+            ]}
+          />
+          <SelectMenu
+            ariaLabel="Example chart title"
+            value={chart}
+            onChange={setChart}
+            variant="title"
+            options={[
+              { value: 'shots', label: 'Shot quality vs volume', icon: <Target className="w-5 h-5" strokeWidth={1.75} /> },
+              { value: 'keepers', label: 'Goalkeepers', icon: <Hand className="w-5 h-5" strokeWidth={1.75} /> },
+            ]}
+          />
         </div>
       </Section>
     </div>

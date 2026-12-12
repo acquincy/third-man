@@ -3,6 +3,7 @@ import { emptyStatLine, type CompKey, type StatLine } from '../../lib/stats';
 import type { IndexPayload, PlayerIndexEntry } from '../../types/player';
 import {
   canRankAgainstBig5,
+  combineLines,
   getFilterMetadata,
   getPlayerById,
   getPlayers,
@@ -158,6 +159,47 @@ describe('competition views', () => {
     const { result } = scoreMatchup(all, viewIn(byId(101), 'all')!);
     expect(result.score).toMatchObject({ a: 0, b: 0, draws: 0 });
     expect(result.rounds.every((r) => r.outcome === 'void')).toBe(true);
+  });
+});
+
+describe('league and Champions League combined', () => {
+  const line = (comp: CompKey, part: Partial<StatLine>): StatLine => ({ ...emptyStatLine(comp), ...part }) as StatLine;
+
+  it('adds counts, re-weights rates by attempts and weights the rating by minutes', () => {
+    const merged = combineLines([
+      line('league:47', { minutes: 900, apps: 10, goals: 6, tackles: 9, passWon: 80, passPct: 80, rating: 7 }),
+      line('ucl', { minutes: 300, apps: 4, goals: 2, tackles: 3, passWon: 40, passPct: 50, rating: 8 }),
+    ])!;
+    expect(merged.comp).toBe('combined');
+    expect(merged).toMatchObject({ minutes: 1200, apps: 14, goals: 8, tackles: 12, passWon: 120 });
+    // 80 of 100 and 40 of 80: 120 of 180.
+    expect(merged.passPct).toBeCloseTo(66.67, 1);
+    expect(merged.rating).toBeCloseTo(7.25, 5);
+  });
+
+  it('lets the league rate stand in where the Champions League publishes nothing', () => {
+    const merged = combineLines([
+      line('league:47', { minutes: 900, apps: 10, aerialsWon: 9, aerialPct: 50 }),
+      line('ucl', { minutes: 300, apps: 4, aerialsWon: null, aerialPct: null }),
+    ])!;
+    // 1 per 100 minutes in the league, carried over all 1,200.
+    expect(merged.aerialsWon).toBeCloseTo(12, 5);
+    expect(merged.aerialPct).toBe(50);
+  });
+
+  it('scores all competitions on the combined numbers', () => {
+    const a = viewForKind(byId(104), 'all')!;
+    const b = viewForKind(byId(103), 'all')!;
+    expect(a.comp).toBe('combined');
+    expect(a).toMatchObject({ minutes: 1200, matchesPlayed: 14, minMinutes: 585 });
+    expect(a.line.goals).toBe(8);
+    // Ranked among every Premier League winger's combined numbers.
+    expect(poolFor(a).size).toBe(30);
+    expect(peerLabelFor(a)).toBe('big-5 wingers');
+    const { result } = scoreMatchup(a, b);
+    expect(result.score.a + result.score.b + result.score.draws).toBeGreaterThan(0);
+    // A player without Champions League minutes keeps their league numbers.
+    expect(viewForKind(byId(110), 'all')!.line.minutes).toBe(900);
   });
 });
 

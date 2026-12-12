@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Search, X } from 'lucide-react';
 import { formatShortClubName } from '../lib/clubs';
+import { cardFor } from '../services/playerRepository';
 import type { Player } from '../types/player';
 import { PlayerAvatar } from './PlayerAvatar';
 
@@ -311,6 +312,7 @@ export function CommandSearchModal({
                       {formatShortClubName(player.squad)} · {player.league} · {player.roleGroup}
                     </span>
                     </span>
+                    <OvrChip player={player} />
                   </button>
 
                   {showingRecent && (
@@ -338,5 +340,30 @@ export function CommandSearchModal({
         </div>
       </div>
     </div>
+  );
+}
+
+const RARITY_CHIP: Record<string, string> = {
+  base: 'text-rarity-base border-rarity-base/50',
+  rare: 'text-rarity-rare border-rarity-rare/50',
+  elite: 'text-rarity-elite border-rarity-elite/50',
+  icon: 'text-rarity-icon border-rarity-icon/50',
+};
+
+/** The card's overall in its finish's colour; dimmed for an early read, nothing when unranked. */
+function OvrChip({ player }: { player: Player }) {
+  const card = cardFor(player);
+  if (card.roleScore === null) return null;
+  const early = !player.qualified;
+  return (
+    <span
+      title={early ? 'Overall, early read (under the minutes bar)' : 'Overall (role score)'}
+      aria-label={`Overall ${card.roleScore}${early ? ', early read' : ''}`}
+      className={`shrink-0 inline-flex items-center justify-center min-w-9 h-6 px-1.5 rounded-md border font-score text-body leading-none tabular-nums ${
+        early ? 'text-ink-4 border-line' : RARITY_CHIP[card.rarity]
+      }`}
+    >
+      {card.roleScore}
+    </span>
   );
 }

@@ -21,8 +21,12 @@ export interface PositionProfile {
   note?: string;
 }
 
-/** A competition scope: one domestic league, the Champions League, or every competition. */
-export type CompKey = `league:${number}` | 'ucl' | 'all';
+/**
+ * A competition scope: one domestic league, the Champions League, or every competition.
+ * 'combined' is the league and Champions League lines added together: the scored version of
+ * all competitions that head-to-heads use (cups have no detailed stats).
+ */
+export type CompKey = `league:${number}` | 'ucl' | 'all' | 'combined';
 
 /**
  * One player's numbers in one competition. Counts are season totals; percentages are 0..100.

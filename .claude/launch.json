@@ -45,6 +45,17 @@
         "--base=/third-man/"
       ],
       "port": 4173
+    },
+    {
+      "name": "profile-vs-refresh",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "vite",
+        "C:/Users/emeka/Downloads/third-man/.claude/worktrees/profile-vs-refresh",
+        "--port=3007",
+        "--host=localhost"
+      ],
+      "port": 3007
     }
   ]
 }

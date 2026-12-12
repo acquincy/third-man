@@ -25,6 +25,7 @@ import {
 import {
   canRankAgainstBig5,
   cardFor,
+  combinedViewOf,
   compLabelOf,
   getCompareSuggestions,
   peerLabelFor,
@@ -45,7 +46,10 @@ import { InfoPopover } from './InfoPopover';
 import { PercentileBar, ordinal } from './PercentileBar';
 import { PlayerCard } from './PlayerCard';
 import { CopyLinkButton } from './Poster';
+import { RadarPlot, type RadarAxisPoint } from './RadarPlot';
+import { CompIcon } from './CompIcon';
 import { Segmented } from './Segmented';
+import { SelectMenu } from './SelectMenu';
 import { ShotMap } from './ShotMap';
 import { VsEmblemIcon } from './VsEmblemIcon';
 
@@ -84,12 +88,18 @@ export function ProfileView({
   onComparePlayer,
   onExportCard,
 }: ProfileViewProps) {
-  // Everything below reads the player in the chosen competition.
-  const player = useMemo(() => viewIn(basePlayer, comp) ?? basePlayer, [basePlayer, comp]);
+  // Everything below reads the player in the chosen competition. All competitions reads league
+  // and Champions League combined, which can be ranked (as on VS and the home boards); the raw
+  // match-log totals are the fallback for a player with neither line.
+  const player = useMemo(
+    () => (comp === 'all' ? combinedViewOf(basePlayer) : null) ?? viewIn(basePlayer, comp) ?? basePlayer,
+    [basePlayer, comp]
+  );
+  const combined = player.comp === 'combined';
   const scopeKind = scopeKindOf(player.comp);
-  /** All competitions has goals, assists and ratings only, so nothing there is ranked. */
-  const ranked = scopeKind !== 'all';
-  const minutesWord = scopeKind === 'ucl' ? 'Champions League' : 'league';
+  /** The match-log totals have goals, assists and ratings only, so nothing there is ranked. */
+  const ranked = player.comp !== 'all';
+  const minutesWord = scopeKind === 'ucl' ? 'Champions League' : combined ? 'league and Champions League' : 'league';
 
   // Counts read most naturally as season totals; rankings are always per 90 either way.
   const [mode, setMode] = useState<StatMode>('total');
@@ -197,7 +207,7 @@ export function ProfileView({
   const exportRadarAxes: ProfileRadarAxis[] = useMemo(() => {
     // FotMob publishes fewer Champions League stats; an axis with nothing to plot is dropped.
     const plotted = card.radar.filter((a) => a.pct !== null);
-    const axes = scopeKind === 'ucl' && plotted.length >= 3 ? plotted : card.radar;
+    const axes = scopeKind !== 'league' && plotted.length >= 3 ? plotted : card.radar;
     const topIds = new Set(
       [...plotted]
         .sort((a, b) => (b.pct ?? 0) - (a.pct ?? 0))
@@ -212,6 +222,18 @@ export function ProfileView({
       isTop: topIds.has(a.id),
     }));
   }, [card, scopeKind]);
+
+  const radarPoints: RadarAxisPoint[] = useMemo(
+    () =>
+      exportRadarAxes.map((a, i) => ({
+        id: `${i}-${a.label}`,
+        label: a.label,
+        shortLabel: a.shortLabel,
+        pctA: a.pct,
+        valA: a.value,
+      })),
+    [exportRadarAxes]
+  );
 
   // Share is the primary action; Compare leads to VS with the opponent slot open.
   const actions = (
@@ -253,7 +275,7 @@ export function ProfileView({
   return (
     <section aria-label={`Player Profile for ${player.name}`} className="min-w-0">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-x-8 gap-y-6 items-start min-w-0">
-        {/* The season card: the hero of the page. It turns over to the radar. */}
+        {/* The season card: the hero of the page. It turns over to the stats behind its six numbers. */}
         <div className="lg:col-span-4 lg:sticky lg:top-20 min-w-0">
           <div className="mx-auto w-full max-w-[340px]">
             <PlayerCard card={card} flippable animate from="left" />
@@ -281,15 +303,45 @@ export function ProfileView({
               </div>
 
               <h1 className="font-editorial text-name sm:text-hero text-ink mt-3 break-words">{player.name}</h1>
-              <p className="text-lead text-ink-2 mt-2">
-                {ranked ? `${RARITY_LABEL[card.rarity]} card` : 'Season card'}
+              <div className="mt-2 flex flex-wrap items-center gap-x-1 text-lead text-ink-2 tabular-nums">
+                <span>{ranked ? `${RARITY_LABEL[card.rarity]} card` : 'Season card'}</span>
+                {card.roleScore !== null && (
+                  <>
+                    <span aria-hidden="true" className="text-ink-4"> · </span>
+                    <span className={player.qualified ? 'text-ink font-medium' : 'text-ink-3'}>
+                      {card.roleScore} OVR{!player.qualified && ' (early)'}
+                    </span>
+                  </>
+                )}
                 {card.archetype && (
                   <>
                     <span aria-hidden="true" className="text-ink-4"> · </span>
                     <span className="text-ink font-medium">{card.archetype}</span>
                   </>
                 )}
-              </p>
+                {card.roleScore !== null && (
+                  <InfoPopover title="How the overall works" align="left" className="ml-1">
+                    <p>
+                      The big number on the card is the role score: the player&apos;s average percentile across the
+                      skills a {GROUP_NAME[player.roleGroup].toLowerCase()} is judged on, against {peerLabel}.
+                    </p>
+                    <p>
+                      50 is the median player and 72 is the top 5%, so it reads lower than a video-game rating. The
+                      card&apos;s finish comes from it: Rare from 50, Elite from 62, Icon from 72.
+                    </p>
+                    <p>
+                      The six stats on the card are ranked differently, against every{' '}
+                      {player.roleGroup === 'GK' ? 'goalkeeper' : 'outfield player'} in the competition, so a
+                      striker out-shoots a centre-back. They are for display only and never decide a head-to-head.
+                    </p>
+                    {!player.qualified && (
+                      <p>
+                        Under the minutes bar the overall is an early read and the card stays Base.
+                      </p>
+                    )}
+                  </InfoPopover>
+                )}
+              </div>
 
               {/* The claim: the page's one bright element */}
               {claim ? (
@@ -324,14 +376,20 @@ export function ProfileView({
               {(player.scopes.length > 1 || poolToggle) && (
                 <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
                   {player.scopes.length > 1 && (
-                    <Segmented
+                    <SelectMenu
                       ariaLabel="Competition"
-                      value={player.comp}
+                      value={combined ? 'all' : player.comp}
                       onChange={onSelectComp}
-                      options={player.scopes.map((key) => ({
-                        value: key,
-                        label: key === 'all' ? 'All comps' : compLabelOf(key),
-                      }))}
+                      // All competitions first: it is where a profile opens.
+                      options={[...player.scopes]
+                        .sort((x, y) => Number(y === 'all') - Number(x === 'all'))
+                        .map((key) => ({
+                          value: key,
+                          label: compLabelOf(key),
+                          description: key === 'all' ? 'League and Champions League combined' : undefined,
+                          icon: <CompIcon comp={key} />,
+                        }))}
+                      className="w-auto"
                     />
                   )}
                   {poolToggle && (
@@ -471,11 +529,76 @@ export function ProfileView({
             </section>
           )}
 
+          {/* The six card stats opened up, then the position radar */}
+          {card.faceKind === 'ranked' && (
+            <section aria-label="Attributes" className="bg-surface border border-line rounded-2xl p-5 sm:p-6 min-w-0">
+              <div className="flex items-start justify-between gap-3 pb-4 border-b border-line">
+                <div className="min-w-0">
+                  <h2 className="text-title font-medium text-ink">Attributes</h2>
+                  <p className="text-xs text-ink-3 mt-1">
+                    The card&apos;s six stats, ranked among {card.facePeerLabel}. Display only, never scored
+                  </p>
+                </div>
+                <InfoPopover title="How the card stats work">
+                  <p>
+                    Each of the six is the average percentile of the stats under it, taken skill by skill so a skill
+                    with more stats does not count more. Stats under their minimum sample drop out.
+                  </p>
+                  <p>
+                    They are ranked against every {player.roleGroup === 'GK' ? 'goalkeeper' : 'outfield player'},
+                    not just the player&apos;s position, so they compare across the pitch the way a game card does.
+                    The overall and the strengths above stay within the position.
+                  </p>
+                  {player.roleGroup !== 'GK' && (
+                    <p>FotMob has no speed data, so the first slot is pressing (PRS) rather than pace.</p>
+                  )}
+                </InfoPopover>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3 gap-x-8 gap-y-5 pt-4">
+                {card.face.map((f) => (
+                  <div key={f.id} className="min-w-0">
+                    <h3 className="flex items-baseline justify-between gap-3">
+                      <span className="min-w-0 truncate">
+                        <span className="font-editorial text-figure text-ink">{f.label}</span>
+                        <span className="ml-2 text-xs text-ink-3">{f.name}</span>
+                      </span>
+                      <span className="font-editorial text-figure text-ink tabular-nums">{f.value}</span>
+                    </h3>
+                    {f.details.length > 0 ? (
+                      <ul className="mt-1 divide-y divide-line-soft">
+                        {f.details.map((s) => (
+                          <StandingRow key={s.id} stat={s} />
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="mt-2 text-xs text-ink-4">No data in this competition.</p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {ranked && radarPoints.length >= 3 && (
+            <section aria-label="Position profile" className="bg-surface border border-line rounded-2xl p-4 sm:p-6 min-w-0">
+              <div className="pb-3 border-b border-line mb-3 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <h2 className="text-title font-medium text-ink">Position profile</h2>
+                  <p className="text-xs text-ink-3 mt-1">Percentiles among {peerLabel}, on per-90 rates</p>
+                </div>
+              </div>
+              <div className="mx-auto max-w-[420px]">
+                <RadarPlot points={radarPoints} nameA={player.lastName} showLegend={false} />
+              </div>
+            </section>
+          )}
+
           {/* Form: recent matches from the match log */}
           <FormStrip player={player} />
 
           {/* Where the shots came from */}
-          {ranked && player.roleGroup !== 'GK' && <ShotMap player={player} />}
+          {ranked && player.roleGroup !== 'GK' && <ShotMap player={combined ? basePlayer : player} />}
 
           {/* Full stats: every number, closed until asked for */}
           <section aria-label="Full stats" className="bg-surface border border-line rounded-2xl overflow-hidden min-w-0">
