@@ -344,7 +344,7 @@ export function SelectMenu<T extends string>({
                     <span className="flex-1 min-w-0">
                       <span className="block text-body leading-snug text-ink">{option.label}</span>
                       {option.description && (
-                        <span className="block text-meta text-ink-4 leading-snug mt-0.5">
+                        <span className="block text-meta text-ink-3 leading-snug mt-0.5">
                           {option.description}
                         </span>
                       )}

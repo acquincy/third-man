@@ -454,7 +454,7 @@ export default function App() {
         ) : error || !metadata ? (
           <div className="panel p-8 text-center max-w-lg mx-auto my-12">
             <h2 className="section-title section-title-sm">Dataset unavailable</h2>
-            <p className="text-xs text-ink-3 mt-2">{error || 'Unable to load the season data.'}</p>
+            <p className="text-body text-ink-3 mt-2">{error || 'Unable to load the season data.'}</p>
           </div>
         ) : (
           <>
@@ -509,7 +509,7 @@ export default function App() {
       </main>
 
       {/* Quiet Editorial Footer */}
-      <footer className="border-t border-line pt-4 pb-[calc(5.25rem+max(1rem,env(safe-area-inset-bottom)))] lg:pb-6 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:px-6 text-xs text-ink-4">
+      <footer className="border-t border-line pt-4 pb-[calc(5.25rem+max(1rem,env(safe-area-inset-bottom)))] lg:pb-6 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:px-6 text-meta text-ink-3">
         <div className="max-w-[1360px] mx-auto flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-x-8 gap-y-1.5">
           <span className="shrink-0">Third Man · 2026/27 season</span>
           <p className="max-w-[640px] sm:text-right">

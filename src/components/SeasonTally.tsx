@@ -137,7 +137,7 @@ export function SeasonTally({ player, comp, onSelectComp, accent }: SeasonTallyP
                 className="btn btn-ghost btn-sm"
               >
                 By competition
-                <span className="hidden sm:inline tabular-nums text-ink-4">{rows.length}</span>
+                <span className="hidden sm:inline tabular-nums text-ink-3">{rows.length}</span>
                 {open ? <ChevronUpIcon /> : <ChevronDownIcon />}
               </button>
             )}
@@ -153,11 +153,11 @@ export function SeasonTally({ player, comp, onSelectComp, accent }: SeasonTallyP
         <dl className="mt-3 grid grid-cols-4 gap-2">
           {figures.map(({ label, value, Icon }) => (
             <div key={label} className="min-w-0 flex flex-col-reverse">
-              <dt className="pf-label mt-1.5 text-meta text-ink-3">
+              <dt className="section-kicker pf-label mt-1.5">
                 <Icon className="hidden sm:block" />
                 <span className="truncate">{label}</span>
               </dt>
-              <dd className="font-editorial text-figure text-ink leading-none tabular-nums">{n(value)}</dd>
+              <dd className="pf-total">{n(value)}</dd>
             </div>
           ))}
         </dl>
@@ -167,7 +167,7 @@ export function SeasonTally({ player, comp, onSelectComp, accent }: SeasonTallyP
         <div id="tally-by-competition" className="border-t border-line-soft pb-1.5">
           <div
             aria-hidden="true"
-            className="grid grid-cols-[minmax(0,1fr)_2.5rem_1.25rem_1.25rem_2.75rem] sm:grid-cols-[minmax(0,1fr)_2.5rem_2rem_2rem_3.25rem] gap-2 px-3 sm:px-4 pt-2.5 pb-1 text-meta text-ink-4"
+            className="grid pf-tally-grid section-kicker pt-2.5 pb-1"
           >
             <span>Competition</span>
             <span className="text-right">Games</span>
@@ -182,7 +182,7 @@ export function SeasonTally({ player, comp, onSelectComp, accent }: SeasonTallyP
               const cells = (
                 <>
                   <span className="min-w-0 flex items-center gap-2">
-                    <Icon size={15} className="shrink-0 text-ink-4" />
+                    <Icon size={15} className="shrink-0 text-ink-3" />
                     <span className="truncate text-ink">{row.name}</span>
                     {shown && (
                       <span
@@ -199,14 +199,14 @@ export function SeasonTally({ player, comp, onSelectComp, accent }: SeasonTallyP
                       </span>
                     )}
                   </span>
-                  <span className="text-right text-ink-2">{row.apps}</span>
-                  <span className="text-right font-semibold text-ink">{row.goals}</span>
-                  <span className="text-right font-semibold text-ink">{row.assists}</span>
-                  <span className="text-right text-ink-3">{n(row.minutes)}</span>
+                  <span className="text-right">{row.apps}</span>
+                  <span className="text-right pf-fig">{row.goals}</span>
+                  <span className="text-right pf-fig">{row.assists}</span>
+                  <span className="text-right">{n(row.minutes)}</span>
                 </>
               );
               const grid =
-                'w-full grid grid-cols-[minmax(0,1fr)_2.5rem_1.25rem_1.25rem_2.75rem] sm:grid-cols-[minmax(0,1fr)_2.5rem_2rem_2rem_3.25rem] items-center gap-2 px-3 sm:px-4 py-2 text-xs tabular-nums text-left';
+                'pf-tally-grid w-full py-2 text-body text-ink-3 tabular-nums text-left';
               return (
                 <li key={row.id}>
                   {row.comp ? (

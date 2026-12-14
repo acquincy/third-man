@@ -1,4 +1,4 @@
-/* Foundation: buttons, tabs, panels, headings and chips. One owner; page-level rules go in the per-area files. */
+/* Foundation: buttons, tabs, panels, headings, type roles and chips. One owner; page-level rules go in the per-area files. */
 
 /* Everything here sits in the components layer, so any Tailwind utility on the
    same element still wins (`class="btn btn-primary w-full"` works as expected).
@@ -417,6 +417,79 @@
   .section-title-sm {
     font-size: clamp(1rem, 0.9423rem + 0.2564vw, 1.25rem); /* 16 → 20px */
     line-height: 1.15;
+  }
+
+  /* ---- Type roles ------------------------------------------------------- */
+
+  /* The same kind of text looks the same on every page. Size is never set here
+     except for the hero: a figure takes its size from the row it sits in, with
+     a type-scale utility (text-meta, text-body, text-lead). */
+
+  /* A data figure: Inter, semibold, tabular, ink. */
+  .fig {
+    font-family: var(--font-sans);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums lining-nums;
+    color: var(--color-ink);
+  }
+
+  /* A figure that is context for another one (the sample, the side that trails): regular, muted. */
+  .fig-quiet {
+    font-family: var(--font-sans);
+    font-weight: 400;
+    font-variant-numeric: tabular-nums lining-nums;
+    color: var(--color-ink-3);
+  }
+
+  /* The one number a block is about (a total, the leader's value): display face. One per block. */
+  .fig-hero {
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: var(--text-figure);
+    line-height: 1;
+    letter-spacing: 0.012em;
+    font-variant-numeric: tabular-nums lining-nums;
+    color: var(--color-ink);
+  }
+  /* The hero inside a row of ordinary figures (the first row of a board). */
+  .fig-hero-sm {
+    font-size: var(--text-title);
+  }
+
+  /* The unit or suffix beside or under a figure ("min", "per 90"). */
+  .fig-unit {
+    font-family: var(--font-sans);
+    font-size: var(--text-meta);
+    line-height: var(--text-meta--line-height);
+    font-weight: 500;
+    letter-spacing: 0;
+    color: var(--color-ink-3);
+  }
+
+  /* A leading + or − (U+2212, never a hyphen), set apart so the digits stay in one column. */
+  .fig-sign {
+    margin-right: 1px;
+    font-size: 0.75em;
+    font-weight: 500;
+  }
+  .fig-sign-up {
+    color: var(--color-rise);
+  }
+  .fig-sign-down {
+    color: var(--color-low);
+  }
+
+  /* Lettering inside a chart (ticks, axis titles, keys): the one size under the scale, muted.
+     Works on HTML and on SVG text. */
+  .chart-text {
+    font-family: var(--font-sans);
+    font-size: 0.6875rem;
+    line-height: 1rem;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    font-variant-numeric: tabular-nums lining-nums;
+    color: var(--color-ink-3);
+    fill: currentColor;
   }
 
   /* ---- Chips ------------------------------------------------------------ */

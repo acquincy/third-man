@@ -164,8 +164,8 @@ export function IndexView({
         </div>
         <div className="home-progress">
           <div className="flex items-center justify-between gap-3">
-            <span className="label-quiet text-ink-4">Season progress</span>
-            <span className="text-meta tabular-nums text-ink-3">{pct}%</span>
+            <span className="section-kicker">Season progress</span>
+            <span className="fig text-body">{pct}%</span>
           </div>
           <div
             role="progressbar"

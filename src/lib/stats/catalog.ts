@@ -518,9 +518,9 @@ const METRICS: MetricDef[] = [
   }),
   {
     id: 'rating',
-    label: 'FotMob rating',
+    label: 'Match rating',
     short: 'Rating',
-    description: 'Average FotMob match rating',
+    description: 'Average match rating',
     skill: 'scoring',
     kind: 'rate',
     displayOnly: true,

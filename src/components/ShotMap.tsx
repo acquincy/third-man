@@ -99,7 +99,7 @@ export function ShotMap({ player }: ShotMapProps) {
         ].map(([label, value]) => (
           <div key={label} className="min-w-0 flex flex-col-reverse">
             <dt className="mt-1 text-meta text-ink-3 truncate">{label}</dt>
-            <dd className="font-editorial text-figure text-ink">{value}</dd>
+            <dd className="fig-hero">{value}</dd>
           </div>
         ))}
       </dl>

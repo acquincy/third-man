@@ -52,7 +52,8 @@ const TOP_N = 10;
 const outfield = (players: Player[]) => players.filter((p) => p.roleGroup !== 'GK');
 const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
 const one = (n: number) => n.toFixed(1);
-const signed = (n: number) => `${n > 0 ? '+' : ''}${n.toFixed(1)}`;
+/** A true minus (U+2212), never a hyphen. */
+const signed = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toFixed(1)}`;
 const plural = (n: number, word: string) => `${fmt(n)} ${word}${n === 1 ? '' : 's'}`;
 
 function rank(rows: RaceRow[]): RaceRow[] {
@@ -402,7 +403,7 @@ export function RaceChart({ chart, players, onOpenProfile, loading = false }: Ra
         </div>
 
         {def.legend && (
-          <div className="race-legend" aria-hidden="true">
+          <div className="chart-text race-legend" aria-hidden="true">
             {def.legend.map((name, i) => (
               <span key={name} className="inline-flex items-center gap-1.5">
                 <span className={`race-legend-key ${PART_CLASS[i]}`} />
@@ -414,7 +415,7 @@ export function RaceChart({ chart, players, onOpenProfile, loading = false }: Ra
       </div>
 
       {loading ? (
-        <div className="px-4 sm:px-6 py-16 text-center text-meta text-ink-4">Loading players…</div>
+        <div className="px-4 sm:px-6 py-16 text-center text-body text-ink-3">Loading players…</div>
       ) : rows.length === 0 ? (
         <div className="px-4 sm:px-6 py-16 text-center text-body text-ink-3">
           No players with the current filters
@@ -449,7 +450,7 @@ export function RaceChart({ chart, players, onOpenProfile, loading = false }: Ra
                     <span className="block text-body font-semibold leading-tight text-ink group-hover:text-white truncate">
                       {row.player.name}
                     </span>
-                    <span className="flex items-center gap-1 text-meta text-ink-4 mt-0.5 min-w-0">
+                    <span className="flex items-center gap-1 text-meta text-ink-3 mt-0.5 min-w-0">
                       <ClubBadge squad={row.player.squad} size={11} />
                       <span className="truncate">{formatShortClubName(row.player.squad)}</span>
                     </span>
@@ -470,9 +471,9 @@ export function RaceChart({ chart, players, onOpenProfile, loading = false }: Ra
                   </div>
                 </div>
 
-                <span className="race-value">
+                <span className={`race-value ${index === 0 ? 'fig-hero fig-hero-sm' : 'fig text-body sm:text-lead'}`}>
                   {sign && (
-                    <span className={`race-sign ${sign === '+' ? 'race-sign-up' : 'race-sign-down'}`}>
+                    <span className={`fig-sign ${sign === '+' ? 'fig-sign-up' : 'fig-sign-down'}`}>
                       {sign}
                     </span>
                   )}
@@ -502,11 +503,11 @@ export function RaceChart({ chart, players, onOpenProfile, loading = false }: Ra
               </div>
             </div>
           </div>
-          <div className="mt-2 pt-2 border-t border-line grid grid-cols-3 gap-2 text-meta tabular-nums">
+          <div className="mt-2 pt-2 border-t border-line grid grid-cols-3 gap-2 text-meta">
             {hoveredRow.stats.map((stat, i) => (
               <div key={stat.label} className={i === 2 ? 'text-right' : undefined}>
-                <div className="text-ink-4">{stat.label}</div>
-                <div className={i === 2 ? 'text-ink-3' : 'text-ink font-medium'}>{stat.value}</div>
+                <div className="text-ink-3">{stat.label}</div>
+                <div className={i === 2 ? 'fig-quiet' : 'fig'}>{stat.value}</div>
               </div>
             ))}
           </div>

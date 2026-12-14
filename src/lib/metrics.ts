@@ -165,7 +165,7 @@ const DISCIPLINE: StatSection = {
 const OVERALL: StatSection = {
   id: 'overall',
   title: 'Match rating',
-  about: "FotMob's match rating: a 0 to 10 score built from everything a player does in a game, averaged over the games played.",
+  about: "A 0 to 10 score built from everything a player does in a game, averaged over the games played.",
   metricIds: ['rating'],
 };
 
@@ -257,7 +257,7 @@ const HOW_COUNTED: Record<string, string> = {
   finishing: 'Non-penalty goals minus non-penalty xG: above zero means scoring more than the chances were worth',
   savePct: 'Share of shots on target saved (minimum 30 faced)',
   goalsPrevented: 'Expected goals on target faced minus goals let in',
-  rating: 'Average FotMob match rating, 0 to 10',
+  rating: 'Average match rating, 0 to 10',
 };
 
 /** How a stat is counted, in plain words. */

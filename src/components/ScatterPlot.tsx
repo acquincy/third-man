@@ -889,7 +889,7 @@ export function ScatterPlot({
       <div className="panel-sunken scatter-well">
       <div ref={containerRef} className="relative w-full select-none">
         {loading ? (
-          <div className="h-[360px] sm:h-[460px] flex items-center justify-center text-meta text-ink-4">
+          <div className="h-[360px] sm:h-[460px] flex items-center justify-center text-body text-ink-3">
             Loading season plot…
           </div>
         ) : points.length === 0 ? (
@@ -932,7 +932,7 @@ export function ScatterPlot({
                       strokeWidth={1}
                     />
                   )}
-                  <text x={margin.left - 8} y={y + 4} textAnchor="end" className="scatter-text">
+                  <text x={margin.left - 8} y={y + 4} textAnchor="end" className="chart-text">
                     {config.yIsPercent ? `${tick}%` : formatTick(tick, yStep)}
                   </text>
                 </g>
@@ -948,7 +948,7 @@ export function ScatterPlot({
                   x={x}
                   y={margin.top + plotH + 16}
                   textAnchor="middle"
-                  className="scatter-text"
+                  className="chart-text"
                 >
                   {formatTick(tick, xStep)}
                 </text>
@@ -968,12 +968,12 @@ export function ScatterPlot({
               x={margin.left + plotW}
               y={size.height - 8}
               textAnchor="end"
-              className="scatter-text"
+              className="chart-text"
               aria-hidden="true"
             >
               {config.xLabel} →
             </text>
-            <text x={isMobile ? 4 : 10} y={margin.top - 14} className="scatter-text" aria-hidden="true">
+            <text x={isMobile ? 4 : 10} y={margin.top - 14} className="chart-text" aria-hidden="true">
               ↑ {config.yLabel}
             </text>
 
@@ -1110,22 +1110,22 @@ export function ScatterPlot({
             {(() => {
               const third = config.thirdStat(hoveredPoint.player);
               return (
-                <div className="mt-2 pt-2 border-t border-line grid grid-cols-3 gap-2 text-meta tabular-nums">
+                <div className="mt-2 pt-2 border-t border-line grid grid-cols-3 gap-2 text-meta">
                   <div>
-                    <div className="text-ink-4">{config.xShort}</div>
-                    <div className="text-ink font-medium">
+                    <div className="text-ink-3">{config.xShort}</div>
+                    <div className="fig">
                       {formatStatVal(hoveredPoint.rawX, false, config.xDecimals)}
                     </div>
                   </div>
                   <div>
-                    <div className="text-ink-4">{config.yShort}</div>
-                    <div className="text-ink font-medium">
+                    <div className="text-ink-3">{config.yShort}</div>
+                    <div className="fig">
                       {formatStatVal(hoveredPoint.rawY, config.yIsPercent, config.yDecimals)}
                     </div>
                   </div>
                   <div className="text-right">
-                    <div className="text-ink-4">{third.label}</div>
-                    <div className="text-ink-3">{third.value}</div>
+                    <div className="text-ink-3">{third.label}</div>
+                    <div className="fig-quiet">{third.value}</div>
                   </div>
                 </div>
               );

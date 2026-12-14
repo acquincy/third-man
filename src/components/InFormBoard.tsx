@@ -23,7 +23,7 @@ interface ActiveCard {
 
 const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const rate = (n: number) => n.toFixed(2);
-const whole = (n: number) => n.toLocaleString('en-GB');
+const whole = (n: number) => n.toLocaleString('en-US');
 const decimal = (n: number | null, digits = 1) => (n === null ? '–' : n.toFixed(digits));
 const signed = (n: number) => `${n < 0 ? '−' : '+'}${Math.abs(n).toFixed(2)}`;
 /** A change this small prints as 0.00, so it is neither a rise nor a dip. */
@@ -77,7 +77,7 @@ function Stat({ icon: StatIcon, label, value }: { icon: IconComponent; label: st
         <StatIcon size={13} />
         {label}
       </dt>
-      <dd>{value}</dd>
+      <dd className="fig">{value}</dd>
     </div>
   );
 }
@@ -157,7 +157,7 @@ function FormCard({
 
       {line && (
         <>
-          <p className="inform-card-label">Season · {player.compLabel}</p>
+          <p className="section-kicker inform-card-label">Season · {player.compLabel}</p>
           <dl className="inform-stats">
             <Stat icon={statIcons.games} label="Games" value={whole(line.apps)} />
             <Stat icon={statIcons.minutes} label="Minutes" value={whole(line.minutes)} />
@@ -171,7 +171,7 @@ function FormCard({
         </>
       )}
 
-      <p className="inform-card-label">Form · club matches</p>
+      <p className="section-kicker inform-card-label">Form · club matches</p>
       <table className="inform-window">
         <thead>
           <tr>
@@ -371,7 +371,10 @@ export function InFormBoard({ board, onOpenProfile }: InFormBoardProps) {
                   <span className="inform-track">
                     <span className="inform-bar" />
                     {notch && <span className="inform-notch" data-side={notch} />}
-                    <span className="inform-value" data-inside={share >= VALUE_INSIDE || undefined}>
+                    <span
+                      className={`inform-value ${index === 0 ? 'fig-hero fig-hero-sm' : 'fig text-body sm:text-lead'}`}
+                      data-inside={share >= VALUE_INSIDE || undefined}
+                    >
                       {rate(per90)}
                     </span>
                   </span>
@@ -381,7 +384,7 @@ export function InFormBoard({ board, onOpenProfile }: InFormBoardProps) {
           })}
         </ol>
 
-        <div className="inform-axis" aria-hidden="true">
+        <div className="chart-text inform-axis" aria-hidden="true">
           <span className="inform-unit">G+A per 90</span>
           <div className="inform-axis-scale">
             {ticks.map((t) => (

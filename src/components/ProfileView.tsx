@@ -149,7 +149,7 @@ function StandingRow({ stat }: { stat: CardStat }) {
         <span className="min-w-0 truncate text-ink-2">{stat.label}</span>
         <span className="shrink-0 text-ink-3">
           {stat.value}
-          <span className="ml-2 font-semibold text-ink">{stat.pct !== null ? ordinal(stat.pct) : '–'}</span>
+          <span className="ml-2 pf-fig">{stat.pct !== null ? ordinal(stat.pct) : '–'}</span>
         </span>
       </div>
       <PercentileBar pct={stat.pct} className="mt-2" />
@@ -175,7 +175,7 @@ function CopyLink() {
       onClick={copy}
       aria-label="Copy link"
       title={copied ? 'Link copied' : 'Copy link'}
-      className="btn btn-secondary btn-icon"
+      className="btn btn-secondary btn-lg btn-icon"
     >
       {copied ? <CheckIcon className="text-signal" /> : <LinkIcon />}
       <span aria-live="polite" className="sr-only">
@@ -353,7 +353,7 @@ export function ProfileView({
       ? (player.minMinutes / minutes.totalPossible) * 100
       : null;
 
-  // Share is the primary action; Compare leads to VS with the opponent slot open.
+  // Compare is the hero action and leads to VS with the opponent slot open; Share and the link sit beside it.
   const actions = (
     <>
       {ranked && (
@@ -371,15 +371,16 @@ export function ProfileView({
           }}
           aria-label="Share card"
           title="Share card"
-          className="btn btn-primary btn-icon"
+          className="btn btn-secondary btn-lg"
         >
           <ShareIcon />
+          <span>Share</span>
         </button>
       )}
 
-      <button type="button" onClick={() => onComparePlayer(player)} className="btn btn-secondary flex-1">
-        <span aria-hidden="true" className="inline-flex shrink-0">
-          <VsEmblemIcon width={26} height={15} />
+      <button type="button" onClick={() => onComparePlayer(player)} className="btn btn-signal btn-lg pf-vs">
+        <span aria-hidden="true" className="pf-vs-mark">
+          <VsEmblemIcon />
         </span>
         <span>Compare</span>
       </button>
@@ -395,7 +396,7 @@ export function ProfileView({
         <div className="lg:col-span-4 lg:sticky lg:top-20 min-w-0">
           <div className="mx-auto w-full max-w-[340px]">
             <PlayerCard card={card} flippable animate from="left" />
-            <div className="mt-5 flex items-center gap-2.5">{actions}</div>
+            <div className="pf-actions">{actions}</div>
           </div>
         </div>
 
@@ -404,18 +405,25 @@ export function ProfileView({
           <header className="panel min-w-0">
             <div className="panel-pad">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-body text-ink-3 tabular-nums">
-                <span className="inline-flex items-center gap-1.5 text-ink font-semibold">
+                <span className="inline-flex items-center gap-1.5 pf-fig">
                   <ClubBadge squad={player.squad} size={16} />
                   {formatShortClubName(player.squad)}
                 </span>
-                <span aria-hidden="true" className="text-ink-4">·</span>
+                <span aria-hidden="true" className="pf-sep">·</span>
                 <span>{player.league}</span>
-                <span aria-hidden="true" className="text-ink-4">·</span>
-                <span>
-                  {player.pos.label || GROUP_NAME[player.roleGroup]}
-                  {player.age !== null && ` · ${player.age}`}
-                  {` · ${player.nationCode}`}
-                </span>
+                <span aria-hidden="true" className="pf-sep">·</span>
+                <span>{player.pos.label || GROUP_NAME[player.roleGroup]}</span>
+                {player.age !== null && (
+                  <>
+                    <span aria-hidden="true" className="pf-sep">·</span>
+                    <span>
+                      <span className="sr-only">Age </span>
+                      {player.age}
+                    </span>
+                  </>
+                )}
+                <span aria-hidden="true" className="pf-sep">·</span>
+                <span>{player.nationCode}</span>
               </div>
 
               <h1 className="font-editorial text-name sm:text-hero text-ink mt-3 break-words">{player.name}</h1>
@@ -467,7 +475,7 @@ export function ProfileView({
                   )}
                   {poolToggle && (
                     <div className="flex items-center gap-2.5">
-                      <span className="text-xs text-ink-3">Ranked against</span>
+                      <span className="section-kicker">Ranked against</span>
                       <Segmented
                         ariaLabel="Ranked against"
                         value={poolChoice}
@@ -484,43 +492,53 @@ export function ProfileView({
               )}
 
               {/* The sample behind every number on the page */}
-              <div className="mt-5">
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-body text-ink-2 tabular-nums">
-                  <span className="text-ink-3">{player.compLabel}</span>
-                  <span>
-                    <span className="text-ink font-semibold">{num(player.minutes)}</span>
-                    {ranked ? ` / ${num(minutes.totalPossible)} min` : ' min'}
+              <div className="pf-sample mt-5">
+                <div className="pf-sample-head">
+                  <span className="pf-sample-label">
+                    <span className="section-kicker truncate">{player.compLabel}</span>
+                    {ranked && (
+                      <InfoPopover title="The minutes bar" align="left">
+                        <p>
+                          Minutes played out of the minutes {formatShortClubName(player.squad)} have played in
+                          this competition.
+                        </p>
+                        <p>
+                          A ranking needs {num(player.minMinutes)} {minutesWord} minutes
+                          {barTick !== null && ', the upright mark on the bar'}. Below it the numbers are shown
+                          from a small sample and the card stays Base.
+                        </p>
+                      </InfoPopover>
+                    )}
                   </span>
-                  <span aria-hidden="true" className="text-ink-4">·</span>
-                  <span>
-                    <span className="text-ink font-semibold">{player.matchesPlayed}</span>{' '}
-                    {player.matchesPlayed === 1 ? 'game' : 'games'}
+                  <span className="pf-sample-figs">
+                    <span>
+                      <span className="pf-fig">{num(player.minutes)}</span>
+                      {ranked && (
+                        <>
+                          <span className="pf-sep"> / </span>
+                          <span className="pf-fig">{num(minutes.totalPossible)}</span>
+                        </>
+                      )}{' '}
+                      min
+                    </span>
+                    <span aria-hidden="true" className="pf-sep">·</span>
+                    <span>
+                      <span className="pf-fig">{player.matchesPlayed}</span>{' '}
+                      {player.matchesPlayed === 1 ? 'game' : 'games'}
+                    </span>
                   </span>
-                  {ranked && (
-                    <InfoPopover title="The minutes bar" align="left">
-                      <p>
-                        Minutes played out of the minutes {formatShortClubName(player.squad)} have played in
-                        this competition.
-                      </p>
-                      <p>
-                        A ranking needs {num(player.minMinutes)} {minutesWord} minutes
-                        {barTick !== null && ', the dashed mark on the bar'}. Below it the numbers are shown
-                        from a small sample and the card stays Base.
-                      </p>
-                    </InfoPopover>
-                  )}
                 </div>
                 {/* The club's possible minutes are only known per competition */}
                 {ranked && (
                   <div
                     role="img"
                     aria-label={`${num(player.minutes)} of ${num(minutes.totalPossible)} possible minutes; rankings start at ${num(player.minMinutes)}`}
-                    className="pf-minutes mt-1.5"
+                    className="pf-minutes"
                   >
-                    <div className="pf-track">
-                      <div className="pf-fill left-0" style={{ width: `${minutes.fillPct}%` }} />
+                    <div className="pf-minutes-bed">
+                      <div className="pf-minutes-bar" style={{ width: `${minutes.fillPct}%` }} />
+                      {barTick !== null && <span className="pf-minutes-tick" style={{ left: `${barTick}%` }} />}
                     </div>
-                    {barTick !== null && <span className="pf-minutes-tick" style={{ left: `${barTick}%` }} />}
                   </div>
                 )}
               </div>
@@ -532,7 +550,7 @@ export function ProfileView({
                 <div key={label} className="pf-band-cell flex flex-col">
                   <Icon className="pf-band-icon" />
                   <dd className="pf-band-value order-1">{value}</dd>
-                  <dt className="pf-band-label order-2 line-clamp-2">{label}</dt>
+                  <dt className="section-kicker pf-band-label order-2 line-clamp-3">{label}</dt>
                 </div>
               ))}
             </dl>
@@ -575,7 +593,7 @@ export function ProfileView({
                             <span className="truncate">{s.name}</span>
                           </span>
                           <PercentileBar pct={s.pct} />
-                          <span className="text-right font-semibold text-ink">{s.pct}</span>
+                          <span className="text-right pf-fig">{s.pct}</span>
                         </li>
                       );
                     })}
@@ -642,9 +660,9 @@ export function ProfileView({
                     <h3 className="flex items-baseline justify-between gap-3 pb-1 border-b border-line">
                       <span className="min-w-0 truncate">
                         <span className="font-editorial text-title text-ink">{f.label}</span>
-                        <span className="ml-2 text-xs text-ink-3">{f.name}</span>
+                        <span className="ml-2 text-meta text-ink-3">{f.name}</span>
                       </span>
-                      <span className="font-editorial text-figure text-ink tabular-nums">{f.value}</span>
+                      <span className="pf-total">{f.value}</span>
                     </h3>
                     {f.details.length > 0 ? (
                       <ul className="divide-y divide-line-soft">
@@ -653,7 +671,7 @@ export function ProfileView({
                         ))}
                       </ul>
                     ) : (
-                      <p className="mt-2 text-xs text-ink-4">No data</p>
+                      <p className="mt-2 text-meta text-ink-3">No data</p>
                     )}
                   </div>
                 ))}
@@ -752,7 +770,7 @@ export function ProfileView({
                             <dl className="space-y-2">
                               {cat.rows.map((ev) => (
                                 <div key={ev.metric.id}>
-                                  <dt className="font-medium text-ink">{metricLabel(ev.metric, mode)}</dt>
+                                  <dt className="pf-fig">{metricLabel(ev.metric, mode)}</dt>
                                   <dd>{howCounted(ev.metric)}</dd>
                                 </div>
                               ))}
@@ -766,7 +784,7 @@ export function ProfileView({
                               className="py-2 flex items-baseline justify-between gap-4 text-body tabular-nums"
                             >
                               <dt className="min-w-0 text-ink-2">{metricLabel(ev.metric, mode)}</dt>
-                              <dd className="shrink-0 font-editorial text-title text-ink">{ev.formattedValue}</dd>
+                              <dd className="shrink-0 pf-fig">{ev.formattedValue}</dd>
                             </div>
                           ))}
                         </dl>

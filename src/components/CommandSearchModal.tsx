@@ -298,7 +298,7 @@ export function CommandSearchModal({
                   >
                     <PlayerAvatar player={player} size={36} />
                     <span className="min-w-0 flex-1">
-                      <span className="block text-body font-medium text-ink truncate">
+                      <span className="block text-body font-semibold text-ink truncate">
                         {player.name}
                       </span>
                       <span className="search-meta">
@@ -335,7 +335,7 @@ export function CommandSearchModal({
         </div>
 
         {/* Hide keyboard hints on touch devices */}
-        <div className="hidden [@media(hover:hover)_and_(pointer:fine)]:flex shrink-0 items-center justify-between pl-5 pr-4 py-2.5 border-t border-line bg-sunken text-xs text-ink-4">
+        <div className="hidden [@media(hover:hover)_and_(pointer:fine)]:flex shrink-0 items-center justify-between pl-5 pr-4 py-2.5 border-t border-line bg-sunken text-meta text-ink-3">
           <span className="inline-flex items-center gap-2">
             <kbd className="kbd">Enter</kbd>
             Open profile

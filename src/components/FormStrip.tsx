@@ -17,7 +17,7 @@ function resultOf(m: MatchLogEntry): { letter: 'W' | 'D' | 'L'; score: string } 
 }
 
 function ratingClass(rating: number | null): string {
-  if (rating === null) return 'text-ink-4';
+  if (rating === null) return 'text-ink-3';
   if (rating >= 8) return 'text-signal';
   if (rating >= 7) return 'text-ink';
   if (rating >= 6) return 'text-ink-2';
@@ -121,13 +121,13 @@ export function FormStrip({ player }: FormStripProps) {
               The figures above the table add up the last {SHORT_FORM} matches. The signed number is the
               average rating over those matches against the player&apos;s league season average.
             </p>
-            <p>Ratings are FotMob match ratings, 0 to 10.</p>
+            <p>Match ratings run from 0 to 10.</p>
           </InfoPopover>
         </div>
       </div>
 
       {failed ? (
-        <p className="pt-4 text-xs text-ink-3">The match log could not be loaded.</p>
+        <p className="pt-4 text-body text-ink-3">The match log could not be loaded.</p>
       ) : log === null ? (
         <div className="pt-4 space-y-3" role="status" aria-label="Loading form">
           {[0, 1, 2, 3, 4].map((i) => (
@@ -135,25 +135,25 @@ export function FormStrip({ player }: FormStripProps) {
           ))}
         </div>
       ) : matches.length === 0 ? (
-        <p className="pt-4 text-xs text-ink-3">No matches played yet this season.</p>
+        <p className="pt-4 text-body text-ink-3">No matches played yet this season.</p>
       ) : (
         <>
           {/* The last five, added up */}
           <dl className="mt-4 flex flex-wrap items-end gap-x-8 gap-y-3 tabular-nums">
             <div className="flex flex-col-reverse">
               <dt className="mt-1 text-meta text-ink-3">{form.matches === 1 ? 'Match' : 'Matches'}</dt>
-              <dd className="font-editorial text-figure text-ink-3">{form.matches}</dd>
+              <dd className="fig-hero text-ink-3">{form.matches}</dd>
             </div>
             {figures.map((f) => (
               <div key={f.label} className="flex flex-col-reverse">
                 <dt className="mt-1 text-meta text-ink-3">{f.label}</dt>
-                <dd className="font-editorial text-figure text-ink">{f.value}</dd>
+                <dd className="fig-hero">{f.value}</dd>
               </div>
             ))}
             {delta !== null && Math.abs(delta) >= 0.05 && (
               <div className="flex flex-col-reverse">
                 <dt className="mt-1 text-meta text-ink-3">vs season</dt>
-                <dd className={`flex items-center gap-1.5 font-editorial text-figure ${delta > 0 ? 'text-signal' : 'text-low'}`}>
+                <dd className={`flex items-center gap-1.5 fig-hero ${delta > 0 ? 'text-signal' : 'text-low'}`}>
                   <TrendIcon size={18} />
                   {delta > 0 ? '+' : '−'}
                   {Math.abs(delta).toFixed(2)}
@@ -165,7 +165,7 @@ export function FormStrip({ player }: FormStripProps) {
           <div className="mt-4" role="table" aria-label="Recent matches">
             <div
               role="row"
-              className="grid grid-cols-[40px_minmax(0,1fr)_52px_18px_18px_36px] sm:grid-cols-[52px_minmax(0,1fr)_64px_44px_28px_28px_44px] items-center gap-2 pb-1.5 text-meta text-ink-4"
+              className="grid grid-cols-[40px_minmax(0,1fr)_52px_18px_18px_36px] sm:grid-cols-[52px_minmax(0,1fr)_64px_44px_28px_28px_44px] items-center gap-2 pb-1.5 text-meta text-ink-3"
             >
               <span role="columnheader">Date</span>
               <span role="columnheader">Opponent</span>
@@ -192,7 +192,7 @@ export function FormStrip({ player }: FormStripProps) {
                     role="row"
                     className="grid grid-cols-[40px_minmax(0,1fr)_52px_18px_18px_36px] sm:grid-cols-[52px_minmax(0,1fr)_64px_44px_28px_28px_44px] items-center gap-2 py-2 text-body tabular-nums"
                   >
-                    <span role="cell" className="text-xs text-ink-3">
+                    <span role="cell" className="text-meta text-ink-3">
                       {DATE_FORMAT.format(new Date(m.date))}
                     </span>
                     <span role="cell" className="min-w-0">
@@ -200,16 +200,14 @@ export function FormStrip({ player }: FormStripProps) {
                         <span className="text-ink-4">{m.home ? 'v ' : '@ '}</span>
                         {m.opponent}
                       </span>
-                      <span className="block text-meta text-ink-4 truncate">{m.compName}</span>
+                      <span className="block text-meta text-ink-3 truncate">{m.compName}</span>
                     </span>
                     <span role="cell" className="whitespace-nowrap">
                       <span
                         className={
                           result.letter === 'W'
-                            ? 'text-ink font-medium'
-                            : result.letter === 'L'
-                              ? 'text-ink-4'
-                              : 'text-ink-3'
+                            ? 'text-ink font-semibold'
+                            : 'text-ink-3'
                         }
                       >
                         {result.letter}
@@ -219,13 +217,13 @@ export function FormStrip({ player }: FormStripProps) {
                     <span role="cell" className="hidden sm:block text-right text-ink-3">
                       {m.minutes}′
                     </span>
-                    <span role="cell" className={`text-right ${m.goals > 0 ? 'text-ink font-medium' : 'text-ink-4'}`}>
+                    <span role="cell" className={`text-right ${m.goals > 0 ? 'fig' : 'fig-quiet'}`}>
                       {m.goals}
                     </span>
-                    <span role="cell" className={`text-right ${m.assists > 0 ? 'text-ink font-medium' : 'text-ink-4'}`}>
+                    <span role="cell" className={`text-right ${m.assists > 0 ? 'fig' : 'fig-quiet'}`}>
                       {m.assists}
                     </span>
-                    <span role="cell" className={`text-right font-medium ${ratingClass(m.rating)}`}>
+                    <span role="cell" className={`text-right font-semibold ${ratingClass(m.rating)}`}>
                       {m.rating !== null ? m.rating.toFixed(1) : '–'}
                     </span>
                   </div>

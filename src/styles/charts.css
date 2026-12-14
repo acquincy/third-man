@@ -36,14 +36,11 @@
 
   /* ---- Race chart (ranked bars) ----------------------------------------- */
 
+  /* Type comes from .chart-text on the same element. */
   .race-legend {
     display: flex;
     align-items: center;
     gap: 0.875rem;
-    font-size: 0.6875rem;
-    line-height: 1rem;
-    font-weight: 500;
-    color: var(--color-ink-4);
   }
 
   /* The two parts of a split bar. The key and the bars read the same two colours. */
@@ -107,14 +104,15 @@
   .race-rank {
     width: 1.25rem;
     flex-shrink: 0;
-    font-size: 0.75rem;
-    line-height: 1rem;
-    font-variant-numeric: tabular-nums;
-    color: var(--color-ink-4);
+    font-size: var(--text-meta);
+    line-height: var(--text-meta--line-height);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums lining-nums;
+    color: var(--color-ink-3);
   }
   .race-row-lead .race-rank {
     color: var(--color-signal);
-    font-weight: 700;
+    font-weight: 600;
   }
 
   /* The bed a bar lies in: cut into the panel, shaded along its top edge. */
@@ -180,31 +178,13 @@
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
   }
 
-  /* The number: one right-aligned column of tabular figures, straight after the bar. */
+  /* The number: one right-aligned column of tabular figures, straight after the bar.
+     Its type is a role class on the element: .fig, and .fig-hero for the leader. */
   .race-value {
     min-width: 2.75rem;
     text-align: right;
     white-space: nowrap;
-    font-family: var(--font-sans);
-    font-weight: 600;
-    font-size: 0.875rem;
     line-height: 1;
-    font-variant-numeric: tabular-nums lining-nums;
-    color: var(--color-ink-2);
-  }
-  .race-row-lead .race-value {
-    color: var(--color-ink);
-  }
-  .race-sign {
-    margin-right: 1px;
-    font-size: 0.75em;
-    font-weight: 500;
-  }
-  .race-sign-up {
-    color: var(--color-rise);
-  }
-  .race-sign-down {
-    color: var(--color-low);
   }
 
   @media (min-width: 640px) {
@@ -219,9 +199,6 @@
     .race-track {
       height: 1rem;
       margin-left: 0;
-    }
-    .race-value {
-      font-size: 0.9375rem;
     }
   }
 
@@ -277,7 +254,7 @@
     border-radius: inherit;
     background: transparent;
     color: var(--color-ink);
-    font-size: 1rem; /* 16px on a phone, so the page does not zoom on focus */
+    font-size: 1rem; /* 16px on a phone, so the page does not zoom on focus; the one size off the scale */
     outline: none;
   }
   .scatter-search input::placeholder {
@@ -309,7 +286,7 @@
       height: 2.25rem;
     }
     .scatter-search input {
-      font-size: 0.8125rem;
+      font-size: var(--text-body);
     }
     .scatter-search-clear {
       width: 2.25rem;
@@ -322,17 +299,11 @@
     border-radius: var(--radius-xl);
   }
 
-  /* Lettering inside the plot: one small size, muted. */
-  .scatter-text {
-    font-family: var(--font-sans);
-    font-size: 11px;
-    font-weight: 500;
-    font-variant-numeric: tabular-nums;
-    fill: var(--color-ink-4);
-  }
+  /* Ticks and axis titles use .chart-text (foundation). A player's name on the plot is the
+     same size, in ink and semibold like a name in a row. */
   .scatter-name {
     font-family: var(--font-sans);
-    font-size: 11px;
+    font-size: 0.6875rem;
     font-weight: 600;
     fill: var(--color-ink);
     stroke: var(--color-sunken);

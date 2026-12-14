@@ -244,6 +244,43 @@ with the screen's one bright element.
 Player names, scores and the page title keep `font-editorial` / `font-score` with a type-scale
 utility; `.section-title` is for headings of sections.
 
+### Type roles
+
+The same kind of text looks the same on every page. These classes carry the face, weight,
+numerals and colour; size comes from a type-scale utility on the same element (`text-meta`,
+`text-body`, `text-lead`), never a one-off px or rem value.
+
+| Role | Class | What it is |
+|---|---|---|
+| Page and section titles, player names as headings | `.section-title`, `font-editorial` | Display face, caps |
+| Small label | `.section-kicker` | Inter 600, caps, tracked, ink-3: stat labels, column heads, group titles |
+| Data figure | `.fig` | Inter 600, tabular lining numerals, ink |
+| Quiet figure | `.fig-quiet` | Inter 400, tabular, ink-3: the sample, a zero, the side that trails |
+| Hero figure | `.fig-hero` | Display face 800 at `--text-figure`: the one number a block is about (a total, a headline stat). One per block, or one row of totals |
+| Hero in a row | `.fig-hero .fig-hero-sm` | The same at `--text-title`: the leader's value on a board |
+| Unit | `.fig-unit` | Inter 500 at `--text-meta`, ink-3: "min", "per 90" |
+| Sign | `.fig-sign` + `.fig-sign-up` / `.fig-sign-down` | A leading `+` or `−`, set apart so digits stay in one column |
+| Chart lettering | `.chart-text` | Inter 500, 11px, ink-3: ticks, axis titles, keys. Works on SVG text |
+
+```tsx
+<span className="fig text-body">1,204</span> <span className="fig-unit">min</span>
+<dd className="fig-hero">27</dd>
+<span className={`race-value ${lead ? 'fig-hero fig-hero-sm' : 'fig text-body sm:text-lead'}`}>…</span>
+```
+
+Rules that go with them:
+
+- A player's name in a row or a tooltip is `text-body font-semibold text-ink`; the line under it
+  is `text-meta text-ink-3`.
+- Secondary text is always `ink-3`. `ink-4` is for separators, tiny icons and input
+  placeholders only.
+- Numbers: thousands with a comma (`en-US`), a true minus `−` (U+2212) never a hyphen, an en
+  dash `–` for a missing value, and one number of decimals per stat in a view.
+- Two sizes sit outside the scale on purpose: 11px for chart lettering, the kicker's lower
+  bound and keycaps, and 16px for text inputs on a phone (so the page does not zoom).
+- The profile's `.pf-fig` and `.pf-total` are the same declarations as `.fig` and `.fig-hero`.
+- The season card (`cards.css`) keeps its own type and uses none of these.
+
 ### Chips
 
 `.chip` is a small pill for a fact or a filter (22→26px tall); `.chip-signal` and `.chip-rival`
