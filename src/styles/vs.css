@@ -50,9 +50,23 @@
     flex-shrink: 0;
     color: var(--color-ink-4);
   }
-  .vs-row-note {
-    font-weight: 400;
+  /* "Fewer is better": a down arrow in a small round chip after the name. */
+  .vs-row-fewer {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 1rem;
+    height: 1rem;
+    border: 1px solid var(--color-line);
+    border-radius: 9999px;
+    background-color: var(--color-raised);
     color: var(--color-ink-3);
+    cursor: help;
+  }
+  /* A row whose name is its group's title: the bar alone, level with the title on wide screens. */
+  .vs-row[data-bare] > .vs-row-line {
+    margin-top: 0;
   }
 
   /* Figure, joined bar, figure. */
@@ -124,19 +138,73 @@
 
   /* ---- Groups of rows --------------------------------------------------- */
 
-  /* The heading of a stat group: its icon and name, centred like the row labels.
-     Type comes from .section-kicker on the same element. */
+  /* A group of stats under one title. On a phone and a tablet the title is a left-aligned
+     header row, its hairline running out to the right; from 1024px it moves into a narrow rail
+     on the left and stays in view while its rows scroll past. */
+  .vs-group {
+    --vs-rail-w: clamp(9rem, 6.5rem + 3.5vw, 10.5rem);
+    padding-top: clamp(1rem, 0.85rem + 0.6vw, 1.375rem);
+  }
+  .vs-group:first-child {
+    padding-top: clamp(0.875rem, 0.75rem + 0.5vw, 1.125rem);
+  }
+
+  /* The title: an icon chip and the name. Type comes from .section-kicker on the same element. */
   .vs-group-title {
     display: flex;
     align-items: center;
-    justify-content: center;
-    gap: 0.4375rem;
-    margin: 0;
-    padding-bottom: 0.25rem;
+    gap: 0.5rem;
+    min-width: 0;
+    margin: 0 0 0.25rem;
   }
-  .vs-group-title > svg {
+  .vs-group-title::after {
+    content: '';
+    flex: 1 1 0;
+    min-width: 1rem;
+    height: 1px;
+    margin-left: 0.25rem;
+    background-color: var(--color-line);
+  }
+  .vs-group-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     flex-shrink: 0;
-    color: var(--color-ink-4);
+    width: 1.625rem;
+    height: 1.625rem;
+    border: 1px solid var(--color-line);
+    border-radius: 0.5rem;
+    background-color: var(--color-raised);
+    color: var(--color-ink-2);
+  }
+
+  @media (min-width: 64rem) {
+    .vs-group {
+      display: grid;
+      grid-template-columns: var(--vs-rail-w) minmax(0, 1fr);
+      column-gap: clamp(1rem, 0.5rem + 1vw, 1.75rem);
+      align-items: start;
+      padding-block: 0.875rem;
+    }
+    .vs-group:first-child {
+      padding-top: 0.875rem;
+    }
+    .vs-group:last-child {
+      padding-bottom: 0;
+    }
+    .vs-group + .vs-group {
+      border-top: 1px solid var(--color-line);
+    }
+    /* Under the sticky site header. Level with the first row's name. */
+    .vs-group-title {
+      position: sticky;
+      top: 5.5rem;
+      margin: 0;
+      padding-block: 0.125rem;
+    }
+    .vs-group-title::after {
+      content: none;
+    }
   }
 
   /* The six card stats: one column on a phone, two columns of three from 640px. */

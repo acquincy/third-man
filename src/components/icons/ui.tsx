@@ -327,3 +327,12 @@ export function FlagIcon(props: IconProps) {
     </Icon>
   );
 }
+
+/** A total: the sum sign. */
+export function SumIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M17.5 8V4.5H6.5L12.5 12 6.5 19.5H17.5V16" />
+    </Icon>
+  );
+}

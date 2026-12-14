@@ -4,19 +4,24 @@ import { BoltIcon } from './brand';
 import {
   AerialIcon,
   BallIcon,
+  BlockIcon,
   BootIcon,
   ClaimIcon,
+  ClearanceIcon,
   CrosshairIcon,
   CupIcon,
   DribbleIcon,
   DuelIcon,
   FlameIcon,
   GloveIcon,
+  GoalNetIcon,
   LayersIcon,
   MedalIcon,
   PassIcon,
+  PenaltyIcon,
   PressIcon,
   ProgressIcon,
+  RedCardIcon,
   ShieldIcon,
   SparkIcon,
   StarIcon,
@@ -25,6 +30,7 @@ import {
   TrophyIcon,
   WallIcon,
   WhistleIcon,
+  YellowCardIcon,
 } from './football';
 import { CalendarIcon, ClockIcon, LockIcon } from './ui';
 
@@ -70,7 +76,13 @@ export type StatFamily =
   | 'rating'
   | 'form'
   | 'potm'
-  | 'discipline';
+  | 'discipline'
+  | 'yellow'
+  | 'red'
+  | 'blocks'
+  | 'clearances'
+  | 'conceded'
+  | 'penalties';
 
 export const statIcons: Record<StatFamily, IconComponent> = {
   goals: BallIcon,
@@ -93,6 +105,12 @@ export const statIcons: Record<StatFamily, IconComponent> = {
   form: FlameIcon,
   potm: MedalIcon,
   discipline: WhistleIcon,
+  yellow: YellowCardIcon,
+  red: RedCardIcon,
+  blocks: BlockIcon,
+  clearances: ClearanceIcon,
+  conceded: GoalNetIcon,
+  penalties: PenaltyIcon,
 };
 
 /** The competition scopes of the competition dropdowns; anything else is a league. */

@@ -830,7 +830,23 @@ function drawTopBar(
   const top = (barH - markH) / 2;
   drawThirdManMark(ctx, pad - 2 * k, top, markH);
   drawThirdManWordmark(ctx, pad + 32 * k, top + 6.5 * k, 19 * k, COLORS.ink);
-  drawChip(ctx, w - pad, barH / 2, tag, k);
+  if (tag) drawChip(ctx, w - pad, barH / 2, tag, k);
+}
+
+/** The head-to-head's invitation, right-aligned in the top bar: the season in yellow, then the line. */
+function drawSeasonLine(ctx: CanvasRenderingContext2D, right: number, cy: number, k: number) {
+  const line = 'Who is having the better season?';
+  ctx.save();
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'right';
+  ctx.font = `500 ${13 * k}px ${SANS}`;
+  ctx.fillStyle = SOFT;
+  ctx.fillText(line, right, cy + k);
+  const lw = ctx.measureText(line).width;
+  ctx.font = `800 ${19 * k}px ${DISPLAY}`;
+  ctx.fillStyle = COLORS.signal;
+  ctx.fillText(SEASON, right - lw - 9 * k, cy + k);
+  ctx.restore();
 }
 
 /** The foot of every image: the page address on the left, what the figures rest on on the right. */
@@ -1072,7 +1088,8 @@ function renderVsCard(
 
   ctx.fillStyle = COLORS.bg;
   ctx.fillRect(0, 0, w, h);
-  drawTopBar(ctx, w, pad, barH, k, [vsCompText(playerA, playerB), SEASON].filter(Boolean).join('  ·  '));
+  drawTopBar(ctx, w, pad, barH, k, '');
+  drawSeasonLine(ctx, w - pad, barH / 2, k);
 
   const usable = rows.filter((r) => r.valA !== null || r.valB !== null).length;
   if (land) {

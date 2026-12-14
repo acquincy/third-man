@@ -336,3 +336,59 @@ export function MedalIcon(props: IconProps) {
     </Icon>
   );
 }
+
+/** Goals let in, or a finish: the goal frame and its net. */
+export function GoalNetIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M3.5 19.5V5.5H20.5V19.5M3.5 12.5H20.5M9 5.5V19.5M15 5.5V19.5" />
+    </Icon>
+  );
+}
+
+/** A penalty: the spot in front of the goal. */
+export function PenaltyIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M4.5 13V4.5H19.5V13" />
+      <circle cx="12" cy="18" r="2" {...FILL_ONLY} />
+    </Icon>
+  );
+}
+
+/** A block: the shot stopped by a body in its way. */
+export function BlockIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M2.5 12H12M7.5 7 12.5 12 7.5 17M16.5 4.5H20.5V19.5H16.5Z" />
+    </Icon>
+  );
+}
+
+/** A clearance: the ball sent up and away. */
+export function ClearanceIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M12 13V4M7 9 12 4 17 9" />
+      <circle cx="12" cy="17.5" r="3" />
+    </Icon>
+  );
+}
+
+/** A yellow card: the referee's card, in outline. */
+export function YellowCardIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M7 3.5H15L17 5.5V20.5H7Z" />
+    </Icon>
+  );
+}
+
+/** A red card: the same card, filled. */
+export function RedCardIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M7 3.5H15L17 5.5V20.5H7Z" {...SOLID} />
+    </Icon>
+  );
+}

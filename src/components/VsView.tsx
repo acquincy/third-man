@@ -23,16 +23,21 @@ import { InfoPopover } from './InfoPopover';
 import { PlayerAvatar } from './PlayerAvatar';
 import { PlayerCard } from './PlayerCard';
 import { CopyLinkButton } from './Poster';
-import { Segmented } from './Segmented';
 import { VsEmblemIcon } from './VsEmblemIcon';
 import {
   AddPlayerIcon,
+  ArrowDownIcon,
   BoltIcon,
   CheckIcon,
   ClaimIcon,
+  CloseIcon,
+  LockIcon,
+  PitchIcon,
   ProgressIcon,
+  ResetIcon,
   SearchIcon,
   ShareIcon,
+  SumIcon,
   WallIcon,
   statIcons,
   type IconComponent,
@@ -60,6 +65,12 @@ interface VsMatchupProps extends Omit<VsViewProps, 'playerB'> {
   /** Competitions both players have numbers in. */
   sharedScopes: ScopeKind[];
 }
+
+/** Totals or per 90, each with its sign: a sum, a clock. */
+const MODE_OPTIONS: Array<{ value: StatMode; label: string; Icon: IconComponent }> = [
+  { value: 'total', label: 'Totals', Icon: SumIcon },
+  { value: 'per90', label: 'Per 90', Icon: statIcons.minutes },
+];
 
 /** The share card prints season totals, like the page. */
 const MODE: StatMode = 'total';
@@ -112,10 +123,12 @@ interface TugRowData {
   textB: string;
   /** The side with the better figure: the bigger one, or the smaller where fewer is better. */
   lead: Lead;
-  /** Shown beside the name for stats where the smaller number is the better one. */
-  note?: string;
-  /** The stat's icon, for rows that are not under an icon heading. */
+  /** True for stats where the smaller number is the better one: a down-arrow cue beside the name. */
+  fewerIsBetter?: boolean;
+  /** The stat's own icon, beside its name. */
   icon?: IconComponent;
+  /** The name is already printed by the group's title: keep it for screen readers only. */
+  hideLabel?: boolean;
   /** A fixed bar scale instead of the bigger side filling its half. */
   max?: number;
   /** What a screen reader calls the row when the visible label is not enough. */
@@ -128,19 +141,37 @@ interface TugRowData {
  */
 const figText = (text: string) => (text === '—' ? '–' : text.replace(/^-(?=[\d.])/, '−'));
 
-/** One stat: its name in the centre, each player's figure at their end of the joined bar. */
-function TugRow({ label, a, b, textA, textB, lead, note, icon: RowIcon, max, ariaLabel }: TugRowData) {
+/** The size of every stat icon in the rows, px. */
+const ROW_ICON = 14;
+
+/** One stat: its icon and name in the centre, each player's figure at their end of the joined bar. */
+function TugRow({
+  label,
+  a,
+  b,
+  textA,
+  textB,
+  lead,
+  fewerIsBetter,
+  icon: RowIcon,
+  hideLabel,
+  max,
+  ariaLabel,
+}: TugRowData) {
   return (
     <li
       className="vs-row"
-      aria-label={ariaLabel ?? `${label}${note ? ` (${note})` : ''}: ${textA} against ${textB}`}
+      data-bare={hideLabel || undefined}
+      aria-label={ariaLabel ?? `${label}${fewerIsBetter ? ' (fewer is better)' : ''}: ${textA} against ${textB}`}
     >
-      <div className="vs-row-label">
-        {RowIcon && <RowIcon size={13} />}
-        <span className="min-w-0">
-          {label}
-          {note && <span className="vs-row-note"> · {note}</span>}
-        </span>
+      <div className={hideLabel ? 'sr-only' : 'vs-row-label'}>
+        {RowIcon && <RowIcon size={ROW_ICON} />}
+        <span className="min-w-0">{label}</span>
+        {fewerIsBetter && (
+          <span className="vs-row-fewer" role="img" aria-label="Fewer is better" title="Fewer is better">
+            <ArrowDownIcon size={10} strokeWidth={2.5} />
+          </span>
+        )}
       </div>
       <div className="vs-row-line">
         <span className="vs-fig" data-lead={lead === 'A'}>
@@ -170,6 +201,76 @@ const SECTION_ICONS: Record<string, IconComponent> = {
   distribution: statIcons.passing,
   season: statIcons.games,
   form: statIcons.form,
+};
+
+/** The icon beside each stat's name, by metric id (and the ids of the all-competitions rows). */
+const ROW_ICONS: Record<string, IconComponent> = {
+  // Scoring
+  goals: statIcons.goals,
+  npg: statIcons.goals,
+  goalContrib: statIcons.goals,
+  npxg: statIcons.accuracy,
+  finishing: statIcons.conceded,
+  npxgPerShot: statIcons.accuracy,
+  boxTouches: PitchIcon,
+  bigChancesMissed: CloseIcon,
+  // Shooting
+  shots: statIcons.shots,
+  sot: statIcons.shots,
+  xg: statIcons.accuracy,
+  conversion: statIcons.conceded,
+  sotPct: statIcons.shots,
+  finishingPerShot: statIcons.conceded,
+  // Creating
+  assists: statIcons.assists,
+  xa: statIcons.assists,
+  chancesCreated: statIcons.creation,
+  bigChancesCreated: statIcons.creation,
+  crossesWon: statIcons.passing,
+  // On the ball
+  dribbles: statIcons.dribbling,
+  dribblePct: statIcons.dribbling,
+  lbp: ProgressIcon,
+  longBalls: statIcons.passing,
+  passPct: statIcons.passing,
+  longPct: statIcons.passing,
+  dispPer100: LockIcon,
+  // Defending
+  tklIntPadj: statIcons.tackles,
+  recoveriesPadj: ResetIcon,
+  possWonF3: statIcons.pressing,
+  duelPct: statIcons.duels,
+  clearancesPadj: statIcons.clearances,
+  blocksPadj: statIcons.blocks,
+  aerialsWon: statIcons.aerial,
+  aerialPct: statIcons.aerial,
+  dribbledPast: WallIcon,
+  // Discipline and rating
+  fouls: statIcons.discipline,
+  foulsWon: statIcons.discipline,
+  yellow: statIcons.yellow,
+  red: statIcons.red,
+  rating: statIcons.rating,
+  // Goalkeeping
+  goalsPrevented: statIcons.goalkeeping,
+  savePct: statIcons.goalkeeping,
+  saves: statIcons.goalkeeping,
+  goalsConceded: statIcons.conceded,
+  cleanSheets: LockIcon,
+  penSaves: statIcons.penalties,
+  highClaims: ClaimIcon,
+  sweeper: BoltIcon,
+  gkLongPct: statIcons.passing,
+  gkPassPct: statIcons.passing,
+  // All competitions
+  games: statIcons.games,
+  minutes: statIcons.minutes,
+  ga90: statIcons.goals,
+  potm: statIcons.potm,
+  'f-goals': statIcons.goals,
+  'f-assists': statIcons.assists,
+  'f-games': statIcons.games,
+  'f-rating': statIcons.rating,
 };
 
 /** The icon of each card stat, by face slot id. */
@@ -214,7 +315,15 @@ function basicTug(
 ): TugRowData | null {
   const amounts = tugAmounts(a, b);
   return amounts
-    ? { id, label, ...amounts, lead: leadOf(a, b), textA: formatValue(a, format), textB: formatValue(b, format) }
+    ? {
+        id,
+        label,
+        ...amounts,
+        lead: leadOf(a, b),
+        textA: formatValue(a, format),
+        textB: formatValue(b, format),
+        icon: ROW_ICONS[id],
+      }
     : null;
 }
 
@@ -296,7 +405,8 @@ function VsMatchupView({
               lead: leadOf(valA, valB, def.lowerIsBetter),
               textA: formatMetric(valA, def, mode),
               textB: formatMetric(valB, def, mode),
-              note: def.lowerIsBetter ? 'fewer is better' : undefined,
+              fewerIsBetter: def.lowerIsBetter || undefined,
+              icon: ROW_ICONS[def.id],
             };
           })
           .filter((r): r is TugRowData => r !== null),
@@ -490,7 +600,7 @@ function VsMatchupView({
 
       {/* The six numbers on each card, in the same rows as the list below, smaller */}
       {cardRows.length > 0 && (
-        <div className="panel px-4 py-3.5 sm:px-6 sm:py-4 min-w-0 max-w-[880px] mx-auto">
+        <div className="panel px-4 py-3.5 sm:px-6 sm:py-4 min-w-0 max-w-[880px] lg:max-w-[1040px] mx-auto">
           <header className="section-head items-center mb-1.5">
             <h2 className="section-title section-title-sm">Card stats</h2>
             <InfoPopover title="Card stats" align="right">
@@ -507,7 +617,7 @@ function VsMatchupView({
       )}
 
       {/* Stat by stat: one bar each, meeting in the middle */}
-      <div className="panel py-4 sm:py-6 px-4 sm:px-6 min-w-0 max-w-[880px] mx-auto">
+      <div className="panel py-4 sm:py-6 px-4 sm:px-6 min-w-0 max-w-[880px] lg:max-w-[1040px] mx-auto">
         <header className="section-head items-center mb-0 pb-4 border-b border-line">
           <div className="min-w-0 flex items-center gap-1.5">
             <h2 className="section-title">Stat by stat</h2>
@@ -516,7 +626,8 @@ function VsMatchupView({
                 <>
                   <p>
                     One bar per stat, split in the middle. The longer side has more; the better figure is the
-                    brighter one. Where fewer is better, that is the smaller number.
+                    brighter one. A down arrow beside a name marks a stat where fewer is better: there the
+                    smaller number is the brighter one.
                   </p>
                   <p>
                     Per 90 divides a total by minutes played and multiplies by 90. Rates such as pass accuracy
@@ -532,33 +643,45 @@ function VsMatchupView({
             </InfoPopover>
           </div>
           {scored && (
-            <Segmented
-              ariaLabel="Figures as totals or per 90"
-              value={mode}
-              onChange={setMode}
-              options={[
-                { value: 'total', label: 'Totals' },
-                { value: 'per90', label: 'Per 90' },
-              ]}
-            />
+            <div role="group" aria-label="Figures as totals or per 90" className="tabs segmented">
+              {MODE_OPTIONS.map(({ value, label, Icon: ModeIcon }) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={mode === value}
+                  onClick={() => setMode(value)}
+                  className={mode === value ? 'tab tab-active' : 'tab'}
+                >
+                  <ModeIcon />
+                  {label}
+                </button>
+              ))}
+            </div>
           )}
         </header>
 
-        <div className="divide-y divide-line">
+        <div className="vs-groups">
           {sections.map((sec) => {
             const SectionIcon = SECTION_ICONS[sec.id];
+            // A group of one stat with the same name as its title prints the name once, as the title.
+            const titleIsRow =
+              sec.rows.length === 1 && sec.rows[0].label.toLowerCase() === sec.title.toLowerCase();
             return (
-              <div key={sec.id} className="py-3.5 first:pt-4 last:pb-0">
-                <h3 className="section-kicker vs-group-title">
-                  {SectionIcon && <SectionIcon size={14} />}
-                  {sec.title}
+              <section key={sec.id} className="vs-group" aria-labelledby={`vs-group-${sec.id}`}>
+                <h3 id={`vs-group-${sec.id}`} className="section-kicker vs-group-title">
+                  {SectionIcon && (
+                    <span className="vs-group-chip" aria-hidden="true">
+                      <SectionIcon size={ROW_ICON} />
+                    </span>
+                  )}
+                  <span className="min-w-0">{sec.title}</span>
                 </h3>
                 <ul className="vs-rows">
                   {sec.rows.map((row) => (
-                    <TugRow key={row.id} {...row} />
+                    <TugRow key={row.id} {...row} hideLabel={titleIsRow} />
                   ))}
                 </ul>
-              </div>
+              </section>
             );
           })}
         </div>

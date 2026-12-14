@@ -57,6 +57,7 @@ export const ICON_GALLERY: GalleryGroup[] = [
       e('InfoIcon', ui.InfoIcon, 'Information'),
       e('HelpIcon', ui.HelpIcon, 'Explainer popover'),
       e('LockIcon', ui.LockIcon, 'Ball security; locked'),
+      e('SumIcon', ui.SumIcon, 'Totals'),
     ],
   },
   {
@@ -96,6 +97,12 @@ export const ICON_GALLERY: GalleryGroup[] = [
       e('ShirtIcon', football.ShirtIcon, 'Shirt, squad'),
       e('PitchIcon', football.PitchIcon, 'Pitch, shot map'),
       e('WhistleIcon', football.WhistleIcon, 'Referee, discipline'),
+      e('YellowCardIcon', football.YellowCardIcon, 'Yellow card'),
+      e('RedCardIcon', football.RedCardIcon, 'Red card'),
+      e('BlockIcon', football.BlockIcon, 'Block'),
+      e('ClearanceIcon', football.ClearanceIcon, 'Clearance'),
+      e('GoalNetIcon', football.GoalNetIcon, 'Goals conceded, finishing'),
+      e('PenaltyIcon', football.PenaltyIcon, 'Penalty'),
     ],
   },
   {
