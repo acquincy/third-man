@@ -1,4 +1,4 @@
-import { cardFor, compShortOf, type SeasonCard } from '../services/playerRepository';
+import { cardFor, type SeasonCard } from '../services/playerRepository';
 import { FRAME_INSET, PANEL_INSET, panelPath, shieldPath } from './cardShape';
 import { flagUrlFor } from './flags';
 import type { PercentileProfile, Player, StatMode } from '../types/player';
@@ -750,14 +750,14 @@ function drawSeasonCard(
     ctx.fillRect(...at(32, 110), 36 * u, Math.max(1, 0.2 * u));
   }
 
-  // Base row: flag · league · crest. Without a stat row it moves up and grows a little.
-  const league = compShortOf(player).toUpperCase();
+  // Base row: flag and crest only. Without a stat row it moves up and grows a little.
+  const league = '';
   const flag = cardFlags.get(player.nationCode);
   const b = hasFace ? 1 : 1.25;
-  const gap = 2.6 * u * b;
-  const flagW = flag ? 5.9 * u * b : 0;
-  const flagH = 4.4 * u * b;
-  const crest = 5.6 * u * b;
+  const gap = 4.4 * u * b;
+  const flagW = flag ? 8 * u * b : 0;
+  const flagH = 6 * u * b;
+  const crest = 7.4 * u * b;
   ctx.font = `700 ${3.2 * u * b}px ${SANS}`;
   setTracking(ctx, 0.06 * 3.2 * u * b);
   const codeW = flag ? 0 : ctx.measureText(player.nationCode).width;

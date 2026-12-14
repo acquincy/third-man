@@ -6,15 +6,15 @@ import { flagUrlFor } from '../lib/flags';
 import { GROUP_NAME } from '../lib/metrics';
 import { posterSurname } from '../lib/poster';
 import { RARITY_LABEL } from '../lib/stats';
-import { compShortOf, type CardFaceStat, type SeasonCard } from '../services/playerRepository';
+import type { CardFaceStat, SeasonCard } from '../services/playerRepository';
 import { ClubBadge } from './ClubBadge';
-import { FlipIcon, skillIcons } from './icons';
+import { skillIcons } from './icons';
 import { PosterCutout } from './Poster';
 
 /**
  * The season card, FC-style: a shield in the tier's finish (bronze Base, silver Rare, gold Elite,
  * pearl Icon) with the position top left, the player, the name, six face stats and a base row of
- * flag, league and crest. Flippable cards turn over to the metrics behind each stat.
+ * flag and crest. Flippable cards turn over to the metrics behind each stat.
  *
  * No overall is printed. The role score (0–99, average percentile against the player's position)
  * still picks the tier. The face stats are percentiles against every outfield player (keepers:
@@ -148,7 +148,7 @@ function Crest({ squad }: { squad: string }) {
       loading="lazy"
       decoding="async"
       onError={() => setFailed(true)}
-      className="block h-[5.6cqw] w-[5.6cqw] min-h-[12px] min-w-[12px] object-contain"
+      className="block h-[7.4cqw] w-[7.4cqw] min-h-[13px] min-w-[13px] object-contain"
       style={{ transform: clubLogoFit(squad) }}
     />
   );
@@ -169,21 +169,17 @@ function Flag({ code }: { code: string }) {
       loading="lazy"
       decoding="async"
       onError={() => setFailed(true)}
-      className="block h-[4.4cqw] w-[5.9cqw] min-h-[9px] min-w-[12px] rounded-[0.5cqw] object-cover shadow-[0_0_0_0.3cqw_var(--card-line)]"
+      className="block h-[6cqw] w-[8cqw] min-h-[10px] min-w-[13px] rounded-[0.6cqw] object-cover shadow-[0_0_0_0.3cqw_var(--card-line)]"
     />
   );
 }
 
-/** Flag · league · crest: the foot of the card. */
-function BaseRow({ card, compact }: { card: SeasonCard; compact: boolean }) {
+/** Flag and crest: the foot of the card. */
+function BaseRow({ card }: { card: SeasonCard }) {
   const { player } = card;
-  const league = compShortOf(player);
   return (
-    <div className={`flex items-center justify-center gap-[2.6cqw] ${compact ? '' : ''}`}>
+    <div className="flex items-center justify-center gap-[4.4cqw]">
       <Flag code={player.nationCode} />
-      {!compact && league && (
-        <span className="font-bold tracking-[0.06em] uppercase text-[max(9px,3.2cqw)] leading-none">{league}</span>
-      )}
       <Crest squad={player.squad} />
     </div>
   );
@@ -306,28 +302,27 @@ function useTilt(enabled: boolean) {
   return { ref, handlers: { onPointerMove, onPointerLeave: rest, onPointerCancel: rest } };
 }
 
-/** A face stat opened up: its value, then the metrics behind it with per-90 values and percentiles. */
+/** A face stat opened up: its value and short name, then the metrics behind it with their percentiles. */
 function StatBlock({ stat }: { stat: CardFaceStat }) {
   return (
-    <div className="min-w-0">
-      <div className="flex items-baseline gap-[1.4cqw] border-b border-[var(--card-line)] pb-[0.8cqw]">
-        <span className="font-editorial font-black tabular-nums text-[6.4cqw] leading-none">{stat.value}</span>
-        <span className="font-bold tracking-[0.04em] text-[max(8px,3.2cqw)] leading-none">{stat.label}</span>
-        <span className="min-w-0 truncate text-[max(8px,2.7cqw)] leading-none text-[var(--card-ink-2)]">{stat.name}</span>
+    <div className="min-w-0" title={stat.name}>
+      <div className="flex items-baseline justify-between gap-[1.4cqw] border-b border-[var(--card-line)] pb-[1.1cqw]">
+        <span className="font-extrabold tracking-[0.06em] text-[max(9px,4cqw)] leading-none">{stat.label}</span>
+        <span className="fc-emboss font-editorial font-black tabular-nums text-[8cqw] leading-none">{stat.value}</span>
       </div>
-      <ul className="mt-[0.8cqw]">
+      <ul className="mt-[1.1cqw]">
         {stat.details.slice(0, 3).map((d) => (
           <li
             key={d.id}
             title={`${d.label}: ${d.value}, ${d.pct ?? 'no'} percentile`}
-            className="flex items-baseline gap-[1.4cqw] py-[0.45cqw] tabular-nums text-[max(8px,2.8cqw)] leading-[1.2]"
+            className="flex items-baseline gap-[1.4cqw] py-[0.6cqw] tabular-nums text-[max(8px,3.1cqw)] leading-[1.2]"
           >
-            <span className="flex-1 min-w-0 truncate text-[var(--card-ink-2)]">{d.label}</span>
-            <span className="shrink-0 font-semibold">{d.pct ?? '–'}</span>
+            <span className="flex-1 min-w-0 truncate font-semibold">{d.label}</span>
+            <span className="shrink-0 font-extrabold">{d.pct ?? '–'}</span>
           </li>
         ))}
         {stat.details.length === 0 && (
-          <li className="py-[0.45cqw] text-[max(8px,2.8cqw)] leading-[1.2] text-[var(--card-ink-2)]">No data yet</li>
+          <li className="py-[0.6cqw] text-[max(8px,3.1cqw)] leading-[1.2] font-semibold">No data yet</li>
         )}
       </ul>
     </div>
@@ -406,20 +401,13 @@ export function PlayerCard({
             <StatRow stats={card.face} />
           </div>
           <span aria-hidden="true" className="absolute left-[32cqw] right-[32cqw] top-[114.5cqw] h-px bg-[var(--card-line)]" />
-          <div className="absolute inset-x-0 top-[117cqw]">
-            <BaseRow card={card} compact={false} />
+          <div className="absolute inset-x-0 top-[118cqw]">
+            <BaseRow card={card} />
           </div>
-          {canFlip && (
-            <FlipIcon
-              aria-hidden="true"
-              className="absolute left-1/2 -translate-x-1/2 top-[126.5cqw] size-[3.2cqw] min-w-[9px] min-h-[9px] opacity-55"
-              strokeWidth={2.4}
-            />
-          )}
         </>
       ) : (
         <div className="absolute inset-x-0 top-[111cqw]">
-          <BaseRow card={card} compact />
+          <BaseRow card={card} />
         </div>
       )}
     </ShieldFace>
@@ -427,7 +415,7 @@ export function PlayerCard({
 
   const back = canFlip ? (
     <ShieldFace id={id} card={card} side="back" hidden={!flipped}>
-      <div className="absolute inset-x-[8cqw] top-[9cqw] bottom-[29.5cqw] flex flex-col">
+      <div className="absolute inset-x-[8.5cqw] top-[10cqw] bottom-[22cqw] flex flex-col">
         <div className="text-center">
           <div className="fc-emboss font-editorial font-extrabold text-[8.4cqw] leading-none truncate">{surname}</div>
           <div className="mt-[1.2cqw] text-[max(8px,2.9cqw)] leading-[1.25] text-[var(--card-ink-2)] truncate">
@@ -436,16 +424,11 @@ export function PlayerCard({
         </div>
 
         {ranked ? (
-          <>
-            <div className="mt-[3cqw] grid grid-cols-2 gap-x-[4.5cqw] gap-y-[2.6cqw]">
-              {card.face.map((s) => (
-                <StatBlock key={s.id} stat={s} />
-              ))}
-            </div>
-            <div className="mt-auto pt-[1.6cqw] text-center text-[max(8px,2.6cqw)] leading-[1.25] text-[var(--card-ink-2)] truncate">
-              Percentiles among {card.facePeerLabel}
-            </div>
-          </>
+          <div className="mt-[4.5cqw] grid grid-cols-2 gap-x-[5.5cqw] gap-y-[4cqw]">
+            {card.face.map((s) => (
+              <StatBlock key={s.id} stat={s} />
+            ))}
+          </div>
         ) : (
           <div className="mt-[4cqw] flex-1 min-h-0">
             <dl className="grid grid-cols-3 gap-x-[3cqw] gap-y-[3.4cqw] text-center">
@@ -464,30 +447,6 @@ export function PlayerCard({
           </div>
         )}
       </div>
-
-      <div className="absolute inset-x-[14cqw] top-[112.5cqw] text-center tabular-nums text-[max(8px,2.8cqw)] leading-[1.3]">
-        {player.form5 && player.form5.matches > 0 && (
-          <div className="truncate">
-            <span className="font-bold">Last {player.form5.matches}</span>{' '}
-            {[
-              // A keeper's last five are read by rating alone.
-              player.roleGroup !== 'GK' && `${player.form5.goals}G ${player.form5.assists}A`,
-              player.form5.avgRating !== null && `${player.form5.avgRating.toFixed(2)} rating`,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </div>
-        )}
-        <div className="truncate text-[var(--card-ink-2)]">
-          {player.minutes.toLocaleString('en-US')} min · {player.matchesPlayed}{' '}
-          {player.matchesPlayed === 1 ? 'game' : 'games'}
-        </div>
-      </div>
-      <FlipIcon
-        aria-hidden="true"
-        className="absolute left-1/2 -translate-x-1/2 top-[126.5cqw] size-[3.2cqw] min-w-[9px] min-h-[9px] opacity-55"
-        strokeWidth={2.4}
-      />
     </ShieldFace>
   ) : null;
 
