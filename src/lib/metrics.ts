@@ -2,8 +2,6 @@ import type { Player, StatMode } from '../types/player';
 import {
   METRICS_BY_ID,
   formatValue,
-  npGoals,
-  npShots,
   per90,
   type MetricDef,
   type MetricFormat,
@@ -46,22 +44,6 @@ const FACTS: MetricDef[] = [
   fact('shots', 'Shots', 'Sh', 'All shots, including penalties', (s) => s.shots),
   fact('sot', 'Shots on target', 'SoT', 'Shots on target, including penalties', (s) => s.sot),
   fact('xg', 'Expected goals (xG)', 'xG', 'Expected goals, including penalties', (s) => s.xg, 'decimal1'),
-  {
-    id: 'conversion',
-    label: 'Shot conversion',
-    short: 'Conv',
-    description: 'Non-penalty goals per non-penalty shot (minimum 10 shots)',
-    skill: 'scoring',
-    kind: 'rate',
-    displayOnly: true,
-    value: (s) => {
-      const goals = npGoals(s);
-      const shots = npShots(s);
-      if (goals === null || shots === null || shots < 10) return null;
-      return (goals / shots) * 100;
-    },
-    format: 'percent',
-  },
   fact('fouls', 'Fouls committed', 'Fls', 'Fouls committed', (s) => s.fouls),
   fact('foulsWon', 'Fouls won', 'Fld', 'Fouls drawn from opponents', (s) => s.foulsWon),
   fact('yellow', 'Yellow cards', 'YC', 'Yellow cards', (s) => s.yellow),
@@ -182,7 +164,7 @@ const DISCIPLINE: StatSection = {
 
 const OVERALL: StatSection = {
   id: 'overall',
-  title: 'Overall',
+  title: 'Match rating',
   about: "FotMob's match rating: a 0 to 10 score built from everything a player does in a game, averaged over the games played.",
   metricIds: ['rating'],
 };
@@ -198,9 +180,10 @@ const OUTFIELD_PROFILE: StatSection[] = [
   {
     id: 'shooting',
     title: 'Shooting',
-    about: 'Every attempt at goal, penalties included. Conversion is non-penalty goals divided by non-penalty shots.',
+    about:
+      'Every attempt at goal, penalties included, then what became of the shots. Conversion, shots on target % and finishing per shot are the shooting half of the card\'s accuracy (ACC); they leave penalties out and need 10 shots.',
     neutral: true,
-    metricIds: ['shots', 'sot', 'conversion', 'xg'],
+    metricIds: ['shots', 'sot', 'xg', 'conversion', 'sotPct', 'finishingPerShot'],
   },
   {
     id: 'creating',
@@ -213,8 +196,8 @@ const OUTFIELD_PROFILE: StatSection[] = [
     id: 'onBall',
     title: 'On the ball',
     about:
-      'What happens when the player has the ball: beating opponents, passes that break lines, long balls and how rarely the ball is lost. Success rates need a minimum number of attempts.',
-    metricIds: ['dribbles', 'dribblePct', 'lbp', 'longBalls', 'passPct', 'dispPer100'],
+      'What happens when the player has the ball: beating opponents, passes that break lines, long balls and how rarely the ball is lost. Success rates need a minimum number of attempts. Pass accuracy and long-ball accuracy are the passing half of the card\'s accuracy (ACC).',
+    metricIds: ['dribbles', 'dribblePct', 'lbp', 'longBalls', 'passPct', 'longPct', 'dispPer100'],
   },
   {
     id: 'defending',

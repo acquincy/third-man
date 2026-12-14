@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, ChevronDown, Search } from 'lucide-react';
+import { CheckIcon, ChevronDownIcon, SearchIcon } from './icons/ui';
 
 export interface SelectOption<T extends string> {
   value: T;
@@ -256,14 +256,10 @@ export function SelectMenu<T extends string>({
         onKeyDown={handleTriggerKeyDown}
         className={
           variant === 'title'
-            ? `group inline-flex max-w-[calc(100%+0.75rem)] items-center gap-2 min-h-11 -ml-3 pl-3 pr-2.5 rounded-full text-title font-medium text-ink transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60 ${
-                open ? 'bg-raised' : 'hover:bg-raised'
-              }`
-            : `inline-flex w-full items-center gap-2 h-11 sm:h-9 ${
+            ? 'btn btn-ghost select-trigger max-w-[calc(100%+0.75rem)] h-auto min-h-11 -ml-3 pl-3 pr-2.5 gap-2 text-title font-medium text-ink'
+            : `btn btn-secondary select-trigger w-full h-11 sm:h-9 gap-2 ${
                 selected?.icon ? 'pl-2.5' : 'pl-4'
-              } pr-3 rounded-full text-body font-semibold text-ink transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60 ${
-                open ? 'bg-hover' : 'bg-raised hover:bg-hover'
-              }`
+              } pr-3 text-body`
         }
       >
         {selected?.icon && (
@@ -272,13 +268,7 @@ export function SelectMenu<T extends string>({
           </span>
         )}
         <span className="flex-1 min-w-0 truncate text-left">{selected?.label ?? ''}</span>
-        <ChevronDown
-          aria-hidden="true"
-          className={`${variant === 'title' ? 'w-5 h-5' : 'w-4 h-4'} shrink-0 text-ink-2 transition-transform duration-150 ${
-            open ? 'rotate-180' : ''
-          }`}
-          strokeWidth={2}
-        />
+        <ChevronDownIcon className={`select-chevron shrink-0 ${variant === 'title' ? 'w-5 h-5' : 'w-4 h-4'}`} />
       </button>
 
       {open &&
@@ -294,11 +284,11 @@ export function SelectMenu<T extends string>({
             }}
             className={`fixed z-50 flex flex-col ${
               searchable ? 'w-[min(18rem,calc(100vw-1rem))]' : 'w-max min-w-[12rem]'
-            } max-w-[calc(100vw-1rem)] max-h-[min(22rem,calc(100vh-1rem))] overflow-hidden rounded-xl border border-line bg-raised shadow-[0_16px_40px_rgba(0,0,0,0.6)]`}
+            } max-w-[calc(100vw-1rem)] max-h-[min(22rem,calc(100vh-1rem))] overflow-hidden panel-raised`}
           >
             {searchable && (
-              <div className="mx-2 mt-2 flex items-center gap-2.5 h-10 px-3.5 shrink-0 rounded-full bg-sunken border border-line focus-within:border-line-hover">
-                <Search aria-hidden="true" className="w-4 h-4 text-ink-3 shrink-0" strokeWidth={1.75} />
+              <div className="select-search">
+                <SearchIcon className="w-4 h-4 text-ink-3 shrink-0" />
                 <input
                   ref={searchRef}
                   type="text"
@@ -325,7 +315,7 @@ export function SelectMenu<T extends string>({
               tabIndex={-1}
               aria-activedescendant={searchable ? undefined : `${listboxId}-option-${activeIndex}`}
               onKeyDown={searchable ? undefined : handleListKeyDown}
-              className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-2 focus:outline-none"
+              className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-1.5 focus:outline-none"
             >
               {visible.length === 0 && (
                 <li className="px-4 py-3 text-body text-ink-3 select-none">No matches</li>
@@ -343,9 +333,8 @@ export function SelectMenu<T extends string>({
                     aria-disabled={option.disabled || undefined}
                     onMouseEnter={() => !option.disabled && setActiveIndex(index)}
                     onClick={() => choose(index)}
-                    className={`flex items-center gap-4 min-h-11 sm:min-h-10 pl-4 pr-4 py-2 select-none transition-colors duration-100 ${
-                      option.disabled ? 'cursor-not-allowed opacity-45' : 'cursor-pointer'
-                    } ${isActive && !option.disabled ? 'bg-hover' : ''}`}
+                    data-active={isActive && !option.disabled ? 'true' : undefined}
+                    className="select-option"
                   >
                     {hasIcons && (
                       <span aria-hidden="true" className="grid place-items-center size-5 shrink-0 text-ink">
@@ -361,7 +350,7 @@ export function SelectMenu<T extends string>({
                       )}
                     </span>
                     <span aria-hidden="true" className="grid place-items-center size-5 shrink-0">
-                      {isSelected && <Check className="w-5 h-5 text-ink" strokeWidth={2} />}
+                      {isSelected && <CheckIcon className="w-[18px] h-[18px] text-signal" />}
                     </span>
                   </li>
                 );

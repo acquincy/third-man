@@ -1,34 +1,14 @@
-import { useEffect, useId, useState, type KeyboardEvent } from 'react';
-import {
-  ArrowUpRight,
-  Ban,
-  ChevronsUp,
-  Crosshair,
-  Flame,
-  Focus,
-  Hand,
-  HandGrab,
-  Lock,
-  RefreshCw,
-  Send,
-  Shield,
-  ShieldHalf,
-  Sparkles,
-  Swords,
-  Target,
-  Wind,
-  Zap,
-  type LucideIcon,
-} from 'lucide-react';
-import { FRAME_INSET, PANEL_INSET, panelPath, shieldPath } from '../lib/cardShape';
+import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
+import { FRAME_INSET, PANEL_INSET, RIM_INSET, panelPath, shieldPath } from '../lib/cardShape';
 import { getClubLogoUrl } from '../lib/clubLogos';
 import { formatShortClubName } from '../lib/clubs';
 import { flagUrlFor } from '../lib/flags';
 import { GROUP_NAME } from '../lib/metrics';
 import { posterSurname } from '../lib/poster';
-import { RARITY_LABEL, type Skill } from '../lib/stats';
+import { RARITY_LABEL } from '../lib/stats';
 import { compShortOf, type CardFaceStat, type SeasonCard } from '../services/playerRepository';
 import { ClubBadge } from './ClubBadge';
+import { FlipIcon, skillIcons } from './icons';
 import { PosterCutout } from './Poster';
 
 /**
@@ -57,27 +37,6 @@ interface PlayerCardProps {
   className?: string;
 }
 
-/** One glyph per skill, for the signature icons down the left edge. */
-const SKILL_ICON: Record<Skill, LucideIcon> = {
-  scoring: Target,
-  chanceGetting: Crosshair,
-  shotQuality: Focus,
-  creation: Sparkles,
-  carrying: Wind,
-  progression: ArrowUpRight,
-  security: Lock,
-  pressing: Flame,
-  ballWinning: Shield,
-  duels: Swords,
-  boxDefending: ShieldHalf,
-  aerial: ChevronsUp,
-  containment: Ban,
-  shotStopping: Hand,
-  claiming: HandGrab,
-  sweeping: Zap,
-  distribution: Send,
-};
-
 /** Where the panel behind the player is cut, at the neck, in 100 × 140 card units. */
 const PANEL_BOTTOM = { full: 81, compact: 87 };
 
@@ -92,36 +51,57 @@ function ShieldDefs({ id, panelBottom }: { id: string; panelBottom: number }) {
         <clipPath id={`${id}-outer`} clipPathUnits="objectBoundingBox">
           <path d={shieldPath(1, 1)} />
         </clipPath>
+        <clipPath id={`${id}-rim`} clipPathUnits="objectBoundingBox">
+          <path d={shieldPath(1, 1, RIM_INSET)} />
+        </clipPath>
         <clipPath id={`${id}-inner`} clipPathUnits="objectBoundingBox">
           <path d={shieldPath(1, 1, FRAME_INSET)} />
         </clipPath>
         <clipPath id={`${id}-panel`} clipPathUnits="objectBoundingBox">
           <path d={panelPath(1, 1, PANEL_INSET, panelBottom)} />
         </clipPath>
+        {/* Light from above: a raised edge is bright on top and dark below, a sunk one the reverse. */}
+        <linearGradient id={`${id}-raised`} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="140">
+          <stop offset="0" stopColor="#fff" stopOpacity="0.9" />
+          <stop offset="0.22" stopColor="#fff" stopOpacity="0.28" />
+          <stop offset="0.6" stopColor="#000" stopOpacity="0.06" />
+          <stop offset="1" stopColor="#000" stopOpacity="0.42" />
+        </linearGradient>
+        <linearGradient id={`${id}-sunk`} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2={panelBottom}>
+          <stop offset="0" stopColor="#000" stopOpacity="0.4" />
+          <stop offset="0.3" stopColor="#000" stopOpacity="0.14" />
+          <stop offset="0.75" stopColor="#fff" stopOpacity="0.2" />
+          <stop offset="1" stopColor="#fff" stopOpacity="0.7" />
+        </linearGradient>
       </defs>
     </svg>
   );
 }
 
 /**
- * A hairline round the panel, drawn over the photo; the panel's clip keeps only the inner half of
- * the stroke.
+ * A bevel along an outline, drawn over what it edges; the clip around it keeps only the inner
+ * half of the stroke. `paint` is one of the gradients in ShieldDefs.
  */
-function PanelEdge({ bottom }: { bottom: number }) {
-  const d = panelPath(100, 140, PANEL_INSET, bottom);
+function EdgeLight({ d, paint, width }: { d: string; paint: string; width: number }) {
   return (
     <svg
       aria-hidden="true"
+      focusable="false"
       viewBox="0 0 100 140"
       preserveAspectRatio="none"
       className="absolute inset-0 size-full pointer-events-none"
     >
-      <path d={d} fill="none" stroke="currentColor" strokeOpacity={0.16} strokeWidth={0.6} />
+      <path d={d} fill="none" stroke={`url(#${paint})`} strokeWidth={width} />
     </svg>
   );
 }
 
-/** Foil band and card body, clipped to the shield. Content goes on top, clipped to the body. */
+const BODY_EDGE = shieldPath(100, 140, FRAME_INSET);
+
+/**
+ * One side of the card, back to front: the edge that gives it thickness, the foil band and its
+ * bevel, the card body with the content clipped to it, and the sheen of light over all of it.
+ */
 function ShieldFace({
   id,
   card,
@@ -142,11 +122,15 @@ function ShieldFace({
       data-early={!card.player.qualified || undefined}
       aria-hidden={hidden || undefined}
     >
+      <div className="fc-edge absolute inset-0" style={{ clipPath: `url(#${id}-outer)` }} />
       <div className="fc-foil absolute inset-0" style={{ clipPath: `url(#${id}-outer)` }} />
+      <div className="fc-rim absolute inset-0" style={{ clipPath: `url(#${id}-rim)` }} />
       <div className="fc-body absolute inset-0" style={{ clipPath: `url(#${id}-inner)` }}>
         <span aria-hidden="true" className="fc-glow absolute inset-0" />
         {children}
+        <EdgeLight d={BODY_EDGE} paint={`${id}-raised`} width={1.5} />
       </div>
+      <span aria-hidden="true" className="fc-sheen absolute inset-0" style={{ clipPath: `url(#${id}-outer)` }} />
     </div>
   );
 }
@@ -209,7 +193,7 @@ function RoleColumn({ card, full }: { card: SeasonCard; full: boolean }) {
   const { player } = card;
   return (
     <div className="absolute left-[8.5cqw] top-[15cqw] w-[20cqw] flex flex-col items-center text-center">
-      <span className={`font-editorial font-extrabold uppercase leading-none ${full ? 'text-[9cqw]' : 'text-[10cqw]'}`}>
+      <span className={`fc-emboss font-editorial font-extrabold uppercase leading-none ${full ? 'text-[9cqw]' : 'text-[10cqw]'}`}>
         {player.roleGroup}
       </span>
       {!player.qualified && player.comp !== 'all' && (
@@ -225,7 +209,7 @@ function RoleColumn({ card, full }: { card: SeasonCard; full: boolean }) {
           <span aria-hidden="true" className="mt-[2.4cqw] h-px w-[9cqw] bg-[var(--card-line)]" />
           <ul className="mt-[2.4cqw] flex flex-col items-center gap-[1.6cqw]">
             {card.signatures.map((s) => {
-              const Icon = SKILL_ICON[s.skill];
+              const Icon = skillIcons[s.skill];
               return (
                 <li
                   key={s.skill}
@@ -253,11 +237,72 @@ function StatRow({ stats }: { stats: CardFaceStat[] }) {
           <dt className="font-bold tracking-[0.04em] text-[max(8px,3.4cqw)] leading-none text-[var(--card-ink-2)]">
             {s.label}
           </dt>
-          <dd className="font-editorial font-black tabular-nums text-[7.4cqw] leading-none mt-[1.2cqw]">{s.value}</dd>
+          <dd className="fc-emboss font-editorial font-black tabular-nums text-[7.4cqw] leading-none mt-[1.2cqw]">{s.value}</dd>
         </div>
       ))}
     </dl>
   );
+}
+
+/**
+ * Where a card starts in its idle sheen cycle, 0–1, from the player's id: the same card always
+ * starts in the same place, and a rail of cards does not flash all at once.
+ */
+function sheenPhase(key: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 16777619);
+  return ((h >>> 0) % 1000) / 1000;
+}
+
+/**
+ * Tilts a card toward a mouse or pen. The handlers only write two CSS variables (--card-px and
+ * --card-py, each −1 to 1 from the card's centre) and a data-tilting flag on the card's root,
+ * at most once a frame; cards.css turns them into the rotation, the glare and the shadow, and
+ * eases everything back when the flag goes. Touch, coarse pointers and reduced motion are ignored.
+ */
+function useTilt(enabled: boolean) {
+  const ref = useRef<HTMLDivElement>(null);
+  const frame = useRef(0);
+  const last = useRef<{ x: number; y: number; target: HTMLElement } | null>(null);
+
+  useEffect(() => () => cancelAnimationFrame(frame.current), []);
+
+  if (!enabled) return { ref, handlers: {} };
+
+  const rest = () => {
+    cancelAnimationFrame(frame.current);
+    frame.current = 0;
+    last.current = null;
+    const root = ref.current;
+    if (!root) return;
+    delete root.dataset.tilting;
+    root.style.removeProperty('--card-px');
+    root.style.removeProperty('--card-py');
+  };
+
+  const paint = () => {
+    frame.current = 0;
+    const root = ref.current;
+    const at = last.current;
+    if (!root || !at) return;
+    const box = at.target.getBoundingClientRect();
+    if (box.width === 0 || box.height === 0) return;
+    const clamp = (n: number) => Math.max(-1, Math.min(1, n));
+    root.style.setProperty('--card-px', clamp(((at.x - box.left) / box.width) * 2 - 1).toFixed(3));
+    root.style.setProperty('--card-py', clamp(((at.y - box.top) / box.height) * 2 - 1).toFixed(3));
+    root.dataset.tilting = 'true';
+  };
+
+  const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'touch') return;
+    if (!last.current && !window.matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)').matches) {
+      return;
+    }
+    last.current = { x: e.clientX, y: e.clientY, target: e.currentTarget };
+    if (!frame.current) frame.current = requestAnimationFrame(paint);
+  };
+
+  return { ref, handlers: { onPointerMove, onPointerLeave: rest, onPointerCancel: rest } };
 }
 
 /** A face stat opened up: its value, then the metrics behind it with per-90 values and percentiles. */
@@ -308,6 +353,8 @@ export function PlayerCard({
 
   const surname = posterSurname(player).toUpperCase();
   const full = density === 'full';
+  const panelBottom = full ? PANEL_BOTTOM.full : PANEL_BOTTOM.compact;
+  const tilt = useTilt(full);
   const ranked = card.faceKind === 'ranked';
 
   const toggle = () => {
@@ -336,14 +383,14 @@ export function PlayerCard({
             full ? 'top-[9cqw] h-[78cqw]' : 'top-[8cqw] h-[86cqw]'
           } w-[74cqw] max-w-none !text-[34cqw]`}
         />
-        <PanelEdge bottom={full ? PANEL_BOTTOM.full : PANEL_BOTTOM.compact} />
+        <EdgeLight d={panelPath(100, 140, PANEL_INSET, panelBottom)} paint={`${id}-sunk`} width={1.7} />
       </div>
 
       <RoleColumn card={card} full={full} />
 
       {/* Name */}
       <div
-        className={`absolute inset-x-[6cqw] ${full ? 'top-[85.5cqw]' : 'top-[94cqw]'} text-center font-editorial font-extrabold leading-none truncate`}
+        className={`absolute inset-x-[6cqw] ${full ? 'top-[85.5cqw]' : 'top-[94cqw]'} text-center fc-emboss font-editorial font-extrabold leading-none truncate`}
         style={{
           fontSize: `min(${full ? 10.5 : 12.5}cqw, calc(86cqw / ${(Math.max(surname.length, 4) * 0.52).toFixed(2)}))`,
         }}
@@ -362,7 +409,7 @@ export function PlayerCard({
             <BaseRow card={card} compact={false} />
           </div>
           {canFlip && (
-            <RefreshCw
+            <FlipIcon
               aria-hidden="true"
               className="absolute left-1/2 -translate-x-1/2 top-[126.5cqw] size-[3.2cqw] min-w-[9px] min-h-[9px] opacity-55"
               strokeWidth={2.4}
@@ -381,7 +428,7 @@ export function PlayerCard({
     <ShieldFace id={id} card={card} side="back" hidden={!flipped}>
       <div className="absolute inset-x-[8cqw] top-[9cqw] bottom-[29.5cqw] flex flex-col">
         <div className="text-center">
-          <div className="font-editorial font-extrabold text-[8.4cqw] leading-none truncate">{surname}</div>
+          <div className="fc-emboss font-editorial font-extrabold text-[8.4cqw] leading-none truncate">{surname}</div>
           <div className="mt-[1.2cqw] text-[max(8px,2.9cqw)] leading-[1.25] text-[var(--card-ink-2)] truncate">
             {[card.archetype ?? GROUP_NAME[player.roleGroup], formatShortClubName(player.squad)].join(' · ')}
           </div>
@@ -435,7 +482,7 @@ export function PlayerCard({
           {player.matchesPlayed === 1 ? 'game' : 'games'}
         </div>
       </div>
-      <RefreshCw
+      <FlipIcon
         aria-hidden="true"
         className="absolute left-1/2 -translate-x-1/2 top-[126.5cqw] size-[3.2cqw] min-w-[9px] min-h-[9px] opacity-55"
         strokeWidth={2.4}
@@ -451,12 +498,22 @@ export function PlayerCard({
   } card${card.archetype ? `, ${card.archetype}` : ''}.${statsText}`;
 
   return (
-    <div className={`season-card ${className}`} data-density={density}>
-      <ShieldDefs id={id} panelBottom={full ? PANEL_BOTTOM.full : PANEL_BOTTOM.compact} />
+    <div
+      ref={tilt.ref}
+      className={`season-card ${className}`}
+      data-density={density}
+      data-rarity={card.rarity}
+      style={{ '--sheen-phase': sheenPhase(`${player.id}`) } as CSSProperties}
+    >
+      <ShieldDefs id={id} panelBottom={panelBottom} />
+      <span aria-hidden="true" className="card-shadow">
+        <span style={{ clipPath: `url(#${id}-outer)` }} />
+      </span>
       <div
         className={`card-flip ${
           canFlip ? 'cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60 rounded-[6cqw]' : ''
         }`}
+        {...tilt.handlers}
         {...(canFlip
           ? {
               role: 'button',
@@ -468,9 +525,11 @@ export function PlayerCard({
             }
           : { role: 'img', 'aria-label': label })}
       >
-        <div className="card-flip-inner aspect-[5/7] w-full" data-flipped={flipped}>
-          {front}
-          {back}
+        <div className="card-tilt">
+          <div className="card-flip-inner aspect-[5/7] w-full" data-flipped={flipped}>
+            {front}
+            {back}
+          </div>
         </div>
       </div>
     </div>

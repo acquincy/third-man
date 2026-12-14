@@ -48,7 +48,7 @@ export function BrandMark({
     <button
       type="button"
       onClick={onClick}
-      className="group flex items-center gap-2 text-left whitespace-nowrap shrink-0 min-h-[44px] min-w-[44px] justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/70 rounded-lg px-1 py-1 transition-colors duration-150"
+      className="group btn btn-ghost h-11 min-w-11 -ml-1.5 px-1.5 gap-2"
       aria-label="Third Man, back to home"
     >
       <svg

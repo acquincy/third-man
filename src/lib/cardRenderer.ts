@@ -3,7 +3,7 @@ import { FRAME_INSET, PANEL_INSET, panelPath, shieldPath } from './cardShape';
 import { flagUrlFor } from './flags';
 import type { PercentileProfile, Player, StatMode } from '../types/player';
 import { getClubColors } from './clubColors';
-import { buildClaim, posterSurname, type PlayerClaim } from './poster';
+import { posterSurname, type PlayerClaim } from './poster';
 import { formatShortClubName } from './clubs';
 import { getClubLogoUrl } from './clubLogos';
 import { loadHeadshotImage } from './headshots';
@@ -40,7 +40,7 @@ export interface ProfileCardPayload {
   radarAxes?: ProfileRadarAxis[];
   customHeadline?: string;
   showGridTexture?: boolean;
-  /** The player's best ranking as a headline; computed from the profile when omitted. */
+  /** Not drawn any more: the poster carries no generated headline. Kept for callers. */
   claim?: PlayerClaim | null;
   /** The season card on the page: rarity, archetype, skills and strengths. */
   card?: SeasonCard;
@@ -75,9 +75,9 @@ export interface VsCardPayload {
   playerA: Player;
   playerB: Player;
   rows: VsComparisonRow[];
-  /** Rounds won by each side and the verdict, from scoreVs. */
-  score: VsResult['score'];
-  verdict: VsResult['verdict'];
+  /** Not drawn any more: the poster carries no score and no verdict. Kept for callers. */
+  score?: VsResult['score'];
+  verdict?: VsResult['verdict'];
   radarAxes?: VsRadarAxis[];
   mode: StatMode;
   /** The two season cards on the page. */
@@ -91,23 +91,20 @@ export interface VsCardPayload {
 
 export type ExportCardPayload = ProfileCardPayload | VsCardPayload;
 
+/** The site's matte black tokens (the @theme block in src/index.css), for the canvas. */
 const COLORS = {
-  bg: '#0A0B0D',
-  surface: '#121317',
-  surfaceAlt: '#1A1C21',
-  stock: '#17161A',
-  stock2: '#1F1E23',
-  stockLine: 'rgba(242, 240, 234, 0.12)',
-  hairline: 'rgba(242, 240, 234, 0.1)',
-  hairlineStrong: 'rgba(242, 240, 234, 0.16)',
-  ink: '#F2F0EA',
-  muted: '#9C9B95',
-  dim: '#5A5A62',
-  signal: '#F5D500',
-  low: '#E5484D',
-  barMuted: '#52525B',
+  bg: '#0a0a0a',
+  sunken: '#060606',
+  surface: '#121212',
+  surfaceAlt: '#1b1b1b',
+  lineSoft: 'rgba(242, 240, 234, 0.06)',
+  hairline: 'rgba(242, 240, 234, 0.09)',
+  hairlineStrong: 'rgba(242, 240, 234, 0.15)',
+  ink: '#f2f0ea',
+  muted: '#a6a59f',
+  signal: '#f5d500',
   track: 'rgba(242, 240, 234, 0.07)',
-  rival: '#5AB8FF',
+  rival: '#5ab8ff',
   halfway: 'rgba(242, 240, 234, 0.42)',
 };
 
@@ -176,8 +173,10 @@ function fitText(
    line for the median.
    ------------------------------------------------------------------ */
 
-const LOSER = '#878680';
-const SOFT = '#CBC9C2';
+/** ink-4: the side that is behind on a row. */
+const LOSER = '#8e8d87';
+/** ink-2 */
+const SOFT = '#cbc9c2';
 const SHIELD_PATH = 'M10 1 18.5 3.6V11c0 5.4-3.7 9.7-8.5 12-4.8-2.3-8.5-6.6-8.5-12V3.6L10 1Z';
 
 function roundedPath(
@@ -270,7 +269,7 @@ function drawClubBadge(
   ctx.fillStyle = secondary;
   ctx.fillRect(10, 0, 10, 24);
   ctx.restore();
-  ctx.strokeStyle = 'rgba(237, 237, 237, 0.4)';
+  ctx.strokeStyle = 'rgba(242, 240, 234, 0.4)';
   ctx.lineWidth = 1;
   ctx.stroke(shield);
   ctx.restore();
@@ -278,7 +277,7 @@ function drawClubBadge(
 
 /* ------------------------------------------------------------------
    Share cards. The season card from the page, drawn on canvas, in three
-   formats: two cards and a scoreline for a head-to-head, one card and
+   formats: two cards and the stat tape for a head-to-head, one card and
    its strengths for a profile. The page address is printed on each.
    ------------------------------------------------------------------ */
 
@@ -332,29 +331,6 @@ const TIER: Record<
     panel: 'rgba(255, 253, 247, 0.45)',
   },
 };
-
-/** Breaks text into at most `maxLines` lines that fit `maxWidth` in the current font. */
-function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, maxLines = 2): string[] {
-  const words = text.split(/\s+/);
-  const lines: string[] = [];
-  let line = '';
-  for (const word of words) {
-    const next = line ? `${line} ${word}` : word;
-    if (line && ctx.measureText(next).width > maxWidth) {
-      lines.push(line);
-      line = word;
-    } else {
-      line = next;
-    }
-  }
-  if (line) lines.push(line);
-  if (lines.length <= maxLines) return lines;
-  const kept = lines.slice(0, maxLines);
-  let last = `${kept[maxLines - 1]}…`;
-  while (last.length > 2 && ctx.measureText(last).width > maxWidth) last = `${last.slice(0, -2)}…`;
-  kept[maxLines - 1] = last;
-  return kept;
-}
 
 /** A percentile as a bar growing from the halfway line, as on the page. */
 function drawHalfwayBar(
@@ -470,15 +446,44 @@ function drawSeasonCard(
   const surname = posterSurname(player).toUpperCase();
   const at = (px: number, py: number) => [x + px * u, y + py * u] as const;
 
-  // Foil band, with the card's shadow
+  // Foil band. Its shadow is layered: a wide soft one far below, a mid one, and a tight
+  // contact shadow, so the card reads as an object standing off the page.
   ctx.save();
   ctx.translate(x, y);
   const outer = new Path2D(shieldPath(w, h));
-  ctx.shadowColor = 'rgba(0,0,0,0.6)';
-  ctx.shadowBlur = 9 * u;
-  ctx.shadowOffsetY = 5 * u;
-  ctx.fillStyle = gradientAcross(ctx, 0, 0, w, h, tier.foil);
-  ctx.fill(outer);
+  const foil = gradientAcross(ctx, 0, 0, w, h, tier.foil);
+  for (const [alpha, blur, drop] of [
+    [0.55, 16, 11],
+    [0.5, 6, 4],
+    [0.6, 1.4, 1],
+  ] as const) {
+    ctx.shadowColor = `rgba(0,0,0,${alpha})`;
+    ctx.shadowBlur = blur * u;
+    ctx.shadowOffsetY = drop * u;
+    ctx.fillStyle = foil;
+    ctx.fill(outer);
+  }
+  ctx.restore();
+
+  // Bevelled rim: light catches the top of the band, the bottom falls into shade, and a thin
+  // bright line runs round the outer edge.
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.clip(outer);
+  const bevel = ctx.createLinearGradient(0, 0, w * 0.35, h);
+  bevel.addColorStop(0, 'rgba(255,255,255,0.5)');
+  bevel.addColorStop(0.3, 'rgba(255,255,255,0)');
+  bevel.addColorStop(0.7, 'rgba(0,0,0,0)');
+  bevel.addColorStop(1, 'rgba(0,0,0,0.42)');
+  ctx.fillStyle = bevel;
+  ctx.fillRect(0, 0, w, h);
+  const edge = ctx.createLinearGradient(0, 0, 0, h);
+  edge.addColorStop(0, 'rgba(255,255,255,0.75)');
+  edge.addColorStop(0.5, 'rgba(255,255,255,0.12)');
+  edge.addColorStop(1, 'rgba(0,0,0,0.35)');
+  ctx.strokeStyle = edge;
+  ctx.lineWidth = Math.max(1.5, 0.7 * u);
+  ctx.stroke(outer);
   ctx.restore();
 
   // Body, clipped to the inner edge
@@ -516,6 +521,35 @@ function drawSeasonCard(
   ctx.lineWidth = Math.max(2, 0.6 * u);
   ctx.stroke(panel);
   ctx.restore();
+
+  // Sheen, held still: one soft diagonal band of light across the face, a faint second one
+  // behind it, and shade gathering towards the base. Then the inner lip of the rim.
+  const sheen = ctx.createLinearGradient(x - 10 * u, y + 20 * u, x + 80 * u, y + 86 * u);
+  sheen.addColorStop(0, 'rgba(255,255,255,0)');
+  sheen.addColorStop(0.3, 'rgba(255,255,255,0)');
+  sheen.addColorStop(0.43, 'rgba(255,255,255,0.2)');
+  sheen.addColorStop(0.5, 'rgba(255,255,255,0.05)');
+  sheen.addColorStop(0.56, 'rgba(255,255,255,0.11)');
+  sheen.addColorStop(0.66, 'rgba(255,255,255,0)');
+  sheen.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = sheen;
+  ctx.fillRect(x, y, w, h);
+  const shade = ctx.createLinearGradient(0, y + 70 * u, 0, y + h);
+  shade.addColorStop(0, 'rgba(0,0,0,0)');
+  shade.addColorStop(1, 'rgba(0,0,0,0.14)');
+  ctx.fillStyle = shade;
+  ctx.fillRect(x, y, w, h);
+  {
+    const lip = new Path2D();
+    lip.addPath(new Path2D(shieldPath(w, h, FRAME_INSET)), new DOMMatrix().translate(x, y));
+    const lipLine = ctx.createLinearGradient(0, y, 0, y + h);
+    lipLine.addColorStop(0, 'rgba(0,0,0,0.38)');
+    lipLine.addColorStop(0.55, 'rgba(0,0,0,0.12)');
+    lipLine.addColorStop(1, 'rgba(255,255,255,0.4)');
+    ctx.strokeStyle = lipLine;
+    ctx.lineWidth = Math.max(1.5, 0.9 * u);
+    ctx.stroke(lip);
+  }
 
   // Position, Early tag (no overall is printed)
   const colX = x + 18.5 * u;
@@ -635,12 +669,30 @@ function drawFooter(
   ctx.fillText(note, w - pad, base);
 }
 
-/** The rounds that decided it: the widest winning gaps first, draws only to fill the list. */
-function pickDecisiveRows(rows: VsComparisonRow[], count: number): VsComparisonRow[] {
-  const byGap = (a: VsComparisonRow, b: VsComparisonRow) => b.relativeGap - a.relativeGap;
-  const won = rows.filter((r) => r.outcome === 'A' || r.outcome === 'B').sort(byGap);
-  const drawn = rows.filter((r) => r.outcome === 'draw').sort(byGap);
-  return [...won, ...drawn].slice(0, count);
+/** A matte panel, as `.panel` on the site: one step above the page, a hairline, a faint top light. */
+function drawPanel(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.7)';
+  ctx.shadowBlur = 24;
+  ctx.shadowOffsetY = 10;
+  roundedPath(ctx, x, y, w, h, r);
+  ctx.fillStyle = COLORS.surface;
+  ctx.fill();
+  ctx.restore();
+  ctx.save();
+  roundedPath(ctx, x + 0.5, y + 0.5, w - 1, h - 1, r);
+  ctx.strokeStyle = COLORS.hairline;
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.clip();
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
+  ctx.fillRect(x, y + 1, w, 1);
+  ctx.restore();
+}
+
+/** The rows the tape prints: the page's own order, without the ones neither player has a figure for. */
+function pickTapeRows(rows: VsComparisonRow[], count: number): VsComparisonRow[] {
+  return rows.filter((r) => r.valA !== null || r.valB !== null).slice(0, count);
 }
 
 /** Tale of the tape: value, bar, label, bar, value. Sides keep the page's colours. */
@@ -652,13 +704,14 @@ function drawTape(
   w: number,
   h: number,
   k: number,
-  compact: boolean
+  compact: boolean,
+  labelWidth?: number
 ) {
   if (rows.length === 0) return;
   const rowH = h / rows.length;
   let valSize = Math.min((compact ? 30 : 40) * k, rowH * 0.7);
   const labelSize = (compact ? 13 : 15) * k;
-  const labelW = (compact ? 190 : 250) * k;
+  const labelW = labelWidth ?? (compact ? 190 : 250) * k;
   // The value column is as wide as the widest figure, so long ones never run into the bars.
   const widest = () => {
     ctx.font = `800 ${valSize}px ${DISPLAY}`;
@@ -685,7 +738,7 @@ function drawTape(
     const aWins = row.winner === 'A';
     const bWins = row.winner === 'B';
     if (i > 0) {
-      ctx.fillStyle = 'rgba(242, 240, 234, 0.07)';
+      ctx.fillStyle = COLORS.lineSoft;
       ctx.fillRect(x, Math.round(mid - rowH / 2), w, 1);
     }
     ctx.font = `800 ${valSize}px ${DISPLAY}`;
@@ -718,50 +771,17 @@ const VS_EMBLEM_PATHS = [
   'M26.6 4H34.5L35.6 5.3L35 8.3H32.2L32.5 6.6H27.7L27.2 9.4H33.2L34.4 10.7L33.4 16.5L31.8 18H24.3L23.2 16.7L23.8 13.6H26.6L26.3 15.4H31L31.5 12.1H25.5L24.3 10.8L25.2 5.5L26.6 4Z',
 ];
 
-/**
- * The glowing VS mark, then the verdict headline and sentence, centred on `cx`. No points are
- * printed. Returns the last baseline.
- */
-function drawScoreBlock(
-  ctx: CanvasRenderingContext2D,
-  payload: VsCardPayload,
-  cx: number,
-  top: number,
-  maxW: number,
-  k: number,
-  scoreSize: number,
-  headMax: number
-): number {
-  const { verdict } = payload;
-  // The mark fills the space the scoreline used to: `scoreSize` tall with its 38:22 shape.
-  const markH = scoreSize * 0.62;
+/** The glowing yellow VS mark, `markH` tall, centred on (cx, cy). Nothing is printed with it. */
+function drawVsMark(ctx: CanvasRenderingContext2D, cx: number, cy: number, markH: number) {
   const scale = markH / 22;
-  const baseline = top + scoreSize * 0.73;
   ctx.save();
-  ctx.translate(cx - (38 * scale) / 2, baseline - markH);
+  ctx.translate(cx - (38 * scale) / 2, cy - markH / 2);
   ctx.scale(scale, scale);
   ctx.fillStyle = COLORS.signal;
-  ctx.shadowColor = 'rgba(245, 213, 0, 0.6)';
-  ctx.shadowBlur = scoreSize * 0.16;
+  ctx.shadowColor = 'rgba(245, 213, 0, 0.55)';
+  ctx.shadowBlur = markH * 0.28;
   for (const d of VS_EMBLEM_PATHS) ctx.fill(new Path2D(d));
   ctx.restore();
-  ctx.textAlign = 'center';
-
-  let y = baseline;
-
-  const head = verdict.headline.toUpperCase();
-  const headSize = fitText(ctx, head, maxW, (sz) => `800 ${sz}px ${DISPLAY}`, Math.round(headMax), 28);
-  y += 20 * k + headSize * 0.78;
-  ctx.fillStyle = COLORS.ink;
-  ctx.fillText(head, cx, y);
-
-  ctx.font = `500 ${17 * k}px ${SANS}`;
-  ctx.fillStyle = SOFT;
-  for (const line of wrapText(ctx, verdict.line, maxW, 2)) {
-    y += 25 * k;
-    ctx.fillText(line, cx, y);
-  }
-  return y;
 }
 
 function renderVsCard(
@@ -777,14 +797,15 @@ function renderVsCard(
   const cardA = payload.cardA ?? cardFor(playerA);
   const cardB = payload.cardB ?? cardFor(playerB);
   const land = format === 'land';
+  const story = format === 'story';
   const k = land ? 1 : 1.3;
   const pad = land ? 40 : 56;
   const barH = land ? 60 : 96;
   const footH = land ? 54 : 84;
-  // Who is ahead is always judged per 90; the note says what the figures on the card are.
-  const sample = `${mode === 'total' ? 'Season totals shown, judged on per-90 rates' : 'Per-90 rates'}  ·  ${
-    playerA.lastName
-  } ${playerA.minutes.toLocaleString('en-US')} min  ·  ${playerB.lastName} ${playerB.minutes.toLocaleString('en-US')} min`;
+  // What the figures on the tape are, and how much football they come from.
+  const sample = `${mode === 'total' ? 'Season totals' : 'Per 90'}  ·  ${playerA.lastName} ${playerA.minutes.toLocaleString(
+    'en-US'
+  )} min  ·  ${playerB.lastName} ${playerB.minutes.toLocaleString('en-US')} min`;
 
   ctx.fillStyle = COLORS.bg;
   ctx.fillRect(0, 0, w, h);
@@ -793,40 +814,62 @@ function renderVsCard(
     playerA.comp === 'ucl' ? 'Champions League ' : playerA.comp === 'combined' ? 'League + Champions League ' : '';
   drawTopBar(ctx, w, pad, barH, k, `Head to head  ·  ${compTag}2026/27`);
 
-  let tapeTop: number;
-  let tapeBottom: number;
-  let tapeRows: number;
+  let noteY: number;
   if (land) {
-    // Cards at the edges, the VS mark between them, the tape underneath
-    const cardW = 244;
-    const cardY = barH + 12;
+    // A card at each edge; between them the VS mark over the tape.
+    const cardW = 310;
+    const cardH = cardW * 1.4;
+    const cardY = barH + 48;
+    const colX = pad + cardW + 30;
+    const colW = w - colX * 2;
+    const tape = pickTapeRows(rows, 6);
+    const markH = 62;
+    const markGap = 22;
+    const vPad = 8;
+    const rowH = tape.length ? Math.min(60, (cardH - markH - markGap - vPad * 2) / tape.length) : 0;
+    const panelH = tape.length ? rowH * tape.length + vPad * 2 : 0;
+    const blockH = markH + (tape.length ? markGap + panelH : 0);
+    const top = cardY + (cardH - blockH) / 2;
+    // The panel first, so the cards' shadows fall on it and not the other way round.
+    if (tape.length) {
+      const panelY = top + markH + markGap;
+      drawPanel(ctx, colX, panelY, colW, panelH, 14);
+      drawTape(ctx, tape, colX + 18, panelY + vPad, colW - 36, rowH * tape.length, k, true, 150);
+    }
     drawSeasonCard(ctx, cardA, headshotA, pad, cardY, cardW, COLORS.bg);
     drawSeasonCard(ctx, cardB, headshotB, w - pad - cardW, cardY, cardW, COLORS.bg);
-    const centreW = w - (pad + cardW + 36) * 2;
-    drawScoreBlock(ctx, payload, w / 2, cardY + 14, centreW, k, 150, 62);
-    tapeTop = cardY + cardW * 1.4 + 22;
-    tapeBottom = h - footH - 30;
-    tapeRows = 4;
+    drawVsMark(ctx, w / 2, top + markH / 2, markH);
+    noteY = h - footH - 15;
   } else {
-    const story = format === 'story';
-    const cardW = story ? 440 : 380;
-    const gap = 60;
-    const cardY = barH + (story ? 54 : 18);
-    const x0 = (w - cardW * 2 - gap) / 2;
-    drawSeasonCard(ctx, cardA, headshotA, x0, cardY, cardW, COLORS.bg);
-    drawSeasonCard(ctx, cardB, headshotB, x0 + cardW + gap, cardY, cardW, COLORS.bg);
-    const blockTop = cardY + cardW * 1.4 + (story ? 56 : 30);
-    const blockBottom = drawScoreBlock(ctx, payload, w / 2, blockTop, w - pad * 2, k, story ? 230 : 170, story ? 100 : 78);
-    tapeTop = blockBottom + (story ? 50 : 28);
-    tapeBottom = h - footH - (story ? 70 : 46);
-    tapeRows = story ? Math.min(6, Math.max(4, Math.floor((tapeBottom - tapeTop) / 78))) : 4;
+    // The two cards side by side with the VS mark in the gap, the tape filling the rest.
+    const gap = 120;
+    const cardW = (w - pad * 2 - gap) / 2;
+    const cardH = cardW * 1.4;
+    const regionTop = barH + (story ? 34 : 14);
+    const regionBottom = h - footH - (story ? 84 : 54);
+    const vGap = story ? 64 : 38;
+    const vPad = story ? 14 : 10;
+    const tape = pickTapeRows(rows, story ? 10 : 7);
+    const room = regionBottom - regionTop - cardH - vGap - vPad * 2;
+    const rowH = tape.length ? Math.min(story ? 120 : 76, room / tape.length) : 0;
+    const panelH = tape.length ? rowH * tape.length + vPad * 2 : 0;
+    const total = cardH + (tape.length ? vGap + panelH : 0);
+    const cardY = regionTop + Math.max(0, (regionBottom - regionTop - total) / 2);
+    const panelY = cardY + cardH + vGap;
+    if (tape.length) {
+      drawPanel(ctx, pad, panelY, w - pad * 2, panelH, 18);
+      drawTape(ctx, tape, pad + 30, panelY + vPad, w - pad * 2 - 60, rowH * tape.length, k, false);
+    }
+    drawSeasonCard(ctx, cardA, headshotA, pad, cardY, cardW, COLORS.bg);
+    drawSeasonCard(ctx, cardB, headshotB, pad + cardW + gap, cardY, cardW, COLORS.bg);
+    drawVsMark(ctx, w / 2, cardY + cardH * 0.46, 64);
+    noteY = (tape.length ? panelY + panelH : cardY + cardH) + (story ? 44 : 34);
   }
 
-  drawTape(ctx, pickDecisiveRows(rows, tapeRows), pad, tapeTop, w - pad * 2, tapeBottom - tapeTop, k, land);
   ctx.textAlign = 'center';
   fitText(ctx, sample, w - pad * 2, (sz) => `500 ${sz}px ${SANS}`, Math.round(12 * k), 9);
   ctx.fillStyle = COLORS.muted;
-  ctx.fillText(sample, w / 2, tapeBottom + (land ? 17 : 30));
+  ctx.fillText(sample, w / 2, noteY);
 
   drawFooter(ctx, w, h, pad, footH, k, linkText, 'Who you got?');
 }
@@ -844,7 +887,7 @@ function drawStandings(
   stats.forEach((stat, i) => {
     const mid = y + i * rowH + rowH / 2;
     if (i > 0) {
-      ctx.fillStyle = COLORS.hairline;
+      ctx.fillStyle = COLORS.lineSoft;
       ctx.fillRect(x, Math.round(mid - rowH / 2), w, 1);
     }
     const labelW = w * 0.4;
@@ -878,9 +921,8 @@ function renderProfileCard(
   headshot: HTMLImageElement | null
 ) {
   const { profile, headlineStats, linkText } = payload;
-  const { player, evaluations, peerLabel, meetsThreshold } = profile;
+  const { player, peerLabel } = profile;
   const card = payload.card ?? cardFor(player);
-  const claim = payload.claim !== undefined ? payload.claim : buildClaim(evaluations, peerLabel, meetsThreshold);
   const land = format === 'land';
   const story = format === 'story';
   const k = land ? 1 : 1.3;
@@ -896,40 +938,28 @@ function renderProfileCard(
     player.comp === 'ucl' ? 'Champions League' : player.comp === 'combined' ? `${player.league} + Champions League` : player.league;
   drawTopBar(ctx, w, pad, barH, k, `${compText}  ·  2026/27`);
 
-  /** The claim, or the headline figures when the numbers make no claim. Returns the bottom. */
-  const drawLead = (x: number, top: number, width: number, align: 'left' | 'center', kickerSize: number): number => {
-    const ax = align === 'left' ? x : x + width / 2;
+  /** The headline figures: a label over a large number, up to three. Returns the bottom. */
+  const drawTiles = (x: number, top: number, width: number, align: 'left' | 'center', size: number): number => {
+    if (tiles.length === 0) return top;
     ctx.textAlign = align;
-    if (claim) {
-      const kicker = claim.kicker.toUpperCase();
-      const size = fitText(ctx, kicker, width, (sz) => `900 ${sz}px ${DISPLAY}`, Math.round(kickerSize), 40);
-      const base = top + size * 0.76;
-      ctx.fillStyle = COLORS.signal;
-      ctx.fillText(kicker, ax, base);
-      ctx.font = `500 ${18 * k}px ${SANS}`;
-      ctx.fillStyle = SOFT;
-      let y = base + 8 * k;
-      for (const line of wrapText(ctx, claim.line, width, 2)) {
-        y += 26 * k;
-        ctx.fillText(line, ax, y);
-      }
-      return y;
-    }
-    // No claim: three plain figures
-    const colW = width / Math.max(1, tiles.length);
+    const colW = width / tiles.length;
+    const base = top + 24 * k + size * 0.74;
     tiles.forEach((tile, i) => {
       const tx = align === 'left' ? x + i * colW : x + i * colW + colW / 2;
-      fitText(ctx, tile.label, colW - 14 * k, (sz) => `500 ${sz}px ${SANS}`, Math.round(14 * k), 10);
+      if (i > 0) {
+        ctx.fillStyle = COLORS.hairline;
+        ctx.fillRect(Math.round(x + i * colW - (align === 'left' ? 22 * k : 0)), top, 1, base - top);
+      }
+      fitText(ctx, tile.label, colW - 30 * k, (sz) => `500 ${sz}px ${SANS}`, Math.round(14 * k), 10);
       ctx.fillStyle = COLORS.muted;
-      ctx.fillText(tile.label, tx, top + 16 * k);
-      ctx.font = `800 ${kickerSize * 0.55}px ${DISPLAY}`;
+      ctx.fillText(tile.label, tx, top + 14 * k);
+      fitText(ctx, tile.value, colW - 30 * k, (sz) => `800 ${sz}px ${DISPLAY}`, Math.round(size), 24);
       ctx.fillStyle = COLORS.ink;
-      ctx.fillText(tile.value, tx, top + 22 * k + kickerSize * 0.46);
+      ctx.fillText(tile.value, tx, base);
     });
-    return top + 22 * k + kickerSize * 0.46;
+    return base;
   };
 
-  const strengths = card.strengths.slice(0, 3);
   const heading = (text: string, x: number, y: number) => {
     ctx.textAlign = 'left';
     ctx.font = `500 ${14 * k}px ${SANS}`;
@@ -937,59 +967,53 @@ function renderProfileCard(
     ctx.fillText(text, x, y);
   };
 
+  /** Strengths in a panel between `top` and `bottom`, as many rows as fit up to `max`. */
+  const drawStrengths = (x: number, top: number, width: number, bottom: number, max: number, maxRowH: number) => {
+    const strengths = card.strengths.slice(0, max);
+    if (strengths.length === 0) return;
+    heading('Strengths', x, top);
+    const panelY = top + 14 * k;
+    const vPad = 8 * k;
+    const rowH = Math.min(maxRowH, (bottom - panelY - vPad * 2) / strengths.length);
+    drawPanel(ctx, x, panelY, width, rowH * strengths.length + vPad * 2, 14 * k);
+    drawStandings(ctx, strengths, x + 20 * k, panelY + vPad, width - 40 * k, rowH, k);
+  };
+
   if (land) {
-    // The card on the left, the claim and strengths beside it
+    // The card on the left; name, headline figures and strengths beside it
     const cardW = 372;
     const cardY = barH + 10;
-    drawSeasonCard(ctx, card, headshot, pad, cardY, cardW, COLORS.bg);
     const x = pad + cardW + 52;
     const width = w - x - pad;
 
     ctx.textAlign = 'left';
     const name = player.name.toUpperCase();
-    const nameSize = fitText(ctx, name, width, (sz) => `800 ${sz}px ${DISPLAY}`, 64, 30);
+    const nameSize = fitText(ctx, name, width, (sz) => `800 ${sz}px ${DISPLAY}`, 72, 30);
+    const nameBase = cardY + 20 + nameSize * 0.78;
     ctx.fillStyle = COLORS.ink;
-    ctx.fillText(name, x, cardY + 14 + nameSize * 0.78);
+    ctx.fillText(name, x, nameBase);
     ctx.font = `500 17px ${SANS}`;
     ctx.fillStyle = SOFT;
-    const sub = [
-      `${RARITY_LABEL[card.rarity]} card`,
-      card.roleScore !== null && player.qualified ? `${card.roleScore} OVR` : null,
-      card.archetype,
-      formatShortClubName(player.squad),
-    ]
+    const sub = [`${RARITY_LABEL[card.rarity]} card`, card.archetype, formatShortClubName(player.squad)]
       .filter(Boolean)
       .join('  ·  ');
-    ctx.fillText(sub, x, cardY + 14 + nameSize * 0.78 + 30);
+    ctx.fillText(sub, x, nameBase + 32);
 
-    const leadBottom = drawLead(x, cardY + 124, width, 'left', 132);
-    if (strengths.length > 0) {
-      const top = Math.max(leadBottom + 34, cardY + 330);
-      heading('Strengths', x, top);
-      const rowsTop = top + 12;
-      const rowH = Math.min(52, (h - footH - 40 - rowsTop) / strengths.length);
-      drawStandings(ctx, strengths, x, rowsTop, width, rowH, k);
-    }
+    const tilesBottom = drawTiles(x, nameBase + 72, width, 'left', 84);
+    drawStrengths(x, tilesBottom + 46, width, h - footH - 40, 4, 58);
+    drawSeasonCard(ctx, card, headshot, pad, cardY, cardW, COLORS.bg);
     ctx.textAlign = 'left';
     fitText(ctx, caption, width, (sz) => `500 ${sz}px ${SANS}`, 12, 9);
     ctx.fillStyle = COLORS.muted;
     ctx.fillText(caption, x, h - footH - 14);
   } else {
-    // The card on top, the claim and strengths under it
+    // The card on top; headline figures and strengths under it
     const cardW = story ? 640 : 470;
     const cardY = barH + (story ? 60 : 16);
     drawSeasonCard(ctx, card, headshot, (w - cardW) / 2, cardY, cardW, COLORS.bg);
     const width = w - pad * 2;
-    let y = drawLead(pad, cardY + cardW * 1.4 + (story ? 64 : 34), width, 'center', story ? 180 : 132);
-
-    if (strengths.length > 0) {
-      y += story ? 80 : 46;
-      heading('Strengths', pad, y);
-      const rowsTop = y + 14;
-      const bottom = h - footH - (story ? 90 : 50);
-      const rowH = Math.min(story ? 128 : 62, (bottom - rowsTop) / strengths.length);
-      drawStandings(ctx, strengths, pad, rowsTop, width, rowH, k);
-    }
+    const y = drawTiles(pad, cardY + cardW * 1.4 + (story ? 76 : 44), width, 'center', story ? 124 : 88);
+    drawStrengths(pad, y + (story ? 84 : 52), width, h - footH - (story ? 92 : 52), story ? 5 : 4, story ? 128 : 66);
     ctx.textAlign = 'center';
     fitText(ctx, caption, width, (sz) => `500 ${sz}px ${SANS}`, Math.round(12 * k), 9);
     ctx.fillStyle = COLORS.muted;

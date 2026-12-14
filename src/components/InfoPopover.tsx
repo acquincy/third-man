@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { X } from 'lucide-react';
+import { CloseIcon, HelpIcon } from './icons/ui';
 
 interface InfoPopoverProps {
   /** Heading of the explanation, also the button's accessible name. */
@@ -54,18 +54,18 @@ export function InfoPopover({ title, triggerLabel, children, align = 'right', cl
 
   const body = (
     <>
-      <div className="flex items-start justify-between gap-3 mb-2.5">
-        <h3 className="text-body font-semibold text-ink">{title}</h3>
+      <div className="info-panel-head">
+        <h3 className="section-title section-title-sm">{title}</h3>
         <button
           type="button"
           onClick={() => setOpen(false)}
           aria-label={`Close: ${title}`}
-          className="w-11 h-11 sm:w-7 sm:h-7 -mt-2 -mr-2 sm:-mt-1 sm:-mr-1 rounded-lg border border-line-strong bg-surface hover:bg-hover text-ink-3 hover:text-ink inline-flex items-center justify-center transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
+          className="btn btn-ghost btn-icon btn-sm -mt-1 -mr-1.5"
         >
-          <X className="w-4 h-4 sm:w-3.5 sm:h-3.5" strokeWidth={1.75} />
+          <CloseIcon />
         </button>
       </div>
-      <div className="text-xs leading-relaxed text-ink-2 space-y-2">{children}</div>
+      <div className="info-panel-body">{children}</div>
     </>
   );
 
@@ -77,15 +77,10 @@ export function InfoPopover({ title, triggerLabel, children, align = 'right', cl
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
         aria-label={title}
-        className="group inline-flex items-center justify-center gap-1.5 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 p-1 text-xs font-medium text-ink-3 hover:text-ink rounded-md transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
+        className={`btn btn-ghost info-trigger ${triggerLabel ? '' : 'btn-icon'}`}
       >
         {triggerLabel && <span>{triggerLabel}</span>}
-        <span
-          aria-hidden="true"
-          className="w-4 h-4 rounded-full bg-ink-4 group-hover:bg-ink text-sunken text-meta font-semibold inline-flex items-center justify-center leading-none transition-colors duration-150"
-        >
-          ?
-        </span>
+        <HelpIcon />
       </button>
 
       {open && !mobile && (
@@ -93,7 +88,7 @@ export function InfoPopover({ title, triggerLabel, children, align = 'right', cl
           id={panelId}
           role="dialog"
           aria-label={title}
-          className={`absolute top-full mt-2 z-40 w-[min(22rem,calc(100vw-3rem))] rounded-2xl bg-overlay border border-line-strong p-5 shadow-pop text-left ${
+          className={`panel-raised info-panel absolute top-full mt-2 z-40 w-[min(22rem,calc(100vw-3rem))] ${
             align === 'right' ? 'right-0' : 'left-0'
           }`}
         >
@@ -115,7 +110,7 @@ export function InfoPopover({ title, triggerLabel, children, align = 'right', cl
               id={panelId}
               data-info-panel="true"
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-[90vw] rounded-2xl bg-overlay border border-line-strong p-5 shadow-pop text-left"
+              className="panel-raised info-panel w-full max-w-[min(90vw,26rem)] max-h-[85dvh] overflow-y-auto"
             >
               {body}
             </div>

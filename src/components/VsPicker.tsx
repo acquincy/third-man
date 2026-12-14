@@ -1,5 +1,5 @@
-import { Plus, X } from 'lucide-react';
 import type { Player } from '../types/player';
+import { CloseIcon, PlusIcon } from './icons';
 import { PlayerAvatar } from './PlayerAvatar';
 import { VsEmblemIcon } from './VsEmblemIcon';
 
@@ -11,7 +11,7 @@ interface VsPickerProps {
   onLaunch: () => void;
 }
 
-const SIDE_RING = { left: '#f5d500', right: '#5ab8ff' } as const;
+const SIDE_RING = { left: 'var(--color-signal)', right: 'var(--color-rival)' } as const;
 
 function Slot({
   player,
@@ -28,7 +28,7 @@ function Slot({
         aria-hidden="true"
         className="inline-flex items-center justify-center size-9 shrink-0 rounded-full border border-dashed border-line-strong text-ink-4"
       >
-        <Plus className="w-3.5 h-3.5" strokeWidth={1.75} />
+        <PlusIcon size={14} />
       </span>
     );
   }
@@ -41,11 +41,8 @@ function Slot({
       className="group relative inline-flex size-11 sm:size-9 shrink-0 items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
     >
       <PlayerAvatar player={player} size={36} ringColor={SIDE_RING[side]} />
-      <span
-        aria-hidden="true"
-        className={`absolute -top-0.5 ${side === 'left' ? '-left-0.5' : '-right-0.5'} inline-flex size-4 items-center justify-center rounded-full bg-raised border border-line-strong text-ink-3 group-hover:text-ink`}
-      >
-        <X className="w-2.5 h-2.5" strokeWidth={2.25} />
+      <span aria-hidden="true" className={`vs-slot-x group-hover:text-ink ${side === 'left' ? '-left-0.5' : '-right-0.5'}`}>
+        <CloseIcon size={10} strokeWidth={2.25} />
       </span>
     </button>
   );
@@ -74,13 +71,9 @@ export function VsPicker({ picks, onRemove, onLaunch }: VsPickerProps) {
         aria-disabled={!ready}
         aria-label={label}
         title={label}
-        className={`inline-flex items-center justify-center h-11 sm:h-9 px-2.5 rounded-lg border transition-[color,background-color,border-color,filter] duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60 ${
-          ready
-            ? 'bg-signal text-signal-ink border-signal hover:bg-signal-hover drop-shadow-[0_0_10px_rgba(245,213,0,0.45)] cursor-pointer'
-            : 'bg-sunken border-line text-ink-4 cursor-default'
-        }`}
+        className={`btn vs-launch ${ready ? 'btn-signal' : 'btn-secondary'}`}
       >
-        <VsEmblemIcon width={30} height={17} />
+        <VsEmblemIcon />
       </button>
       <Slot player={right} side="right" onRemove={onRemove} />
       <span role="status" className="sr-only">

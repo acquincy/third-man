@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, ChevronDown, Search, Share, UserPlus } from 'lucide-react';
 import { buildVsRows, type ExportCardPayload, type VsComparisonRow, type VsRadarAxis } from '../lib/cardRenderer';
 import { formatShortClubName } from '../lib/clubs';
 import {
@@ -25,6 +24,19 @@ import { PlayerCard } from './PlayerCard';
 import { CopyLinkButton } from './Poster';
 import { Segmented } from './Segmented';
 import { VsEmblemIcon } from './VsEmblemIcon';
+import {
+  AddPlayerIcon,
+  BoltIcon,
+  CheckIcon,
+  ChevronDownIcon,
+  ClaimIcon,
+  ProgressIcon,
+  SearchIcon,
+  ShareIcon,
+  WallIcon,
+  statIcons,
+  type IconComponent,
+} from './icons';
 import { CompIcon } from './CompIcon';
 import { SelectMenu } from './SelectMenu';
 
@@ -49,36 +61,41 @@ interface VsMatchupProps extends Omit<VsViewProps, 'playerB'> {
   sharedScopes: ScopeKind[];
 }
 
-/** The share card prints season totals, like the page; who is ahead is still judged per 90. */
+/** The share card prints season totals, like the page. */
 const MODE: StatMode = 'total';
 
-interface TugBarProps {
-  /** How much each side has; the bigger one gets the longer bar. */
-  a: number;
-  b: number;
+type Lead = 'A' | 'B' | null;
+
+/** Which side has the better figure; a side with no figure never leads. */
+function leadOf(valA: number | null, valB: number | null, lowerIsBetter = false): Lead {
+  if (valA === null && valB === null) return null;
+  if (valB === null) return 'A';
+  if (valA === null) return 'B';
+  if (valA === valB) return null;
+  return valA > valB !== lowerIsBetter ? 'A' : 'B';
 }
 
-/**
- * Two bars that meet in the middle: each grows out from the centre line, and the side with
- * more fills its half. The trailing side keeps its colour, dimmed.
- */
-function TugBar({ a, b }: TugBarProps) {
-  const max = Math.max(a, b);
-  const widthA = max > 0 ? (a / max) * 100 : 0;
-  const widthB = max > 0 ? (b / max) * 100 : 0;
+interface TugBarProps {
+  /** How much each side has. */
+  a: number;
+  b: number;
+  /** Who gets the full-strength bar; the other keeps its colour, dimmed. Level: both full. */
+  lead: Lead;
+  /** A fixed scale (99 for card stats). Without it the bigger side fills its half. */
+  max?: number;
+}
+
+/** Two bars that meet in the middle: each grows out from the centre line. */
+function TugBar({ a, b, lead, max }: TugBarProps) {
+  const top = max ?? Math.max(a, b);
+  const width = (v: number) => (top > 0 ? Math.min(100, Math.max(0, (v / top) * 100)) : 0);
   return (
-    <div aria-hidden="true" className="flex w-full h-2.5">
-      <div className="flex-1 flex justify-end bg-raised rounded-l-full overflow-hidden">
-        <div
-          className={`h-full bg-signal rounded-l-full transition-[width] duration-500 ${a >= b ? '' : 'opacity-40'}`}
-          style={{ width: `${widthA}%` }}
-        />
+    <div aria-hidden="true" className="vs-bar">
+      <div className="vs-bar-half vs-bar-half-a">
+        <div className="vs-bar-fill" data-lead={lead !== 'B'} style={{ width: `${width(a)}%` }} />
       </div>
-      <div className="flex-1 flex justify-start bg-raised rounded-r-full overflow-hidden">
-        <div
-          className={`h-full bg-rival rounded-r-full transition-[width] duration-500 ${b >= a ? '' : 'opacity-40'}`}
-          style={{ width: `${widthB}%` }}
-        />
+      <div className="vs-bar-half vs-bar-half-b">
+        <div className="vs-bar-fill" data-lead={lead !== 'A'} style={{ width: `${width(b)}%` }} />
       </div>
     </div>
   );
@@ -87,38 +104,83 @@ function TugBar({ a, b }: TugBarProps) {
 interface TugRowData {
   id: string;
   label: string;
-  /** Bar amounts for each side: whoever has more gets the longer bar. */
+  /** Bar amounts for each side. */
   a: number;
   b: number;
   /** The figures shown at each end of the bar. */
   textA: string;
   textB: string;
-  /** Shown under the name for stats where the smaller number is the better one. */
+  /** The side with the better figure: the bigger one, or the smaller where fewer is better. */
+  lead: Lead;
+  /** Shown beside the name for stats where the smaller number is the better one. */
   note?: string;
+  /** The stat's icon, for rows that are not under an icon heading. */
+  icon?: IconComponent;
+  /** A fixed bar scale instead of the bigger side filling its half. */
+  max?: number;
+  /** What a screen reader calls the row when the visible label is not enough. */
+  ariaLabel?: string;
 }
 
-/** One stat: its name above, each player's figure at their end of the joined bar. */
-function TugRow({ label, a, b, textA, textB, note }: TugRowData) {
-  const figure = (lead: boolean, side: 'A' | 'B') =>
-    `w-12 sm:w-14 shrink-0 tabular-nums text-body ${side === 'B' ? 'text-right' : ''} ${
-      lead ? 'font-semibold text-ink' : 'text-ink-3'
-    }`;
+/** One stat: its name in the centre, each player's figure at their end of the joined bar. */
+function TugRow({ label, a, b, textA, textB, lead, note, icon: RowIcon, max, ariaLabel }: TugRowData) {
   return (
-    <li className="py-2" aria-label={`${label}: ${textA} against ${textB}`}>
-      <div className="text-center text-xs font-medium text-ink-2 leading-snug">
-        {label}
-        {note && <span className="font-normal text-ink-4"> · {note}</span>}
+    <li
+      className="vs-row"
+      aria-label={ariaLabel ?? `${label}${note ? ` (${note})` : ''}: ${textA} against ${textB}`}
+    >
+      <div className="vs-row-label">
+        {RowIcon && <RowIcon size={13} />}
+        <span className="min-w-0">
+          {label}
+          {note && <span className="vs-row-note"> · {note}</span>}
+        </span>
       </div>
-      <div className="mt-1.5 flex items-center gap-2 sm:gap-3">
-        <span className={figure(a > b, 'A')}>{textA}</span>
-        <div className="flex-1 min-w-0">
-          <TugBar a={a} b={b} />
-        </div>
-        <span className={figure(b > a, 'B')}>{textB}</span>
+      <div className="vs-row-line">
+        <span className="vs-fig" data-lead={lead === 'A'}>
+          {textA}
+        </span>
+        <TugBar a={a} b={b} lead={lead} max={max} />
+        <span className="vs-fig vs-fig-b" data-lead={lead === 'B'}>
+          {textB}
+        </span>
       </div>
     </li>
   );
 }
+
+/** The icon over each group of stats, by section id (profile sections and the all-competitions ones). */
+const SECTION_ICONS: Record<string, IconComponent> = {
+  scoring: statIcons.goals,
+  shooting: statIcons.shots,
+  creating: statIcons.creation,
+  onBall: statIcons.dribbling,
+  defending: statIcons.defending,
+  discipline: statIcons.discipline,
+  overall: statIcons.rating,
+  shotStopping: statIcons.goalkeeping,
+  keeping: WallIcon,
+  command: ClaimIcon,
+  distribution: statIcons.passing,
+  season: statIcons.games,
+  form: statIcons.form,
+};
+
+/** The icon of each card stat, by face slot id. */
+const FACE_ICONS: Record<string, IconComponent> = {
+  acc: statIcons.accuracy,
+  sho: statIcons.shots,
+  pas: statIcons.passing,
+  dri: statIcons.dribbling,
+  def: statIcons.defending,
+  phy: statIcons.physical,
+  div: statIcons.goalkeeping,
+  han: ClaimIcon,
+  kic: ProgressIcon,
+  ref: WallIcon,
+  spd: BoltIcon,
+  gkpas: statIcons.passing,
+};
 
 /** Bar amounts for two values: the bigger value gets the longer bar. */
 function tugAmounts(valA: number | null, valB: number | null): { a: number; b: number } | null {
@@ -145,7 +207,9 @@ function basicTug(
   format: 'integer' | 'decimal2' = 'integer'
 ): TugRowData | null {
   const amounts = tugAmounts(a, b);
-  return amounts ? { id, label, ...amounts, textA: formatValue(a, format), textB: formatValue(b, format) } : null;
+  return amounts
+    ? { id, label, ...amounts, lead: leadOf(a, b), textA: formatValue(a, format), textB: formatValue(b, format) }
+    : null;
 }
 
 function VsMatchupView({
@@ -167,7 +231,7 @@ function VsMatchupView({
   // Figures as season totals or per 90; the bars follow the figures.
   const [mode, setMode] = useState<StatMode>('total');
 
-  // Who is ahead: stat by stat on per-90 / rate values. The page names the leader, never a count.
+  // The score and verdict are not shown on the page; the share card and the caveats still read them.
   const { result, pool } = useMemo(() => scoreMatchup(playerA, playerB), [playerA, playerB]);
   const { score, verdict } = result;
   const cardA = useMemo(() => cardFor(playerA), [playerA]);
@@ -199,6 +263,7 @@ function VsMatchupView({
               id: def.id,
               label: metricLabel(def, mode).replace(/ \(PAdj\)$/, ''),
               ...amounts,
+              lead: leadOf(valA, valB, def.lowerIsBetter),
               textA: formatMetric(valA, def, mode),
               textB: formatMetric(valB, def, mode),
               note: def.lowerIsBetter ? 'fewer is better' : undefined,
@@ -321,31 +386,59 @@ function VsMatchupView({
       <div className="hidden sm:block">
         <PlayerCard card={card} flippable animate from={which === 'A' ? 'left' : 'right'} />
       </div>
-      <button
-        type="button"
-        onClick={() => onOpenProfile(player)}
-        aria-label={`Open ${player.name}'s profile`}
-        title={`Open ${player.name}'s profile`}
-        className={`mt-2 flex items-center gap-2 min-h-[44px] sm:min-h-0 text-body font-bold text-ink hover:text-white rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60 ${
-          which === 'B' ? 'ml-auto flex-row-reverse' : ''
-        }`}
-      >
-        <span aria-hidden="true" className={`size-3.5 shrink-0 rounded-full ${which === 'A' ? 'bg-signal' : 'bg-rival'}`} />
-        {player.lastName}
-      </button>
+      <div className={`mt-2 flex ${which === 'B' ? 'justify-end' : ''}`}>
+        <button
+          type="button"
+          onClick={() => onOpenProfile(player)}
+          aria-label={`Open ${player.name}'s profile`}
+          title={`Open ${player.name}'s profile`}
+          className={`btn btn-ghost btn-sm max-w-full ${which === 'B' ? 'flex-row-reverse' : ''}`}
+        >
+          <span
+            aria-hidden="true"
+            className={`size-2.5 shrink-0 rounded-full ${which === 'A' ? 'bg-signal' : 'bg-rival'}`}
+          />
+          <span className="truncate">{player.lastName}</span>
+        </button>
+      </div>
     </div>
   );
 
   const sections = scored ? groupedSections : basicSections;
 
+  // The six numbers printed on each card, as rows: bars on the card's own 0–99 scale.
+  const cardRows: TugRowData[] = useMemo(() => {
+    if (cardA.faceKind !== 'ranked' || cardB.faceKind !== 'ranked' || cardA.face.length !== cardB.face.length) {
+      return [];
+    }
+    return cardA.face.map((fa, i) => {
+      const fb = cardB.face[i];
+      return {
+        id: fa.id,
+        label: fa.name,
+        a: fa.pct ?? 0,
+        b: fb.pct ?? 0,
+        textA: fa.value,
+        textB: fb.value,
+        lead: leadOf(fa.pct, fb.pct),
+        icon: FACE_ICONS[fa.id],
+        max: 99,
+        ariaLabel: `${fa.name}: ${playerA.lastName} ${fa.value}, ${playerB.lastName} ${fb.value}`,
+      };
+    });
+  }, [cardA, cardB, playerA.lastName, playerB.lastName]);
+
+  const crossPosition = scored && verdict.crossPosition;
+  const crossLeague = scope === 'league' && playerA.leagueId !== playerB.leagueId;
+
   return (
-    <section aria-label="VS Head-to-Head Comparison" className="space-y-6 min-w-0">
-      {/* The face-off: two season cards, who comes out on top between them */}
-      <div className="bg-surface border border-line rounded-2xl p-4 sm:p-6 lg:p-8 min-w-0">
+    <section aria-label="VS Head-to-Head Comparison" className="space-y-4 sm:space-y-6 min-w-0">
+      {/* The face-off: two season cards and the VS mark between them */}
+      <div className="panel p-4 sm:p-6 lg:p-8 min-w-0">
         <div className="grid grid-cols-2 lg:grid-cols-[minmax(0,300px)_minmax(0,1fr)_minmax(0,300px)] gap-x-4 sm:gap-x-6 lg:gap-x-8 gap-y-6 items-start lg:items-center">
           {side(playerA, cardA, 'A')}
 
-          {/* Verdict: under the cards on small screens, between them on wide ones */}
+          {/* Under the cards on small screens, between them on wide ones */}
           <div className="order-last lg:order-none col-span-2 lg:col-span-1 min-w-0 text-center">
             <div className="flex justify-center">
               <SelectMenu
@@ -358,34 +451,20 @@ function VsMatchupView({
               />
             </div>
 
-            {scored ? (
-              <>
-                {/* The VS mark between the two cards, blinking; the headline says who is ahead */}
-                <div className="mt-6 flex justify-center">
-                  <VsEmblemIcon className="vs-beacon text-signal w-[clamp(7rem,17vw,11rem)] h-auto" />
-                </div>
-                <p className="mt-5 font-editorial text-figure sm:text-name leading-[0.95] text-ink">
-                  {verdict.headline}
-                </p>
-                <p className="mt-2 text-body text-ink-3 leading-snug max-w-[40ch] mx-auto">{verdict.line}</p>
-              </>
-            ) : (
-              <>
-                <p className="mt-6 font-editorial text-figure sm:text-name leading-[0.95] text-ink">All competitions</p>
-                <p className="mt-2 text-body text-ink-3">Every club match, side by side.</p>
-              </>
-            )}
+            <div className="mt-6 flex justify-center">
+              <VsEmblemIcon className="vs-beacon text-signal w-[clamp(7rem,17vw,11rem)] h-auto" />
+            </div>
 
-            <div className="mt-5 flex items-center justify-center gap-2">
+            <div className="mt-6 flex items-center justify-center gap-2">
               {scored && (
                 <button
                   type="button"
                   onClick={openShare}
                   aria-label="Share this result"
                   title="Share this result"
-                  className="inline-flex items-center justify-center gap-2 h-11 px-4 shrink-0 text-body font-medium text-signal-ink bg-ink hover:bg-white rounded-lg transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
+                  className="btn btn-primary"
                 >
-                  <Share className="w-[18px] h-[18px]" strokeWidth={2} />
+                  <ShareIcon />
                   <span aria-hidden="true">Share</span>
                 </button>
               )}
@@ -397,84 +476,51 @@ function VsMatchupView({
         </div>
 
         {isGKMatchup && (
-          <p className="mt-5 text-xs text-ink-4 text-center">Goalkeepers can only be compared with goalkeepers</p>
+          <p className="vs-caveats mt-5 text-center">Goalkeepers are compared only with goalkeepers.</p>
         )}
       </div>
 
-      {/* The six numbers on each card, side by side */}
-      {cardA.faceKind === 'ranked' && cardB.faceKind === 'ranked' && cardA.face.length === cardB.face.length && (
-        <div className="bg-surface border border-line rounded-2xl px-4 py-4 sm:px-6 sm:py-5 min-w-0 max-w-[880px] mx-auto">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="text-body font-medium text-ink">Card stats</h2>
+      {/* The six numbers on each card, in the same rows as the list below, smaller */}
+      {cardRows.length > 0 && (
+        <div className="panel px-4 py-3.5 sm:px-6 sm:py-4 min-w-0 max-w-[880px] mx-auto">
+          <header className="section-head items-center mb-1.5">
+            <h2 className="section-title section-title-sm">Card stats</h2>
             <InfoPopover title="Card stats" align="right">
-              <p>
-                The six stats printed on each card, ranked among {cardA.facePeerLabel}. They compare across
-                positions, the way a game card does.
-              </p>
-              <p>The higher number of each pair is in bold.</p>
+              <p>The six numbers printed on each card, 0 to 99, ranked among {cardA.facePeerLabel}.</p>
             </InfoPopover>
-          </div>
-          <ul className="mt-3 grid grid-cols-3 sm:grid-cols-6 gap-x-2 gap-y-3">
-            {cardA.face.map((fa, i) => {
-              const fb = cardB.face[i];
-              const lead = fa.pct !== null && fb.pct !== null && fa.pct !== fb.pct ? (fa.pct > fb.pct ? 'A' : 'B') : null;
-              return (
-                <li
-                  key={fa.id}
-                  aria-label={`${fa.name}: ${playerA.lastName} ${fa.value}, ${playerB.lastName} ${fb.value}`}
-                  className="text-center min-w-0"
-                >
-                  <div className="label-quiet text-ink-3">{fa.label}</div>
-                  <div className="mt-1 flex items-baseline justify-center gap-1.5 tabular-nums text-lead">
-                    <span className={lead === 'A' ? 'font-semibold text-ink' : 'text-ink-3'}>{fa.value}</span>
-                    <span aria-hidden="true" className="text-ink-4 text-xs">–</span>
-                    <span className={lead === 'B' ? 'font-semibold text-ink' : 'text-ink-3'}>{fb.value}</span>
-                  </div>
-                </li>
-              );
-            })}
+          </header>
+          <ul className="vs-rows vs-rows-compact vs-card-stats">
+            {cardRows.map((row) => (
+              <TugRow key={row.id} {...row} />
+            ))}
           </ul>
         </div>
       )}
 
       {/* Stat by stat: one bar each, meeting in the middle */}
-      <div className="bg-surface border border-line rounded-2xl py-5 sm:py-6 px-4 sm:px-6 min-w-0 max-w-[880px] mx-auto">
-        <div className="pb-4 border-b border-line flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0 flex items-start gap-1">
-            <div className="min-w-0">
-              <h2 className="text-title font-medium text-ink">Stat by stat</h2>
-              <p className="text-xs text-ink-3 mt-1">
-                {!scored
-                  ? 'Every club match. The longer bar has more'
-                  : mode === 'total'
-                    ? 'Season totals. The longer bar has more'
-                    : 'Per 90 minutes. The longer bar has more'}
-              </p>
-            </div>
-          <InfoPopover title="How to read the bars">
-            {scored ? (
-              <>
+      <div className="panel py-4 sm:py-6 px-4 sm:px-6 min-w-0 max-w-[880px] mx-auto">
+        <header className="section-head items-center mb-0 pb-4 border-b border-line">
+          <div className="min-w-0 flex items-center gap-1.5">
+            <h2 className="section-title">Stat by stat</h2>
+            <InfoPopover title="Stat by stat" align="left">
+              {scored ? (
+                <>
+                  <p>
+                    One bar per stat, split in the middle. The longer side has more; the better figure is the
+                    brighter one. Where fewer is better, that is the smaller number.
+                  </p>
+                  <p>
+                    Per 90 divides a total by minutes played and multiplies by 90. Rates such as pass accuracy
+                    are the same in both.
+                  </p>
+                </>
+              ) : (
                 <p>
-                  Each stat is one bar split down the middle, with each player&apos;s figure at their end. The
-                  player with more fills their half; the other&apos;s bar is as long as their share of that.
+                  Club matches in every competition; friendlies and internationals are left out. Only goals,
+                  assists and ratings are published for all of them.
                 </p>
-                <p>
-                  Totals are season counts. Per 90 divides by minutes played and multiplies by 90, so a player
-                  with fewer minutes is not punished for it. Rates such as pass accuracy are the same in both.
-                </p>
-                <p>For stats marked fewer is better, the smaller number is the better one.</p>
-                <p>
-                  The headline between the cards names the player ahead on more of the stats their position is
-                  judged on. That is always worked out per 90, so it does not move when you switch to Totals.
-                </p>
-              </>
-            ) : (
-              <p>
-                Club matches in every competition; friendlies and internationals are left out. FotMob&apos;s match
-                logs carry goals, assists and ratings, so that is what is compared here.
-              </p>
-            )}
-          </InfoPopover>
+              )}
+            </InfoPopover>
           </div>
           {scored && (
             <Segmented
@@ -487,33 +533,36 @@ function VsMatchupView({
               ]}
             />
           )}
-        </div>
+        </header>
 
         <div className="divide-y divide-line">
-          {sections.map((sec) => (
-            <div key={sec.id} className="py-3 first:pt-4 last:pb-0">
-              <h3 className="pb-1 label-quiet text-ink-4 text-center">{sec.title}</h3>
-              <ul>
-                {sec.rows.map((row) => (
-                  <TugRow key={row.id} {...row} />
-                ))}
-              </ul>
-            </div>
-          ))}
+          {sections.map((sec) => {
+            const SectionIcon = SECTION_ICONS[sec.id];
+            return (
+              <div key={sec.id} className="py-3.5 first:pt-4 last:pb-0">
+                <h3 className="vs-group-title">
+                  {SectionIcon && <SectionIcon size={14} />}
+                  {sec.title}
+                </h3>
+                <ul className="vs-rows">
+                  {sec.rows.map((row) => (
+                    <TugRow key={row.id} {...row} />
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
         </div>
 
-        {(verdict.crossPosition ||
-          (scope === 'league' && playerA.leagueId !== playerB.leagueId && (verdict.crossLeague || playerA.leagueTier === 'other'))) && (
-          <div className="mt-3 pt-3 border-t border-line text-xs text-ink-4 space-y-1">
-            {scored && verdict.crossPosition && (
+        {(crossPosition || crossLeague) && (
+          <div className="vs-caveats mt-3 pt-3 border-t border-line space-y-0.5 text-center">
+            {crossPosition && (
               <p>
                 Different positions ({GROUP_NAME[playerA.roleGroup].toLowerCase()} and{' '}
-                {GROUP_NAME[playerB.roleGroup].toLowerCase()}): only the stats both are measured on are shown.
+                {GROUP_NAME[playerB.roleGroup].toLowerCase()}): only stats both are measured on.
               </p>
             )}
-            {scope === 'league' && playerA.leagueId !== playerB.leagueId && (
-              <p>Different leagues: the numbers are not adjusted for league strength.</p>
-            )}
+            {crossLeague && <p>Different leagues: not adjusted for league strength.</p>}
           </div>
         )}
       </div>
@@ -592,7 +641,7 @@ function VsOpponentPicker({
   return (
     <section aria-label="VS Head-to-Head Comparison" className="space-y-6 min-w-0">
       {/* A's card is on the table; B's place is an empty card */}
-      <div className="bg-surface border border-line rounded-2xl p-4 sm:p-6 lg:p-8 min-w-0">
+      <div className="panel p-4 sm:p-6 lg:p-8 min-w-0">
         <div className="grid grid-cols-2 gap-x-4 sm:gap-x-10 max-w-[680px] mx-auto items-start">
           <div className="min-w-0">
             <div className="mb-2.5 flex">
@@ -612,23 +661,25 @@ function VsOpponentPicker({
             <div className="hidden sm:block">
               <PlayerCard card={cardA} flippable />
             </div>
-            <button
-              type="button"
-              onClick={() => onOpenProfile(playerA)}
-              className="mt-2.5 min-h-[44px] sm:min-h-0 text-xs font-medium text-ink-2 hover:text-ink rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
-            >
-              Open {playerA.lastName}&apos;s profile
-            </button>
+            <div className="mt-2 flex">
+              <button
+                type="button"
+                onClick={() => onOpenProfile(playerA)}
+                aria-label={`Open ${playerA.name}'s profile`}
+                title={`Open ${playerA.name}'s profile`}
+                className="btn btn-ghost btn-sm max-w-full"
+              >
+                <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full bg-signal" />
+                <span className="truncate">{playerA.lastName}</span>
+              </button>
+            </div>
           </div>
 
           <div className="min-w-0">
-            <div className="mb-2.5 h-11 sm:h-8" aria-hidden="true" />
-            <div className="aspect-[5/7] rounded-[1.125rem] border border-dashed border-line-strong bg-sunken flex flex-col items-center justify-center gap-3 p-3 sm:p-6 text-center">
+            {/* Keeps the empty card level with A's, whose picker button sits above it */}
+            <div className="btn btn-sm invisible mb-2.5" aria-hidden="true" />
+            <div className="vs-empty-slot">
               <p className="font-editorial text-figure sm:text-name text-ink-4 leading-none">Opponent</p>
-              <p className="text-meta sm:text-xs text-ink-3 leading-relaxed max-w-[26ch]">
-                Choose {isGK ? 'a goalkeeper' : `a ${GROUP_NAME[playerA.roleGroup].toLowerCase()} or any outfield player`}{' '}
-                to compare.
-              </p>
               <div className="w-full max-w-[220px]">
                 <PlayerCombobox
                   ariaLabel="Select second player"
@@ -645,11 +696,9 @@ function VsOpponentPicker({
           </div>
         </div>
 
-        <p className="mt-6 text-xs text-ink-3 text-center max-w-sm mx-auto leading-relaxed">
-          {isGK
-            ? 'Goalkeepers can only be compared with goalkeepers.'
-            : 'Pick a second player to see who comes out ahead, stat by stat.'}
-        </p>
+        {isGK && (
+          <p className="vs-caveats mt-5 text-center">Goalkeepers are compared only with goalkeepers.</p>
+        )}
       </div>
     </section>
   );
@@ -734,33 +783,23 @@ function PlayerCombobox({
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className={`h-11 sm:h-9 inline-flex items-center gap-2 pr-3 rounded-full text-body font-semibold text-ink transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60 ${
-          selected ? 'pl-1.5' : 'w-full pl-3'
-        } ${open ? 'bg-hover' : 'bg-raised hover:bg-hover'}`}
+        className={`btn btn-secondary btn-sm ${selected ? 'vs-pick-btn' : 'w-full'}`}
         aria-expanded={open}
         aria-label={ariaLabel}
       >
-        {selected ? (
-          <PlayerAvatar player={selected} size={24} />
-        ) : (
-          <UserPlus aria-hidden="true" className="w-5 h-5 shrink-0" strokeWidth={1.75} />
-        )}
+        {selected ? <PlayerAvatar player={selected} size={20} /> : <AddPlayerIcon />}
         <span className="flex-1 truncate min-w-0 text-left">{selected ? 'Change player' : placeholder}</span>
-        <ChevronDown
-          aria-hidden="true"
-          className={`w-4 h-4 shrink-0 text-ink-2 transition-transform duration-150 ${open ? 'rotate-180' : ''}`}
-          strokeWidth={2}
-        />
+        <ChevronDownIcon className={`text-ink-3 transition-transform duration-150 ${open ? 'rotate-180' : ''}`} />
       </button>
 
       {open && (
         <div
-          className={`absolute z-40 mt-1.5 w-[min(300px,calc(100vw-4rem))] sm:w-full sm:min-w-[300px] bg-raised border border-line rounded-xl shadow-[0_16px_40px_rgba(0,0,0,0.6)] overflow-hidden text-left pt-2 ${
+          className={`absolute z-40 mt-1.5 w-[min(300px,calc(100vw-4rem))] sm:w-full sm:min-w-[300px] panel-raised overflow-hidden text-left pt-2 ${
             align === 'right' ? 'right-0' : 'left-0'
           }`}
         >
           <div className="mx-2 mb-2 flex items-center gap-2.5 h-10 px-3.5 rounded-full bg-sunken border border-line focus-within:border-line-hover">
-            <Search aria-hidden="true" className="w-4 h-4 text-ink-3 shrink-0" strokeWidth={1.75} />
+            <SearchIcon size={16} className="text-ink-3 shrink-0" />
             <input
               ref={inputRef}
               type="text"
@@ -774,7 +813,7 @@ function PlayerCombobox({
             {filtered.length === 0 ? (
               <div className="px-4 py-6 text-center text-body text-ink-3">
                 {hiddenGKMatch
-                  ? 'Goalkeepers can only be compared with goalkeepers'
+                  ? 'Goalkeepers are compared only with goalkeepers'
                   : 'No matching players'}
               </div>
             ) : (
@@ -797,13 +836,13 @@ function PlayerCombobox({
                       </span>
                     </span>
                     <span aria-hidden="true" className="grid place-items-center size-5 shrink-0">
-                      {p.id === selected?.id && <Check className="w-5 h-5 text-ink" strokeWidth={2} />}
+                      {p.id === selected?.id && <CheckIcon size={18} className="text-ink" />}
                     </span>
                   </button>
                 ))}
-                {(isGKMatchup || hiddenGKMatch) && (
+                {hiddenGKMatch && (
                   <div className="mt-1 px-4 py-2 text-meta text-ink-4 border-t border-line">
-                    Goalkeepers can only be compared with goalkeepers
+                    Goalkeepers are compared only with goalkeepers
                   </div>
                 )}
               </>

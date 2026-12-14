@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronDown } from 'lucide-react';
 import { UCL_ID, countsAsMatch, type CompKey, type MatchLogEntry } from '../lib/stats';
 import { getPlayerDetail, otherCompsView, seasonStartOf, viewIn } from '../services/playerRepository';
 import type { Player } from '../types/player';
+import { InfoPopover } from './InfoPopover';
+import { CheckIcon, ChevronDownIcon, ChevronUpIcon, competitionIcons, statIcons, type IconComponent } from './icons';
 
 interface SeasonTallyProps {
   /** The player's default view. */
@@ -27,6 +28,13 @@ interface CompRow {
 }
 
 const n = (v: number) => v.toLocaleString('en-US');
+
+/** A league, the Champions League, or a cup (everything from the match log outside those two). */
+function iconOf(row: CompRow): IconComponent {
+  if (row.comp === 'ucl') return competitionIcons.ucl;
+  if (row.comp) return competitionIcons.league;
+  return row.id === 'other' ? competitionIcons.all : competitionIcons.cup;
+}
 
 /**
  * The season at a glance: games, goals, assists and minutes across every club competition, with
@@ -108,116 +116,117 @@ export function SeasonTally({ player, comp, onSelectComp, accent }: SeasonTallyP
   }, [player, log]);
 
   const figures = [
-    { label: total.apps === 1 ? 'Game' : 'Games', value: total.apps },
-    { label: total.goals === 1 ? 'Goal' : 'Goals', value: total.goals },
-    { label: total.assists === 1 ? 'Assist' : 'Assists', value: total.assists },
-    { label: 'Minutes', value: total.minutes },
+    { label: total.apps === 1 ? 'Game' : 'Games', value: total.apps, Icon: statIcons.games },
+    { label: total.goals === 1 ? 'Goal' : 'Goals', value: total.goals, Icon: statIcons.goals },
+    { label: total.assists === 1 ? 'Assist' : 'Assists', value: total.assists, Icon: statIcons.assists },
+    { label: 'Minutes', value: total.minutes, Icon: statIcons.minutes },
   ];
 
   return (
-    <div className="rounded-xl border border-line bg-sunken/60 min-w-0">
-      <div className="px-4 pt-3.5 pb-3">
-        <div className="flex items-baseline justify-between gap-3">
-          <h2 className="label-quiet text-ink-3">Season tally</h2>
-          <span className="text-meta text-ink-4">All competitions, club matches</span>
+    <div className="panel-sunken min-w-0 overflow-hidden">
+      <div className="px-3 sm:px-4 pt-3 sm:pt-3.5 pb-4">
+        <div className="pf-head">
+          <h2 className="section-kicker whitespace-nowrap">Season tally</h2>
+          <div className="pf-head-tools">
+            {rows.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setOpen((v) => !v)}
+                aria-expanded={open}
+                aria-controls="tally-by-competition"
+                className="btn btn-ghost btn-sm"
+              >
+                By competition
+                <span className="hidden sm:inline tabular-nums text-ink-4">{rows.length}</span>
+                {open ? <ChevronUpIcon /> : <ChevronDownIcon />}
+              </button>
+            )}
+            <InfoPopover title="Season tally">
+              <p>Club matches in every competition this season: league, Europe and the cups.</p>
+              <p>
+                By competition splits the same numbers. Choosing a league or the Champions League shows
+                its stats on the rest of the page.
+              </p>
+            </InfoPopover>
+          </div>
         </div>
-        <dl className="mt-2.5 grid grid-cols-4 gap-2">
-          {figures.map((f) => (
-            <div key={f.label} className="min-w-0">
-              <dt className="sr-only">{f.label}</dt>
-              <dd className="font-editorial text-figure text-ink leading-none tabular-nums">{n(f.value)}</dd>
-              <span aria-hidden="true" className="block mt-1 text-meta text-ink-3">
-                {f.label}
-              </span>
+        <dl className="mt-3 grid grid-cols-4 gap-2">
+          {figures.map(({ label, value, Icon }) => (
+            <div key={label} className="min-w-0 flex flex-col-reverse">
+              <dt className="pf-label mt-1.5 text-meta text-ink-3">
+                <Icon className="hidden sm:block" />
+                <span className="truncate">{label}</span>
+              </dt>
+              <dd className="font-editorial text-figure text-ink leading-none tabular-nums">{n(value)}</dd>
             </div>
           ))}
         </dl>
       </div>
 
-      {rows.length > 0 && (
-        <>
-          <button
-            type="button"
-            onClick={() => setOpen((v) => !v)}
-            aria-expanded={open}
-            aria-controls="tally-by-competition"
-            className="w-full min-h-[44px] px-4 py-2.5 flex items-center justify-between gap-3 border-t border-line text-left text-xs font-medium text-ink-2 hover:text-ink hover:bg-overlay/60 transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-signal/60"
+      {rows.length > 0 && open && (
+        <div id="tally-by-competition" className="border-t border-line-soft pb-1.5">
+          <div
+            aria-hidden="true"
+            className="grid grid-cols-[minmax(0,1fr)_2.5rem_1.25rem_1.25rem_2.75rem] sm:grid-cols-[minmax(0,1fr)_2.5rem_2rem_2rem_3.25rem] gap-2 px-3 sm:px-4 pt-2.5 pb-1 text-meta text-ink-4"
           >
-            <span>By competition</span>
-            <span className="flex items-center gap-2 text-ink-4">
-              <span className="tabular-nums">{rows.length}</span>
-              <ChevronDown
-                className={`w-4 h-4 transition-transform duration-200 ${open ? 'rotate-180 text-ink' : ''}`}
-                strokeWidth={1.75}
-              />
-            </span>
-          </button>
-
-          {open && (
-            <div id="tally-by-competition" className="border-t border-line pb-1.5">
-              <div
-                aria-hidden="true"
-                className="grid grid-cols-[minmax(0,1fr)_2.5rem_2rem_2rem_3.25rem] gap-2 px-4 pt-2.5 pb-1 text-meta text-ink-4"
-              >
-                <span>Competition</span>
-                <span className="text-right">Games</span>
-                <span className="text-right">G</span>
-                <span className="text-right">A</span>
-                <span className="text-right">Min</span>
-              </div>
-              <ul>
-                {rows.map((row) => {
-                  const shown = row.comp === comp;
-                  const cells = (
-                    <>
-                      <span className="min-w-0 flex items-center gap-2">
-                        <span className="truncate text-ink">{row.name}</span>
-                        {shown && (
-                          <span
-                            className="shrink-0 inline-flex items-center h-5 px-1.5 rounded-full text-meta font-medium"
-                            style={{
-                              color: accent,
-                              backgroundColor: `color-mix(in srgb, ${accent} 16%, transparent)`,
-                              boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${accent} 45%, transparent)`,
-                            }}
-                          >
-                            Stats below
-                          </span>
-                        )}
+            <span>Competition</span>
+            <span className="text-right">Games</span>
+            <span className="text-right">G</span>
+            <span className="text-right">A</span>
+            <span className="text-right">Min</span>
+          </div>
+          <ul>
+            {rows.map((row) => {
+              const shown = row.comp === comp;
+              const Icon = iconOf(row);
+              const cells = (
+                <>
+                  <span className="min-w-0 flex items-center gap-2">
+                    <Icon size={15} className="shrink-0 text-ink-4" />
+                    <span className="truncate text-ink">{row.name}</span>
+                    {shown && (
+                      <span
+                        className="chip"
+                        style={{
+                          color: accent,
+                          backgroundColor: `color-mix(in srgb, ${accent} 14%, transparent)`,
+                          borderColor: `color-mix(in srgb, ${accent} 40%, transparent)`,
+                        }}
+                      >
+                        <CheckIcon />
+                        <span className="sr-only">Stats below</span>
+                        <span aria-hidden="true">Shown</span>
                       </span>
-                      <span className="text-right text-ink-2">{row.apps}</span>
-                      <span className="text-right font-semibold text-ink">{row.goals}</span>
-                      <span className="text-right font-semibold text-ink">{row.assists}</span>
-                      <span className="text-right text-ink-3">{n(row.minutes)}</span>
-                    </>
-                  );
-                  const grid =
-                    'w-full grid grid-cols-[minmax(0,1fr)_2.5rem_2rem_2rem_3.25rem] items-center gap-2 px-4 py-2 text-xs tabular-nums text-left';
-                  return (
-                    <li key={row.id}>
-                      {row.comp ? (
-                        <button
-                          type="button"
-                          onClick={() => onSelectComp(row.comp!)}
-                          aria-pressed={shown}
-                          title={shown ? undefined : `Show ${row.name} stats below`}
-                          className={`${grid} min-h-[44px] sm:min-h-0 hover:bg-overlay/60 transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-signal/60`}
-                        >
-                          {cells}
-                        </button>
-                      ) : (
-                        <div className={grid}>{cells}</div>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-              <p className="px-4 pt-1.5 pb-1 text-meta text-ink-4">
-                Tap the league or the Champions League to see its full stats below.
-              </p>
-            </div>
-          )}
-        </>
+                    )}
+                  </span>
+                  <span className="text-right text-ink-2">{row.apps}</span>
+                  <span className="text-right font-semibold text-ink">{row.goals}</span>
+                  <span className="text-right font-semibold text-ink">{row.assists}</span>
+                  <span className="text-right text-ink-3">{n(row.minutes)}</span>
+                </>
+              );
+              const grid =
+                'w-full grid grid-cols-[minmax(0,1fr)_2.5rem_1.25rem_1.25rem_2.75rem] sm:grid-cols-[minmax(0,1fr)_2.5rem_2rem_2rem_3.25rem] items-center gap-2 px-3 sm:px-4 py-2 text-xs tabular-nums text-left';
+              return (
+                <li key={row.id}>
+                  {row.comp ? (
+                    <button
+                      type="button"
+                      onClick={() => onSelectComp(row.comp!)}
+                      aria-pressed={shown}
+                      title={shown ? undefined : `Show ${row.name} stats`}
+                      className={`${grid} pf-row-btn min-h-[44px] sm:min-h-9`}
+                    >
+                      {cells}
+                    </button>
+                  ) : (
+                    <div className={`${grid} sm:min-h-9`}>{cells}</div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       )}
     </div>
   );

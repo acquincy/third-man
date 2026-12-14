@@ -1,1 +1,152 @@
 /* Navigation: the desktop top bar, the mobile dock and the search trigger. Write rules inside @layer components { } so utilities still win; see docs/design-system.md. */
+
+@layer components {
+  /* ---- Header ----------------------------------------------------------- */
+
+  /* Matte bar with a hairline under it. The row inside is 4rem tall at every
+     width: sticky elements on the pages offset from that height. */
+  .site-header {
+    background-color: var(--color-canvas);
+    border-bottom: 1px solid var(--color-line);
+    box-shadow: 0 1px 0 rgba(0, 0, 0, 0.6);
+  }
+
+  /* Brand left, search right; from 1024px the tabs sit in a centre column that
+     stays centred on the bar whatever the two sides measure. */
+  .site-header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    height: 4rem;
+  }
+  @media (min-width: 64rem) {
+    .site-header-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      gap: 1.5rem;
+    }
+    .site-header-row > :first-child {
+      justify-self: start;
+    }
+    .site-header-row > :last-child {
+      justify-self: end;
+    }
+  }
+
+  /* ---- Desktop tabs ----------------------------------------------------- */
+
+  /* Bare tabs, spread along the bar: 8px apart at 1024px, 48px from 1664px. */
+  .top-nav {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(0.5rem, -3.5rem + 6.25vw, 3rem);
+  }
+  .top-nav .tab {
+    --tab-px: clamp(0.875rem, 0.4rem + 0.75vw, 1.25rem);
+  }
+  .top-nav .tab[aria-current='page'] > svg {
+    color: var(--color-signal);
+  }
+  /* The VS emblem is a wide lockup, not a square glyph. */
+  .top-nav .tab > svg.nav-vs-mark {
+    width: auto;
+    height: 1rem;
+  }
+
+  /* ---- Search trigger --------------------------------------------------- */
+
+  /* A square icon key on a phone; from 640px a field-shaped key with its
+     label on the left and the shortcut keycap on the right. */
+  .search-trigger-label {
+    flex: 1 1 auto;
+    min-width: 0;
+    text-align: left;
+    font-weight: 500;
+    color: var(--color-ink-3);
+    transition: color 120ms ease;
+  }
+  @media (hover: hover) {
+    .search-trigger:hover .search-trigger-label {
+      color: var(--color-ink-2);
+    }
+  }
+  .search-trigger > svg {
+    color: var(--color-ink-3);
+  }
+
+  /* ---- Mobile dock ------------------------------------------------------ */
+
+  /* The one pill in the interface: a raised matte slab with a solid edge. */
+  .dock {
+    position: relative;
+    padding: 0.3125rem;
+    border: 1px solid var(--color-line-strong);
+    border-radius: 9999px;
+    background-color: var(--color-dock);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.07),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.35),
+      0 3px 0 #050505,
+      0 14px 28px -8px rgba(0, 0, 0, 0.85);
+  }
+  .dock-track {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+
+  /* The chosen slot: a raised key that slides between the tabs. */
+  .dock-marker {
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 2.75rem;
+    border: 1px solid var(--color-line-strong);
+    border-radius: 9999px;
+    background-color: var(--color-raised);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.08),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.35),
+      0 2px 0 #050505,
+      0 6px 12px -6px rgba(0, 0, 0, 0.7);
+    transition: transform 200ms cubic-bezier(0.2, 0.7, 0.2, 1), width 200ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+
+  .dock-item {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    height: 2.75rem;
+    border: 0;
+    border-radius: 9999px;
+    background: transparent;
+    color: var(--color-ink-3);
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: color 150ms ease, transform 120ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  @media (hover: hover) {
+    .dock-item:hover {
+      color: var(--color-ink);
+    }
+  }
+  .dock-item:active {
+    transform: translateY(1px);
+  }
+  .dock-item[aria-current='page'] {
+    color: var(--color-signal);
+  }
+  .dock-item:focus-visible {
+    outline: 2px solid var(--color-signal);
+    outline-offset: -2px;
+  }
+
+  /* Content fades out under the dock instead of colliding with it. */
+  .dock-fade {
+    background-image: linear-gradient(to top, rgba(10, 10, 10, 0.8), rgba(10, 10, 10, 0.25) 55%, rgba(10, 10, 10, 0));
+  }
+}

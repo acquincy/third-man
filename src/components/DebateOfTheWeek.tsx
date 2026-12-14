@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
-import { ArrowRight } from 'lucide-react';
+import { useMemo } from 'react';
 import type { Debate } from '../lib/debates';
-import { cardFor, resolveVsScope, scoreMatchup, viewForKind } from '../services/playerRepository';
+import { cardFor, resolveVsScope, viewForKind } from '../services/playerRepository';
 import type { Player } from '../types/player';
+import { ArrowRightIcon } from './icons';
 import { PlayerCard } from './PlayerCard';
 import { VsEmblemIcon } from './VsEmblemIcon';
 
@@ -33,33 +33,27 @@ function DebateSide({ player, onOpenProfile }: { player: Player; onOpenProfile: 
 }
 
 /**
- * The one face-off the home page leads with. Both cards are on the table and the score is
- * face down: the reader picks a side first, then turns it over.
+ * The one face-off the home page leads with: the question, both cards, the VS mark between
+ * them and one button that opens the full comparison.
  */
 export function DebateOfTheWeek({ debate, onOpen, onOpenProfile }: DebateOfTheWeekProps) {
-  const [revealed, setRevealed] = useState(false);
-  useEffect(() => setRevealed(false), [debate.id]);
-
   // Both players in the same kind of competition: their leagues where both have one.
-  const { playerA, playerB, verdict } = useMemo(() => {
+  const { playerA, playerB } = useMemo(() => {
     const kind = resolveVsScope(debate.playerA, debate.playerB, 'league');
-    const a = viewForKind(debate.playerA, kind) ?? debate.playerA;
-    const b = viewForKind(debate.playerB, kind) ?? debate.playerB;
-    const { result } = scoreMatchup(a, b);
-    return { playerA: a, playerB: b, verdict: result.verdict };
+    return {
+      playerA: viewForKind(debate.playerA, kind) ?? debate.playerA,
+      playerB: viewForKind(debate.playerB, kind) ?? debate.playerB,
+    };
   }, [debate]);
 
   return (
-    <section
-      aria-label="This week's debate"
-      className="bg-surface border border-line rounded-2xl p-4 sm:p-6 lg:p-8 min-w-0"
-    >
-      <p className="label-quiet text-ink-3">
-        This week&apos;s debate{debate.fixture ? ` · ${debate.fixture}` : ''}
-      </p>
-      <h2 className="mt-2 font-editorial text-figure sm:text-name text-ink leading-[0.95] max-w-[24ch]">
-        {debate.question}
-      </h2>
+    <section aria-label="This week's debate" className="panel p-4 sm:p-6 lg:p-8 min-w-0">
+      <header>
+        <span className="section-kicker">
+          This week&apos;s debate{debate.fixture ? ` · ${debate.fixture}` : ''}
+        </span>
+        <h2 className="section-title max-w-[28ch]">{debate.question}</h2>
+      </header>
 
       <div className="mt-5 sm:mt-6 grid grid-cols-2 lg:grid-cols-[minmax(0,230px)_minmax(0,1fr)_minmax(0,230px)] gap-x-4 sm:gap-x-8 gap-y-5 items-center max-w-[560px] lg:max-w-[920px] mx-auto">
         <div className="min-w-0 lg:order-1">
@@ -69,40 +63,12 @@ export function DebateOfTheWeek({ debate, onOpen, onOpenProfile }: DebateOfTheWe
           <DebateSide player={playerB} onOpenProfile={onOpenProfile} />
         </div>
 
-        <div className="col-span-2 lg:col-span-1 lg:order-2 min-w-0 text-center" aria-live="polite">
-          {revealed ? (
-            <>
-              <div className="flex justify-center">
-                <VsEmblemIcon className="vs-beacon text-signal w-[clamp(6rem,14vw,9rem)] h-auto" />
-              </div>
-              <p className="mt-5 font-editorial text-figure leading-[0.95] text-ink">{verdict.headline}</p>
-              <p className="mt-2 text-body text-ink-2 leading-snug max-w-[40ch] mx-auto">{verdict.line}</p>
-              <button
-                type="button"
-                onClick={() => onOpen(playerA, playerB)}
-                className="mt-4 inline-flex items-center justify-center gap-1.5 h-11 sm:h-10 px-4 text-body font-semibold bg-ink hover:bg-white text-signal-ink rounded-lg transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
-              >
-                See every stat
-                <ArrowRight className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
-              </button>
-            </>
-          ) : (
-            <>
-              <div className="flex justify-center">
-                <VsEmblemIcon className="vs-beacon text-signal w-[clamp(6rem,14vw,9rem)] h-auto" />
-              </div>
-              <p className="mt-5 text-body text-ink-3 leading-snug max-w-[34ch] mx-auto">
-                Pick your side first, then see who this season&apos;s numbers put ahead.
-              </p>
-              <button
-                type="button"
-                onClick={() => setRevealed(true)}
-                className="mt-4 inline-flex items-center justify-center h-11 px-5 text-body font-semibold bg-signal hover:brightness-110 text-signal-ink rounded-lg transition-[filter] duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-ink/70"
-              >
-                Reveal who&apos;s ahead
-              </button>
-            </>
-          )}
+        <div className="col-span-2 lg:col-span-1 lg:order-2 min-w-0 flex flex-col items-center gap-5 sm:gap-6">
+          <VsEmblemIcon className="vs-beacon text-signal w-[clamp(6rem,14vw,9rem)] h-auto" />
+          <button type="button" onClick={() => onOpen(playerA, playerB)} className="btn btn-primary btn-lg">
+            Compare
+            <ArrowRightIcon />
+          </button>
         </div>
       </div>
     </section>

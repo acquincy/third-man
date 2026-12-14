@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import { RotateCcw, Shield, Trophy } from 'lucide-react';
 import { formatShortClubName } from '../lib/clubs';
 import { flagUrlFor } from '../lib/flags';
 import type { Debate } from '../lib/debates';
@@ -9,7 +8,17 @@ import { ClubBadge } from './ClubBadge';
 import type { FilterMetadata, Player } from '../types/player';
 import { DebateOfTheWeek } from './DebateOfTheWeek';
 import { InFormBoard } from './InFormBoard';
-import { ALL_COMPS_BOARDS, ChartTabBar, RaceChart, chartTabsFor, type HomeChartTab } from './RaceCharts';
+import { CalendarIcon, ClubIcon, RankChartIcon, ResetIcon, TrophyIcon } from './icons';
+import { InfoPopover } from './InfoPopover';
+import {
+  ALL_COMPS_BOARDS,
+  CHART_PANEL_ID,
+  ChartTabBar,
+  RaceChart,
+  chartTabDomId,
+  chartTabsFor,
+  type HomeChartTab,
+} from './RaceCharts';
 import { ScatterPlot, type ScatterPresetId } from './ScatterPlot';
 import { CompIcon } from './CompIcon';
 import { SelectMenu, type SelectOption } from './SelectMenu';
@@ -80,7 +89,7 @@ export function IndexView({
   // The Champions League is its own toggle, so the league list is leagues only.
   const leagueOptions = useMemo<SelectOption<string>[]>(
     () => [
-      { value: 'ALL', label: 'Top 5 leagues', icon: <Trophy className="w-5 h-5" strokeWidth={1.75} /> },
+      { value: 'ALL', label: 'Top 5 leagues', icon: <TrophyIcon /> },
       ...metadata.leagues
         .filter((lg) => lg !== UCL_NAME)
         .map((lg) => ({ value: lg, label: lg, icon: <LeagueFlag league={lg} /> })),
@@ -96,7 +105,7 @@ export function IndexView({
 
   const squadOptions = useMemo<SelectOption<string>[]>(
     () => [
-      { value: 'ALL', label: 'All clubs', icon: <Shield className="w-5 h-5" strokeWidth={1.75} /> },
+      { value: 'ALL', label: 'All clubs', icon: <ClubIcon /> },
       ...availableSquads.map((sq) => ({
         value: sq,
         label: formatShortClubName(sq),
@@ -141,135 +150,148 @@ export function IndexView({
     setSearch('');
   };
 
+  const pct = metadata.seasonProgress.pct;
+
   return (
-    <section
-      aria-label="Europe's Best Players and Leaderboards"
-      className="space-y-6 sm:space-y-8 pb-6"
-    >
-      {/* Header */}
-      <div className="pb-4 sm:pb-5 border-b border-line">
-        <div className="flex flex-wrap items-center gap-3 sm:gap-4">
-          <h1 className="font-editorial text-figure sm:text-name text-ink leading-none">
-            Europe&apos;s Best Players
-          </h1>
-          <span aria-label="Season 2026/27" className="text-body text-ink-3 tabular-nums shrink-0">
+    <section aria-label="Europe's Best Players and Leaderboards" className="home">
+      <header className="home-header">
+        <div className="home-title-row">
+          <h1 className="home-title">Europe&apos;s Best Players</h1>
+          <span aria-label="Season 2026/27" className="chip tabular-nums">
+            <CalendarIcon />
             2026/27
           </span>
         </div>
-        <div className="mt-3">
+        <div className="home-progress">
           <div className="flex items-center justify-between gap-3">
             <span className="label-quiet text-ink-4">Season progress</span>
-            <span className="text-meta tabular-nums text-ink-3">{metadata.seasonProgress.pct}%</span>
+            <span className="text-meta tabular-nums text-ink-3">{pct}%</span>
           </div>
           <div
             role="progressbar"
             aria-label="Season progress"
-            aria-valuenow={metadata.seasonProgress.pct}
+            aria-valuenow={pct}
             aria-valuemin={0}
             aria-valuemax={100}
-            aria-valuetext={`${metadata.seasonProgress.pct}% of the season elapsed, August 2026 to May 2027`}
-            className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full border border-line bg-sunken"
+            aria-valuetext={`${pct}% of the season elapsed, August 2026 to May 2027`}
+            className="home-progress-track"
           >
-            <div className="h-full rounded-full bg-ink-3" style={{ width: `${metadata.seasonProgress.pct}%` }} />
-          </div>
-          <div className="mt-1.5 flex items-center justify-between text-meta tabular-nums text-ink-4">
-            <span>Aug &rsquo;26</span>
-            <span>May &rsquo;27</span>
+            <div className="home-progress-fill" style={{ width: `${pct}%` }} />
           </div>
         </div>
+      </header>
+
+      {debate && (
+        <div className="home-debate min-w-0">
+          <DebateOfTheWeek debate={debate} onOpen={onOpenDebate} onOpenProfile={onOpenProfile} />
+        </div>
+      )}
+
+      <div className="home-form min-w-0">
+        <InFormBoard board={formBoard} onOpenProfile={onOpenProfile} />
       </div>
 
-      {debate && <DebateOfTheWeek debate={debate} onOpen={onOpenDebate} onOpenProfile={onOpenProfile} />}
+      <div className="home-stories min-w-0">
+        <StoryRail stories={stories} onOpenProfile={onOpenProfile} onCompare={onCompare} />
+      </div>
 
-      <StoryRail stories={stories} onOpenProfile={onOpenProfile} onCompare={onCompare} />
+      {/* Leaderboards: the scatter first, then the ranked boards, one tab each */}
+      <section aria-label="Leaderboards" className="home-boards min-w-0">
+        <div className="section-head">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <h2 className="section-title flex items-center gap-2.5">
+              <RankChartIcon size={22} className="text-ink-3 shrink-0" />
+              Leaderboards
+            </h2>
+            <InfoPopover title="Leaderboards" align="left">
+              <p>
+                The ten highest players on each board, for the competition, league and club chosen.
+                Each board&apos;s own &ldquo;?&rdquo; says what it counts.
+              </p>
+              <p>
+                Under All competitions, Goals + assists and Wonderkids count every competition. The
+                other boards and the scatter add up League and Champions League: FotMob publishes no
+                detailed stats for domestic cups.
+              </p>
+              <p>
+                Other competitions are the domestic cups, the Europa League and the rest, outside the
+                league and the Champions League. Those totals carry goals and assists only.
+              </p>
+            </InfoPopover>
+          </div>
 
-      <InFormBoard board={formBoard} onOpenProfile={onOpenProfile} />
-
-      {/* Leaderboards: ranked boards first, the scatter kept as an explorer tab */}
-      <section aria-label="Leaderboards" className="space-y-4 min-w-0">
-        <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-3">
-          <h2 className="text-title font-medium text-ink">Leaderboards</h2>
-          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 min-w-0">
+          <div className="home-filters">
             <SelectMenu
               ariaLabel="Competition"
               options={compOptions}
               value={scope}
               onChange={setScope}
-              className="w-full sm:w-auto min-w-0"
+              className="home-filter-wide min-w-0"
             />
-            <div className="grid grid-cols-2 sm:flex sm:flex-nowrap items-center gap-2 min-w-0">
-              {scope !== 'ucl' && (
-                <SelectMenu
-                  value={league}
-                  options={leagueOptions}
-                  onChange={setLeague}
-                  ariaLabel="Filter by league"
-                  className="w-full sm:w-auto min-w-0"
-                />
-              )}
+            {scope !== 'ucl' && (
               <SelectMenu
-                value={squad}
-                options={squadOptions}
-                onChange={setSquad}
-                ariaLabel="Filter by club"
-                searchPlaceholder="Search clubs"
-                align="end"
-                className={`w-full sm:w-auto sm:max-w-[180px] min-w-0 ${scope === 'ucl' ? 'col-span-2' : ''}`}
+                value={league}
+                options={leagueOptions}
+                onChange={setLeague}
+                ariaLabel="Filter by league"
+                className="min-w-0"
               />
-              {isNarrowed && (
-                <button
-                  type="button"
-                  onClick={resetFilters}
-                  className="col-span-2 sm:col-span-1 inline-flex items-center justify-center gap-1.5 h-11 sm:h-9 px-3 text-xs text-ink-3 hover:text-ink bg-surface border border-line hover:border-line-strong rounded-lg transition-colors duration-150 whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
-                  title="Reset filters"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.5} />
-                  Reset
-                </button>
-              )}
-            </div>
+            )}
+            <SelectMenu
+              value={squad}
+              options={squadOptions}
+              onChange={setSquad}
+              ariaLabel="Filter by club"
+              searchPlaceholder="Search clubs"
+              align="end"
+              className={`min-w-0 sm:max-w-[180px] ${scope === 'ucl' ? 'home-filter-wide' : ''}`}
+            />
+            {isNarrowed && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="btn btn-ghost btn-sm home-filter-wide"
+                title="Reset filters"
+              >
+                <ResetIcon />
+                Reset
+              </button>
+            )}
           </div>
         </div>
 
-        {/* Board tabs, with the head-to-head picker in the top-right corner; both stay in view */}
-        <div className="sticky top-[calc(4rem+env(safe-area-inset-top))] z-20 -mx-4 px-4 sm:mx-0 sm:px-0 bg-canvas flex items-end">
-          <div className="flex-1 min-w-0">
+        {/* Board tabs, with the head-to-head picker beside them; both stay in view */}
+        <div className="home-boards-bar">
+          <div className="home-boards-tabs">
             <ChartTabBar active={activeTab} tabs={tabs} onChange={setChartTab} />
           </div>
-          <div className="shrink-0 pl-3 py-1 border-b border-line">
+          <div className="shrink-0">
             <VsPicker picks={compareTray} onRemove={onRemoveFromTray} onLaunch={onLaunchVs} />
           </div>
         </div>
 
-        {activeTab === 'scatter' ? (
-          <ScatterPlot
-            players={boardPlayers}
-            preset={scatterPreset}
-            onPresetChange={setScatterPreset}
-            searchQuery={search}
-            onSearchChange={setSearch}
-            compareTray={compareTray}
-            onToggleCompare={onToggleCompare}
-          />
-        ) : (
-          <RaceChart
-            chart={activeTab}
-            players={boardPlayers}
-            compareTray={compareTray}
-            onOpenProfile={onOpenProfile}
-            onToggleCompare={onToggleCompare}
-          />
-        )}
-
-        {(scope === 'all' || scope === 'other') && (
-          <p className="text-xs text-ink-4 leading-relaxed">
-            {scope === 'all'
-              ? 'Goals + assists and Wonderkids count every competition. The other boards and the scatter add up League and Champions League: FotMob publishes no detailed stats for domestic cups.'
-              : 'Other competitions are the domestic cups, the Europa League and the rest, outside the league and the Champions League. Those totals carry goals and assists only.'}
-          </p>
-        )}
+        <div role="tabpanel" id={CHART_PANEL_ID} aria-labelledby={chartTabDomId(activeTab)} className="min-w-0">
+          {activeTab === 'scatter' ? (
+            <ScatterPlot
+              players={boardPlayers}
+              preset={scatterPreset}
+              onPresetChange={setScatterPreset}
+              searchQuery={search}
+              onSearchChange={setSearch}
+              compareTray={compareTray}
+              onToggleCompare={onToggleCompare}
+            />
+          ) : (
+            <RaceChart
+              chart={activeTab}
+              players={boardPlayers}
+              compareTray={compareTray}
+              onOpenProfile={onOpenProfile}
+              onToggleCompare={onToggleCompare}
+            />
+          )}
+        </div>
       </section>
-
     </section>
   );
 }
@@ -277,6 +299,6 @@ export function IndexView({
 /** A league's country flag, for the league filter; a trophy when the country has no flag. */
 function LeagueFlag({ league }: { league: string }) {
   const url = flagUrlFor(leagueCountryOf(league));
-  if (!url) return <Trophy className="w-5 h-5" strokeWidth={1.75} />;
+  if (!url) return <TrophyIcon />;
   return <img src={url} alt="" loading="lazy" className="w-5 h-[15px] rounded-[3px] object-cover" />;
 }

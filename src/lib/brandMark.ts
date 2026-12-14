@@ -62,7 +62,7 @@ export const THREE_MEN_FIGURES: readonly MannequinSpec[] = [
 ];
 
 /** Fill per figure, in the same order as THREE_MEN_FIGURES. */
-export const THREE_MEN_FILLS: readonly string[] = ['#5F6068', '#B9BAC2', BRAND_LOGO_COLOR];
+export const THREE_MEN_FILLS: readonly string[] = ['#606060', '#bababa', BRAND_LOGO_COLOR];
 
 function fmt(n: number): string {
   return Number(n.toFixed(3)).toString();

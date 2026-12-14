@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Link2 } from 'lucide-react';
+import { CheckIcon, LinkIcon } from './icons';
 import { getClubLogoUrl } from '../lib/clubLogos';
 import { loadCrestBounds, type CrestBounds } from '../lib/crestBounds';
 import type { Player } from '../types/player';
@@ -163,13 +163,9 @@ export function CopyLinkButton({ className = '', label = 'Copy link' }: CopyLink
       onClick={copy}
       aria-label={label}
       title={copied ? 'Link copied' : label}
-      className={`inline-flex items-center justify-center size-11 shrink-0 text-ink bg-surface hover:bg-raised border border-line-strong hover:border-line-hover rounded-lg transition-colors duration-150 whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60 ${className}`}
+      className={`btn btn-secondary btn-icon ${className}`}
     >
-      {copied ? (
-        <Check className="w-[18px] h-[18px] text-signal" strokeWidth={2} />
-      ) : (
-        <Link2 className="w-[18px] h-[18px]" strokeWidth={1.75} />
-      )}
+      {copied ? <CheckIcon className="text-signal" /> : <LinkIcon />}
       <span aria-live="polite" className="sr-only">{copied ? 'Link copied' : ''}</span>
     </button>
   );

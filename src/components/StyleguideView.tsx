@@ -127,7 +127,7 @@ export default function StyleguideView({ players }: StyleguideViewProps) {
 
       <Section
         title="Rarity"
-        note={`From the role score, for players over the minutes bar: Rare from ${RARITY_CUTS.rare}, Elite from ${RARITY_CUTS.elite}, Icon from ${RARITY_CUTS.icon}. Base is bronze, Rare silver, Elite gold, Icon pearl. The big number is the role score; the six face stats are percentiles among every outfield player (keepers: every keeper). Only Icon moves, and it holds still under reduced motion.`}
+        note={`From the role score, for players over the minutes bar: Rare from ${RARITY_CUTS.rare}, Elite from ${RARITY_CUTS.elite}, Icon from ${RARITY_CUTS.icon}. Base is bronze, Rare silver, Elite gold, Icon pearl. The role score is not printed on the card; the six face stats are percentiles among every outfield player (keepers: every keeper). Every tier has depth, a slow sheen and, on full cards, a pointer tilt; all of it holds still under reduced motion.`}
       >
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
           {RARITIES.map((r) => {
