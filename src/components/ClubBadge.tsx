@@ -4,44 +4,67 @@ import { getClubLogoUrl } from '../lib/clubLogos';
 
 interface ClubBadgeProps {
   squad: string;
-  /** Rendered height in px. Crests are square; the fallback shield is 5:6. */
+  /**
+   * Outer diameter in px. Use the scale below so crests are in proportion across the site:
+   * `CREST.inline` beside text, `CREST.control` inside menus and buttons, `CREST.row` beside a bar.
+   */
   size?: number;
+  /** Draw the bare crest with no plate (the season card, which has its own surface). */
+  bare?: boolean;
   className?: string;
 }
+
+/** The crest sizes the site uses. */
+export const CREST = { inline: 18, control: 20, row: 24 } as const;
+
+/** Share of the plate the crest fills. */
+const FILL = 0.7;
 
 const SHIELD_PATH = 'M10 1 18.5 3.6V11c0 5.4-3.7 9.7-8.5 12-4.8-2.3-8.5-6.6-8.5-12V3.6L10 1Z';
 
 /**
- * The club's crest when one was scraped, otherwise a two-tone shield in the
- * club's kit colours.
+ * A club's crest on a round matte plate, the same wherever it appears: the crest when one was
+ * scraped, otherwise a two-tone shield in the club's kit colours, both in the same footprint.
  */
-export function ClubBadge({ squad, size = 18, className = '' }: ClubBadgeProps) {
+export function ClubBadge({ squad, size = CREST.inline, bare = false, className = '' }: ClubBadgeProps) {
   const logoUrl = getClubLogoUrl(squad);
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [logoUrl]);
 
-  if (logoUrl && !failed) {
-    return (
+  const inner = bare ? size : Math.round(size * FILL);
+  const mark =
+    logoUrl && !failed ? (
       <img
         src={logoUrl}
         alt=""
-        aria-hidden="true"
-        width={size}
-        height={size}
+        width={inner}
+        height={inner}
         loading="lazy"
         decoding="async"
         draggable={false}
         onError={() => setFailed(true)}
-        className={`shrink-0 object-contain ${className}`}
-        style={{ width: size, height: size }}
+        className="object-contain"
+        style={{ width: inner, height: inner }}
       />
+    ) : (
+      <KitShield squad={squad} size={inner} />
+    );
+
+  if (bare) {
+    return (
+      <span aria-hidden="true" className={`inline-flex shrink-0 ${className}`}>
+        {mark}
+      </span>
     );
   }
-
-  return <KitShield squad={squad} size={size} className={className} />;
+  return (
+    <span aria-hidden="true" className={`club-crest ${className}`} style={{ width: size, height: size }}>
+      {mark}
+    </span>
+  );
 }
 
-function KitShield({ squad, size, className }: Required<ClubBadgeProps>) {
+function KitShield({ squad, size }: { squad: string; size: number }) {
   const clipId = useId();
   const { primary, secondary } = getClubColors(squad);
 
@@ -51,7 +74,7 @@ function KitShield({ squad, size, className }: Required<ClubBadgeProps>) {
       height={size}
       viewBox="0 0 20 24"
       aria-hidden="true"
-      className={`shrink-0 ${className}`}
+      className="shrink-0"
     >
       <defs>
         <clipPath id={clipId}>

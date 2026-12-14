@@ -139,7 +139,7 @@ function Crest({ squad }: { squad: string }) {
   const url = getClubLogoUrl(squad);
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [url]);
-  if (!url || failed) return <ClubBadge squad={squad} size={14} />;
+  if (!url || failed) return <ClubBadge squad={squad} size={14} bare />;
   return (
     <img
       src={url}

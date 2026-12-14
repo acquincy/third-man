@@ -4,7 +4,7 @@ import { flagUrlFor } from '../lib/flags';
 import type { Debate } from '../lib/debates';
 import { buildStoryRail, inFormBoard } from '../lib/homeFeed';
 import { getPlayers, leagueCountryOf } from '../services/playerRepository';
-import { ClubBadge } from './ClubBadge';
+import { ClubBadge, CREST } from './ClubBadge';
 import type { FilterMetadata, Player } from '../types/player';
 import { DebateOfTheWeek } from './DebateOfTheWeek';
 import { InFormBoard } from './InFormBoard';
@@ -109,7 +109,7 @@ export function IndexView({
       ...availableSquads.map((sq) => ({
         value: sq,
         label: formatShortClubName(sq),
-        icon: <ClubBadge squad={sq} size={18} />,
+        icon: <ClubBadge squad={sq} size={CREST.control} />,
       })),
     ],
     [availableSquads]

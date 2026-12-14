@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { formatShortClubName } from '../lib/clubs';
 import type { Player } from '../types/player';
-import { ClubBadge } from './ClubBadge';
+import { ClubBadge, CREST } from './ClubBadge';
 import { GloveIcon, ShirtIcon, TrophyIcon } from './icons/football';
 import { CloseIcon, SearchIcon } from './icons/ui';
 import { PlayerAvatar } from './PlayerAvatar';
@@ -303,7 +303,7 @@ export function CommandSearchModal({
                       </span>
                       <span className="search-meta">
                         <span className="search-meta-item">
-                          <ClubBadge squad={player.squad} size={14} />
+                          <ClubBadge squad={player.squad} size={CREST.inline} />
                           <span>{formatShortClubName(player.squad)}</span>
                         </span>
                         <span className="search-meta-item">

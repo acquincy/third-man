@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { formatShortClubName } from '../lib/clubs';
 import { HOT_FORM, type FormLeader, type FormWindowLine, type InFormBoardData } from '../lib/homeFeed';
 import type { Player } from '../types/player';
-import { ClubBadge } from './ClubBadge';
+import { ClubBadge, CREST } from './ClubBadge';
 import { ArrowRightIcon, CrosshairIcon, FlameIcon, TrendDownIcon, TrendUpIcon, statIcons, type IconComponent } from './icons';
 import { InfoPopover } from './InfoPopover';
 import { PlayerAvatar } from './PlayerAvatar';
@@ -148,7 +148,7 @@ function FormCard({
         <div className="min-w-0">
           <p className="inform-card-name">{player.name}</p>
           <p className="inform-card-meta">
-            <ClubBadge squad={player.squad} size={12} />
+            <ClubBadge squad={player.squad} size={CREST.inline} />
             <span className="truncate">{formatShortClubName(player.squad)}</span>
             {player.pos?.label && <span className="shrink-0">· {player.pos.label}</span>}
           </p>
@@ -367,7 +367,7 @@ export function InFormBoard({ board, onOpenProfile }: InFormBoardProps) {
                     <PlayerAvatar player={player} size={24} className="inform-avatar" />
                     <span className="inform-name">{player.name}</span>
                     <span className="inform-crest" aria-hidden="true">
-                      <ClubBadge squad={player.squad} size={18} />
+                      <ClubBadge squad={player.squad} size={CREST.row} />
                     </span>
                   </span>
 

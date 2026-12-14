@@ -3,7 +3,7 @@ import { formatShortClubName } from '../lib/clubs';
 import { metricValue } from '../lib/metrics';
 import { metric, npGoals, npShots, npxg } from '../lib/stats';
 import type { Player, ScopeKind } from '../types/player';
-import { ClubBadge } from './ClubBadge';
+import { ClubBadge, CREST } from './ClubBadge';
 import {
   BallIcon,
   BootIcon,
@@ -450,7 +450,7 @@ export function RaceChart({ chart, players, onOpenProfile, loading = false }: Ra
                     {row.player.name}
                   </span>
                   <span className="shrink-0 inline-flex" title={formatShortClubName(row.player.squad)}>
-                    <ClubBadge squad={row.player.squad} size={20} />
+                    <ClubBadge squad={row.player.squad} size={CREST.row} />
                   </span>
                 </button>
 

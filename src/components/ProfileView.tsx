@@ -42,7 +42,7 @@ import {
 import type { MetricEvaluation, PercentileProfile, Player, StatMode } from '../types/player';
 import { getMinutesBreakdown } from '../lib/minutes';
 import { buildClaim } from '../lib/poster';
-import { ClubBadge } from './ClubBadge';
+import { ClubBadge, CREST } from './ClubBadge';
 import { FormStrip } from './FormStrip';
 import { InfoPopover } from './InfoPopover';
 import { PercentileBar } from './PercentileBar';
@@ -402,7 +402,7 @@ export function ProfileView({
             <div className="panel-pad">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-body text-ink-3 tabular-nums">
                 <span className="inline-flex items-center gap-1.5 pf-fig">
-                  <ClubBadge squad={player.squad} size={16} />
+                  <ClubBadge squad={player.squad} size={CREST.inline} />
                   {formatShortClubName(player.squad)}
                 </span>
                 <span aria-hidden="true" className="pf-sep">·</span>
