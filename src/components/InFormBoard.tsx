@@ -178,7 +178,8 @@ export function InFormBoard({ board, onOpenProfile }: InFormBoardProps) {
   const days30 = span === 'days30';
   const windowLabel = days30 ? 'Last 30 days' : 'Last 5 games';
   const windowWords = days30 ? 'the last 30 days' : 'the last five club games';
-  const ticks = Array.from({ length: Math.floor(scaleMax) + 1 }, (_, i) => i);
+  // Zero is not printed: the bars start there.
+  const ticks = Array.from({ length: Math.floor(scaleMax) }, (_, i) => i + 1);
   const activeLeader = active ? leaders.find((l) => l.player.id === active.id) : undefined;
 
   return (

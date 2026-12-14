@@ -880,10 +880,8 @@ export function ScatterPlot({
     }
     return { ...best, w };
   })();
-  // Where both axes start at the same number, it is printed once, at the corner.
+  // Zero is never printed: the axes meet there, and two of them at one corner only clutter it.
   const yTickText = (tick: number) => (config.yIsPercent ? `${tick}%` : formatTick(tick, yStep));
-  const sharedOrigin =
-    xTicks[0] === xDomainMin && yTicks[0] === yDomainMin && formatTick(xTicks[0], xStep) === yTickText(yTicks[0]);
   /** An axis number on its plate, centred on (x, y). */
   const tickPlate = (key: string, x: number, y: number, text: string, anchor: 'middle' | 'end') => {
     const w = Math.max(22, text.length * 6.2 + 10);
@@ -1006,7 +1004,7 @@ export function ScatterPlot({
                       strokeWidth={1}
                     />
                   )}
-                  {!(isBase && sharedOrigin) && tickPlate(`yt-${tick}`, margin.left - 7, y, yTickText(tick), 'end')}
+                  {tick !== 0 && tickPlate(`yt-${tick}`, margin.left - 7, y, yTickText(tick), 'end')}
                 </g>
               );
             })}
@@ -1014,9 +1012,7 @@ export function ScatterPlot({
             {/* X ticks: numbers under the baseline, no vertical grid */}
             {xTicks.map((tick) => {
               const x = margin.left + ((tick - xDomainMin) / xSpan) * plotW;
-              if (tick === xDomainMin && sharedOrigin) {
-                return tickPlate(`x-${tick}`, margin.left - 3, margin.top + plotH + 14, formatTick(tick, xStep), 'end');
-              }
+              if (tick === 0) return null;
               return tickPlate(`x-${tick}`, x, margin.top + plotH + 17, formatTick(tick, xStep), 'middle');
             })}
 
