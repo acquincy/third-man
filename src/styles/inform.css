@@ -13,7 +13,7 @@
      the tracks join into one sunken channel and the bars read as one block. */
 
   .inform {
-    --inform-label: clamp(7.5rem, 38vw, 9.5rem);
+    --inform-label: clamp(9rem, 44vw, 11.5rem);
     --inform-gap: 0.5rem;
     --inform-row: 2rem;
     --inform-bar-gap: 1px;
@@ -449,5 +449,16 @@
   .inform-card-open {
     width: 100%;
     margin-top: 0.75rem;
+  }
+
+  /* The club crest, at the bar's side of the label column. */
+  .inform-name {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .inform-crest {
+    display: inline-flex;
+    flex-shrink: 0;
+    margin-left: auto;
   }
 }

@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { formatShortClubName } from '../lib/clubs';
 import { STORY_LABEL, type HomeStory } from '../lib/homeFeed';
 import { npGoals, npShots, npxg } from '../lib/stats';
 import { cardFor } from '../services/playerRepository';
 import type { Player } from '../types/player';
-import { ClubBadge } from './ClubBadge';
 import {
   BallIcon,
   BootIcon,
@@ -205,10 +203,6 @@ function StoryCard({ item, onOpenProfile }: { item: HomeStory; onOpenProfile: (p
           <div className="min-w-0">
             <p className="text-body font-semibold text-ink truncate" title={player.name}>
               {player.name}
-            </p>
-            <p className="flex items-center gap-1 text-meta text-ink-3 mt-0.5 min-w-0">
-              <ClubBadge squad={player.squad} size={11} />
-              <span className="truncate">{formatShortClubName(player.squad)}</span>
             </p>
             {/* The card's signature skills; the ring marks the top 3% */}
             {card.signatures.length > 0 && (

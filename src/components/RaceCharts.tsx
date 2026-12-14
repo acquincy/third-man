@@ -446,14 +446,11 @@ export function RaceChart({ chart, players, onOpenProfile, loading = false }: Ra
                 >
                   <span className="race-rank">{index + 1}</span>
                   <PlayerAvatar player={row.player} size={32} />
-                  <span className="min-w-0">
-                    <span className="block text-body font-semibold leading-tight text-ink group-hover:text-white truncate">
-                      {row.player.name}
-                    </span>
-                    <span className="flex items-center gap-1 text-meta text-ink-3 mt-0.5 min-w-0">
-                      <ClubBadge squad={row.player.squad} size={11} />
-                      <span className="truncate">{formatShortClubName(row.player.squad)}</span>
-                    </span>
+                  <span className="min-w-0 flex-1 text-body font-semibold leading-tight text-ink group-hover:text-white truncate">
+                    {row.player.name}
+                  </span>
+                  <span className="shrink-0 inline-flex" title={formatShortClubName(row.player.squad)}>
+                    <ClubBadge squad={row.player.squad} size={20} />
                   </span>
                 </button>
 

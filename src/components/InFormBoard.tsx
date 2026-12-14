@@ -366,6 +366,9 @@ export function InFormBoard({ board, onOpenProfile }: InFormBoardProps) {
                     <span className="inform-rank">{index + 1}</span>
                     <PlayerAvatar player={player} size={24} className="inform-avatar" />
                     <span className="inform-name">{player.name}</span>
+                    <span className="inform-crest" aria-hidden="true">
+                      <ClubBadge squad={player.squad} size={18} />
+                    </span>
                   </span>
 
                   <span className="inform-track">
