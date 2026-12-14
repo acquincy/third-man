@@ -444,7 +444,7 @@ export function RaceChart({ chart, players, onOpenProfile, loading = false }: Ra
                   aria-label={`${index + 1}. ${row.player.name}, ${formatShortClubName(row.player.squad)}. ${row.detail}. Open profile`}
                   className="race-player"
                 >
-                  <span className="race-rank">{index + 1}</span>
+                  <span className="rank-plate" data-lead={index === 0 || undefined}>{index + 1}</span>
                   <PlayerAvatar player={row.player} size={32} />
                   <span className="min-w-0 flex-1 text-body font-semibold leading-tight text-ink group-hover:text-white truncate">
                     {row.player.name}

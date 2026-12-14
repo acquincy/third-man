@@ -1,11 +1,13 @@
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { formatShortClubName } from '../lib/clubs';
-import { metricValue } from '../lib/metrics';
+import { GROUP_NAME, metricValue } from '../lib/metrics';
 import { metric, npGoals, npShots, npxg, per90, type PosGroup, type StatLine } from '../lib/stats';
 import type { Player } from '../types/player';
 import { PlayerAvatar } from './PlayerAvatar';
 import {
   AerialIcon,
+  ArrowRightIcon,
+  ArrowUpIcon,
   CloseIcon,
   CrosshairIcon,
   DuelIcon,
@@ -20,6 +22,8 @@ import {
   TargetIcon,
   VsEmblemIcon,
   WallIcon,
+  rowIcons,
+  type IconComponent,
 } from './icons';
 import { InfoPopover } from './InfoPopover';
 import { SelectMenu, type SelectOption } from './SelectMenu';
@@ -356,9 +360,35 @@ const PRESET_OPTIONS: SelectOption<ScatterPresetId>[] = PRESET_ICONS.map(([id, i
   description: SCATTER_PRESETS[id].group,
 }));
 
-const DOT_YELLOW = 'var(--color-signal)';
-/** Ring colour for the avatar in a dot's card, which needs a plain colour value. */
-const DOT_RING = '#F5D500';
+/** The icon on each axis chip: across, then up. */
+const AXIS_ICONS: Record<ScatterPresetId, [IconComponent, IconComponent]> = {
+  xg_xa: [rowIcons.npxg, rowIcons.xa],
+  shot_quality: [rowIcons.shots, rowIcons.npxgPerShot],
+  mid_pass_dribble: [rowIcons.lbp, rowIcons.dribbles],
+  mid_create_accuracy: [rowIcons.chancesCreated, rowIcons.passPct],
+  mid_win_pass: [rowIcons.tklIntPadj, rowIcons.lbp],
+  mid_recover_lose: [rowIcons.recoveriesPadj, rowIcons.dispPer100],
+  def_tackle_intercept: [rowIcons.tklIntPadj, ShieldIcon],
+  def_aerial: [rowIcons.aerialsWon, rowIcons.aerialPct],
+  def_clear_block: [rowIcons.clearancesPadj, rowIcons.blocksPadj],
+  def_beaten_duels: [rowIcons.dribbledPast, rowIcons.duelPct],
+  gk_prevented: [rowIcons.goalsPrevented, rowIcons.savePct],
+};
+
+/**
+ * A dot's colour is its player's position, front of the pitch to back. Plain colour values: the
+ * avatar ring in a dot's card needs one.
+ */
+const POSITION_COLOR: Record<PosGroup, string> = {
+  ST: '#FF8A3D',
+  W: '#F5D500',
+  AM: '#3DDC97',
+  CM: '#5AB8FF',
+  FB: '#B18CFF',
+  CB: '#FF6B8B',
+  GK: '#35C9D6',
+};
+const POSITION_ORDER: readonly PosGroup[] = ['ST', 'W', 'AM', 'CM', 'FB', 'CB', 'GK'];
 
 interface PlotPoint {
   player: Player;
@@ -450,6 +480,8 @@ export function ScatterPlot({
     height: 480,
   });
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+  // A position picked in the key: its dots stay lit, the rest dim.
+  const [focusGroup, setFocusGroup] = useState<PosGroup | null>(null);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -487,8 +519,8 @@ export function ScatterPlot({
   const hasSearch = trimmedQuery.length > 0;
 
   const margin = isMobile
-    ? { top: 30, right: 12, bottom: 46, left: 34 }
-    : { top: 36, right: 28, bottom: 48, left: 44 };
+    ? { top: 38, right: 12, bottom: 62, left: 44 }
+    : { top: 42, right: 28, bottom: 64, left: 54 };
 
   const plotW = Math.max(120, size.width - margin.left - margin.right);
   const plotH = Math.max(160, size.height - margin.top - margin.bottom);
@@ -623,7 +655,7 @@ export function ScatterPlot({
         plotY,
         cx,
         cy,
-        color: DOT_RING,
+        color: POSITION_COLOR[player.roleGroup],
         isSelected: selectedIds.has(player.id),
         isSearchMatch,
         rankScore,
@@ -817,6 +849,23 @@ export function ScatterPlot({
   const xSpan = xDomainMax - xDomainMin || 1;
   const ySpan = yDomainMax - yDomainMin || 1;
   const shadeId = `scatter-shade-${uid}`;
+  const [XIcon, YIcon] = AXIS_ICONS[preset];
+  // The key lists only the positions that are on the plot.
+  const groupsShown = POSITION_ORDER.filter((g) => points.some((pt) => pt.player.roleGroup === g));
+  const activeGroup = focusGroup && groupsShown.includes(focusGroup) ? focusGroup : null;
+  /** An axis number on its plate, centred on (x, y). */
+  const tickPlate = (key: string, x: number, y: number, text: string, anchor: 'middle' | 'end') => {
+    const w = Math.max(22, text.length * 6.2 + 10);
+    const left = anchor === 'end' ? x - w : x - w / 2;
+    return (
+      <g key={key}>
+        <rect className="tick-plate" x={left} y={y - 9} width={w} height={18} rx={9} />
+        <text className="tick-num" x={left + w / 2} y={y + 3.75} textAnchor="middle">
+          {text}
+        </text>
+      </g>
+    );
+  };
 
   return (
     <div className="panel min-w-0">
@@ -829,8 +878,9 @@ export function ScatterPlot({
           </h3>
           <InfoPopover title="How to read this chart" align="left">
             <p>
-              Each dot is one player. Across: {config.xLabel}. Up: {config.yLabel}.
+              Each dot is one player, coloured by position. Across: {config.xLabel}. Up: {config.yLabel}.
             </p>
+            <p>Press a position in the key to keep its dots lit and dim the rest.</p>
             <p>
               {config.who} {shownLine} The {maxAutoLabels} highest are named.
             </p>
@@ -885,6 +935,26 @@ export function ScatterPlot({
         </div>
       </div>
 
+      {/* The key: one pill per position on the plot */}
+      {!loading && groupsShown.length > 1 && (
+        <div className="chart-legend" data-focused={activeGroup ? true : undefined}>
+          {groupsShown.map((g) => (
+            <button
+              key={g}
+              type="button"
+              className="chart-legend-item"
+              style={{ '--key': POSITION_COLOR[g] } as CSSProperties}
+              aria-pressed={activeGroup === g}
+              aria-label={`${GROUP_NAME[g]}: ${activeGroup === g ? 'show every position' : 'show only these'}`}
+              title={GROUP_NAME[g]}
+              onClick={() => setFocusGroup(activeGroup === g ? null : g)}
+            >
+              {g}
+            </button>
+          ))}
+        </div>
+      )}
+
       {/* The plot, in a well cut into the panel */}
       <div className="panel-sunken scatter-well">
       <div ref={containerRef} className="relative w-full select-none">
@@ -932,9 +1002,7 @@ export function ScatterPlot({
                       strokeWidth={1}
                     />
                   )}
-                  <text x={margin.left - 8} y={y + 4} textAnchor="end" className="chart-text">
-                    {config.yIsPercent ? `${tick}%` : formatTick(tick, yStep)}
-                  </text>
+                  {tickPlate(`yt-${tick}`, margin.left - 7, y, config.yIsPercent ? `${tick}%` : formatTick(tick, yStep), 'end')}
                 </g>
               );
             })}
@@ -942,17 +1010,7 @@ export function ScatterPlot({
             {/* X ticks: numbers under the baseline, no vertical grid */}
             {xTicks.map((tick) => {
               const x = margin.left + ((tick - xDomainMin) / xSpan) * plotW;
-              return (
-                <text
-                  key={`x-${tick}`}
-                  x={x}
-                  y={margin.top + plotH + 16}
-                  textAnchor="middle"
-                  className="chart-text"
-                >
-                  {formatTick(tick, xStep)}
-                </text>
-              );
+              return tickPlate(`x-${tick}`, x, margin.top + plotH + 17, formatTick(tick, xStep), 'middle');
             })}
 
             {/* Open axes: left and bottom only */}
@@ -963,24 +1021,11 @@ export function ScatterPlot({
               strokeWidth={1}
             />
 
-            {/* Axis titles: short, with direction arrows */}
-            <text
-              x={margin.left + plotW}
-              y={size.height - 8}
-              textAnchor="end"
-              className="chart-text"
-              aria-hidden="true"
-            >
-              {config.xLabel} →
-            </text>
-            <text x={isMobile ? 4 : 10} y={margin.top - 14} className="chart-text" aria-hidden="true">
-              ↑ {config.yLabel}
-            </text>
-
-            {/* Player dots: one flat colour; the named and the chosen are larger and solid */}
+            {/* Player dots in their position's colour; the named and the chosen are larger and solid */}
             {points.map((pt) => {
               const isHovered = hoveredId === pt.player.id && !suppressTooltip;
-              const dimmed = hasSearch && !pt.isSearchMatch && !pt.isSelected && !isHovered;
+              const offKey = activeGroup !== null && pt.player.roleGroup !== activeGroup;
+              const dimmed = ((hasSearch && !pt.isSearchMatch) || offKey) && !pt.isSelected && !isHovered;
               const isNamed = labelledIds.has(pt.player.id);
               const radius =
                 pt.isSelected || pt.isSearchMatch || isHovered
@@ -997,7 +1042,7 @@ export function ScatterPlot({
 
               // Named players carry the story; the rest of the field recedes.
               const strong = !dimmed && (pt.isSelected || pt.isSearchMatch || isHovered || isNamed);
-              const fillOpacity = dimmed ? 0.12 : strong ? 1 : 0.38;
+              const fillOpacity = dimmed ? 0.1 : strong ? 1 : 0.62;
 
               return (
                 <g
@@ -1034,7 +1079,7 @@ export function ScatterPlot({
                       cy={pt.cy}
                       r={radius + 3.5}
                       fill="none"
-                      stroke={pt.isSelected ? 'var(--color-ink)' : DOT_YELLOW}
+                      stroke={pt.isSelected ? 'var(--color-ink)' : pt.color}
                       strokeOpacity={pt.isSelected ? 0.95 : 0.85}
                       strokeWidth={pt.isSelected ? 1.5 : 1.25}
                     />
@@ -1055,7 +1100,7 @@ export function ScatterPlot({
                     cx={pt.cx}
                     cy={pt.cy}
                     r={radius}
-                    fill={DOT_YELLOW}
+                    fill={pt.color}
                     fillOpacity={fillOpacity}
                     stroke="var(--color-sunken)"
                     strokeWidth={isNamed ? 1.5 : 0.75}
@@ -1086,6 +1131,22 @@ export function ScatterPlot({
               ))}
             </g>
           </svg>
+        )}
+
+        {/* What each axis measures: icon, short name, direction */}
+        {!loading && points.length > 0 && (
+          <>
+            <span className="axis-chip scatter-axis-y" aria-hidden="true" title={config.yLabel}>
+              <ArrowUpIcon className="axis-chip-dir" />
+              <YIcon />
+              {config.yShort}
+            </span>
+            <span className="axis-chip scatter-axis-x" aria-hidden="true" title={config.xLabel}>
+              <XIcon />
+              {config.xShort}
+              <ArrowRightIcon className="axis-chip-dir" />
+            </span>
+          </>
         )}
 
         {/* Desktop Floating Hover Tooltip */}

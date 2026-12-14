@@ -101,20 +101,6 @@
     outline-offset: 2px;
   }
 
-  .race-rank {
-    width: 1.25rem;
-    flex-shrink: 0;
-    font-size: var(--text-meta);
-    line-height: var(--text-meta--line-height);
-    font-weight: 500;
-    font-variant-numeric: tabular-nums lining-nums;
-    color: var(--color-ink-3);
-  }
-  .race-row-lead .race-rank {
-    color: var(--color-signal);
-    font-weight: 600;
-  }
-
   /* The bed a bar lies in: cut into the panel, shaded along its top edge. */
   .race-track {
     min-width: 0;
@@ -316,5 +302,158 @@
   }
   .scatter-dot:focus-visible {
     outline: none;
+  }
+
+  /* ---- Shared chart furniture ------------------------------------------- */
+
+  /* What an axis measures: a pill with the stat's icon, a short name and the way it runs. */
+  .axis-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3125rem;
+    height: 1.5rem;
+    padding-inline: 0.5rem;
+    border: 1px solid var(--color-line);
+    border-radius: 9999px;
+    background-color: var(--color-surface);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    color: var(--color-ink-2);
+    font-family: var(--font-sans);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+  }
+  .axis-chip > svg {
+    width: 0.875rem;
+    height: 0.875rem;
+    flex-shrink: 0;
+    color: var(--color-signal);
+  }
+  .axis-chip > svg.axis-chip-dir {
+    width: 0.75rem;
+    height: 0.75rem;
+    color: var(--color-ink-3);
+  }
+
+  /* A number on an axis: a small plate, so the scale reads as marks and not as loose text. */
+  .tick-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 1.125rem;
+    min-width: 1.375rem;
+    padding-inline: 0.375rem;
+    border: 1px solid var(--color-line-soft);
+    border-radius: 9999px;
+    background-color: var(--color-surface);
+    color: var(--color-ink-2);
+    font-family: var(--font-sans);
+    font-size: 0.65625rem;
+    font-weight: 600;
+    line-height: 1;
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+  /* The same plate drawn inside an SVG. */
+  .tick-plate {
+    fill: var(--color-surface);
+    stroke: var(--color-line-soft);
+    stroke-width: 1;
+  }
+  .tick-num {
+    font-family: var(--font-sans);
+    font-size: 0.65625rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums lining-nums;
+    fill: var(--color-ink-2);
+  }
+
+  /* A place in a ranked list: a round plate, the leader's filled. */
+  .rank-plate {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 1.375rem;
+    height: 1.375rem;
+    border: 1px solid var(--color-line);
+    border-radius: 9999px;
+    background-color: var(--color-raised);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    color: var(--color-ink-2);
+    font-family: var(--font-sans);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    line-height: 1;
+    font-variant-numeric: tabular-nums lining-nums;
+    text-align: center;
+  }
+  .rank-plate[data-lead] {
+    border-color: transparent;
+    background-color: var(--color-signal);
+    color: var(--color-signal-ink);
+  }
+
+  /* The scatter's key: one pill per position on the plot, its dot in the position's colour.
+     Pressing one keeps that position lit and dims the rest. */
+  .chart-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.625rem clamp(0.875rem, 0.7308rem + 0.641vw, 1.5rem) 0;
+  }
+  .chart-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    height: 1.625rem;
+    padding-inline: 0.5625rem;
+    border: 1px solid var(--color-line);
+    border-radius: 9999px;
+    background-color: var(--color-surface);
+    color: var(--color-ink-2);
+    font-family: var(--font-sans);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: 0.03em;
+    cursor: pointer;
+    transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease, opacity 120ms ease;
+  }
+  .chart-legend-item::before {
+    content: '';
+    width: 0.5625rem;
+    height: 0.5625rem;
+    border-radius: 9999px;
+    background-color: var(--key);
+    box-shadow: 0 0 6px -1px var(--key);
+  }
+  .chart-legend-item[aria-pressed='true'] {
+    border-color: var(--key);
+    background-color: var(--color-raised);
+    color: var(--color-ink);
+  }
+  .chart-legend[data-focused] .chart-legend-item[aria-pressed='false'] {
+    opacity: 0.5;
+  }
+  .chart-legend-item:focus-visible {
+    outline: 2px solid var(--color-signal);
+    outline-offset: 2px;
+  }
+
+  /* The scatter's two axis chips, laid over the plot's margins. */
+  .scatter-axis-y,
+  .scatter-axis-x {
+    position: absolute;
+    pointer-events: none;
+  }
+  .scatter-axis-y {
+    top: 0.375rem;
+    left: 0.375rem;
+  }
+  .scatter-axis-x {
+    right: 0.5rem;
+    bottom: 0.375rem;
   }
 }

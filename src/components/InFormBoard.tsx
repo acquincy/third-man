@@ -4,7 +4,7 @@ import { formatShortClubName } from '../lib/clubs';
 import { HOT_FORM, type FormLeader, type FormWindowLine, type InFormBoardData } from '../lib/homeFeed';
 import type { Player } from '../types/player';
 import { ClubBadge, CREST } from './ClubBadge';
-import { ArrowRightIcon, CrosshairIcon, FlameIcon, TrendDownIcon, TrendUpIcon, statIcons, type IconComponent } from './icons';
+import { ArrowRightIcon, BallIcon, CrosshairIcon, FlameIcon, TrendDownIcon, TrendUpIcon, statIcons, type IconComponent } from './icons';
 import { InfoPopover } from './InfoPopover';
 import { PlayerAvatar } from './PlayerAvatar';
 
@@ -362,7 +362,7 @@ export function InFormBoard({ board, onOpenProfile }: InFormBoardProps) {
                   }}
                 >
                   <span className="inform-label" data-form-who="true">
-                    <span className="inform-rank">{index + 1}</span>
+                    <span className="rank-plate" data-lead={index === 0 || undefined}>{index + 1}</span>
                     <PlayerAvatar player={player} size={24} className="inform-avatar" />
                     <span className="inform-name">{player.name}</span>
                     <span className="inform-crest" aria-hidden="true">
@@ -386,12 +386,19 @@ export function InFormBoard({ board, onOpenProfile }: InFormBoardProps) {
           })}
         </ol>
 
-        <div className="chart-text inform-axis" aria-hidden="true">
-          <span className="inform-unit">G+A per 90</span>
+        <div className="inform-axis" aria-hidden="true">
+          <span className="inform-unit">
+            <span className="axis-chip">
+              <BallIcon />
+              G+A / 90
+              <ArrowRightIcon className="axis-chip-dir" />
+            </span>
+          </span>
           <div className="inform-axis-scale">
             {ticks.map((t) => (
               <span
                 key={t}
+                className="tick-chip"
                 style={{ left: pct(t, scaleMax) }}
                 data-edge={t === 0 ? 'start' : t === scaleMax ? 'end' : undefined}
               >
