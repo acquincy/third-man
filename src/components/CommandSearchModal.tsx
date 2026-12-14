@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Search, X } from 'lucide-react';
 import { formatShortClubName } from '../lib/clubs';
-import { cardFor } from '../services/playerRepository';
 import type { Player } from '../types/player';
+import { ClubBadge, CREST } from './ClubBadge';
+import { GloveIcon, ShirtIcon, TrophyIcon } from './icons/football';
+import { CloseIcon, SearchIcon } from './icons/ui';
 import { PlayerAvatar } from './PlayerAvatar';
 
 const RECENT_SEARCHES_KEY = 'thirdman_recent_searches_v1';
@@ -238,50 +239,42 @@ export function CommandSearchModal({
       aria-label="Quick player search"
     >
       <div
-        className="w-full h-full sm:h-auto sm:max-w-2xl bg-surface border-0 sm:border sm:border-line rounded-none sm:rounded-[16px] shadow-[0_16px_48px_rgba(0,0,0,0.55)] overflow-hidden flex flex-col"
+        className="panel-raised max-sm:rounded-none max-sm:border-0 w-full h-full sm:h-auto sm:max-w-2xl overflow-hidden flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="shrink-0 flex items-center gap-3 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 sm:px-4 sm:py-3.5 border-b border-line">
-          <Search className="w-4 h-4 text-ink-4 shrink-0" strokeWidth={1.5} />
+        <div className="shrink-0 flex items-center gap-3 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 sm:pl-5 sm:pr-3 sm:py-3 border-b border-line">
+          <SearchIcon size={18} className="text-ink-3 shrink-0" />
           <input
             ref={inputRef}
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search players, clubs, or leagues"
-            className="w-full min-h-[44px] sm:min-h-0 bg-transparent text-base sm:text-sm text-ink placeholder-ink-4 focus:outline-none"
+            className="w-full min-h-[44px] sm:min-h-10 bg-transparent text-base sm:text-lead text-ink placeholder-ink-4 focus:outline-none"
           />
           <button
             type="button"
             onClick={onClose}
-            className="w-11 h-11 sm:w-auto sm:h-auto inline-flex items-center justify-center p-2 sm:p-1.5 text-ink-3 hover:text-ink rounded-lg transition-colors duration-150 shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
+            className="btn btn-ghost btn-icon"
             aria-label="Close search"
           >
-            <X className="w-4 h-4" strokeWidth={1.5} />
+            <CloseIcon />
           </button>
         </div>
 
         {/* Section header when input is empty */}
         {!isTyping && (
-          <div className="shrink-0 px-4 pt-3 pb-2 border-b border-line-soft flex items-center justify-between gap-3">
-            <div>
-              <h2 className="text-meta font-medium text-ink-3">
-                {showingRecent ? 'Recent searches' : 'Top players'}
-              </h2>
-            </div>
+          <div className="shrink-0 pl-5 pr-3 pt-3 pb-1 min-h-11 flex items-center justify-between gap-3">
+            <h2 className="section-kicker">{showingRecent ? 'Recent searches' : 'Top players'}</h2>
             {showingRecent && (
-              <button
-                type="button"
-                onClick={handleClearRecent}
-                className="min-h-[44px] sm:min-h-0 inline-flex items-center text-xs font-medium text-ink-3 hover:text-ink transition-colors duration-150 py-0.5 px-2 -mr-2 sm:mr-0 sm:px-1 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60 shrink-0"
-              >
+              <button type="button" onClick={handleClearRecent} className="btn btn-ghost btn-sm">
                 Clear searches
               </button>
             )}
           </div>
         )}
 
-        <div className="flex-1 min-h-0 sm:flex-none sm:max-h-[420px] overflow-y-auto overscroll-contain divide-y divide-line-soft pb-[env(safe-area-inset-bottom)] sm:pb-0">
+        <div className="flex-1 min-h-0 sm:flex-none sm:max-h-[420px] overflow-y-auto overscroll-contain py-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] sm:pb-1.5">
           {isTyping && visiblePlayers.length === 0 ? (
             <div className="px-5 py-10 text-center text-body text-ink-3">
               No players matching “{query}” in the 2026/27 dataset
@@ -289,30 +282,40 @@ export function CommandSearchModal({
           ) : (
             visiblePlayers.map((player, idx) => {
               const isSelected = idx === activeIndex;
+              const PositionIcon = player.roleGroup === 'GK' ? GloveIcon : ShirtIcon;
 
               return (
                 <div
                   key={player.id}
                   onMouseEnter={() => setActiveIndex(idx)}
-                  className={`group flex items-center gap-2 px-4 min-h-[56px] sm:min-h-0 transition-colors duration-150 ${
-                    isSelected ? 'bg-raised' : 'bg-transparent'
-                  }`}
+                  data-active={isSelected ? 'true' : undefined}
+                  className="group search-row"
                 >
                   <button
                     type="button"
                     onClick={() => handleSelectPlayer(player)}
-                    className="flex-1 min-w-0 min-h-[56px] sm:min-h-0 py-3 flex items-center gap-3 text-left focus:outline-none"
+                    className="search-row-main"
                   >
                     <PlayerAvatar player={player} size={36} />
                     <span className="min-w-0 flex-1">
-                    <span className="block text-body font-medium text-ink truncate">
-                      {player.name}
+                      <span className="block text-body font-semibold text-ink truncate">
+                        {player.name}
+                      </span>
+                      <span className="search-meta">
+                        <span className="search-meta-item">
+                          <ClubBadge squad={player.squad} size={CREST.inline} />
+                          <span>{formatShortClubName(player.squad)}</span>
+                        </span>
+                        <span className="search-meta-item">
+                          <TrophyIcon size={13} />
+                          <span>{player.league}</span>
+                        </span>
+                        <span className="search-meta-item shrink-0">
+                          <PositionIcon size={13} />
+                          <span>{player.roleGroup}</span>
+                        </span>
+                      </span>
                     </span>
-                    <span className="block text-xs text-ink-3 truncate mt-0.5">
-                      {formatShortClubName(player.squad)} · {player.league} · {player.roleGroup}
-                    </span>
-                    </span>
-                    <OvrChip player={player} />
                   </button>
 
                   {showingRecent && (
@@ -320,9 +323,9 @@ export function CommandSearchModal({
                       type="button"
                       onClick={() => handleRemoveRecent(player.id)}
                       aria-label={`Remove ${player.name} from recent searches`}
-                      className="w-11 h-11 sm:w-auto sm:h-auto inline-flex items-center justify-center p-2 sm:p-1.5 -mr-2 sm:-mr-1 text-ink-4 hover:text-ink rounded-lg transition-opacity transition-colors duration-150 opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100 focus-visible:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60 shrink-0"
+                      className="btn btn-ghost btn-icon btn-sm opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100 focus-visible:opacity-100"
                     >
-                      <X className="w-4 h-4 sm:w-3.5 sm:h-3.5" strokeWidth={1.75} />
+                      <CloseIcon />
                     </button>
                   )}
                 </div>
@@ -332,38 +335,14 @@ export function CommandSearchModal({
         </div>
 
         {/* Hide keyboard hints on touch devices */}
-        <div className="hidden [@media(hover:hover)_and_(pointer:fine)]:flex shrink-0 items-center justify-between px-4 py-3 border-t border-line bg-sunken text-xs text-ink-4">
-          <span>Enter to open profile</span>
-          <kbd className="font-mono text-meta bg-surface border border-line px-1.5 py-0.5 rounded text-ink-3">
-            Esc
-          </kbd>
+        <div className="hidden [@media(hover:hover)_and_(pointer:fine)]:flex shrink-0 items-center justify-between pl-5 pr-4 py-2.5 border-t border-line bg-sunken text-meta text-ink-3">
+          <span className="inline-flex items-center gap-2">
+            <kbd className="kbd">Enter</kbd>
+            Open profile
+          </span>
+          <kbd className="kbd">Esc</kbd>
         </div>
       </div>
     </div>
-  );
-}
-
-const RARITY_CHIP: Record<string, string> = {
-  base: 'text-rarity-base border-rarity-base/50',
-  rare: 'text-rarity-rare border-rarity-rare/50',
-  elite: 'text-rarity-elite border-rarity-elite/50',
-  icon: 'text-rarity-icon border-rarity-icon/50',
-};
-
-/** The card's overall in its finish's colour; dimmed for an early read, nothing when unranked. */
-function OvrChip({ player }: { player: Player }) {
-  const card = cardFor(player);
-  if (card.roleScore === null) return null;
-  const early = !player.qualified;
-  return (
-    <span
-      title={early ? 'Overall, early read (under the minutes bar)' : 'Overall (role score)'}
-      aria-label={`Overall ${card.roleScore}${early ? ', early read' : ''}`}
-      className={`shrink-0 inline-flex items-center justify-center min-w-9 h-6 px-1.5 rounded-md border font-score text-body leading-none tabular-nums ${
-        early ? 'text-ink-4 border-line' : RARITY_CHIP[card.rarity]
-      }`}
-    >
-      {card.roleScore}
-    </span>
   );
 }

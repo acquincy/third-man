@@ -149,13 +149,14 @@ const jobs = await first.evaluate(async (base) => {
   const repo = await import(`${base}src/services/playerRepository.ts`);
   const links = await import(`${base}src/lib/playerLinks.ts`);
   const debates = await import(`${base}src/lib/debates.ts`);
+  const poster = await import(`${base}src/lib/poster.ts`);
   const { players } = await repo.loadDataset();
   const index = links.buildPlayerLinkIndex(players);
 
   const out = [];
   for (const p of [...players].sort((a, b) => b.minutes - a.minutes)) {
     const paths = [...new Set([links.shortProfilePath(index, p), links.profilePath(index, p)])];
-    out.push({ kind: 'profile', name: p.name, paths, image: `og/profile/${index.slugOf(p)}.jpg` });
+    out.push({ kind: 'profile', name: p.name, named: [p.name], paths, image: `og/profile/${index.slugOf(p)}.jpg` });
   }
 
   const pairs = new Map();
@@ -171,6 +172,8 @@ const jobs = await first.evaluate(async (base) => {
       pairs.set(key, {
         kind: 'vs',
         name: `${x.lastName} vs ${y.lastName}`,
+        // The names as the card's post line prints them ("Jr." is not a surname).
+        named: [poster.posterSurname(x), poster.posterSurname(y)],
         paths,
         image: `og/vs/${index.slugOf(x)}-vs-${index.slugOf(y)}.jpg`,
       });
@@ -194,7 +197,7 @@ const jobs = await first.evaluate(async (base) => {
 const queue = [...jobs.matchups, ...jobs.profiles.slice(0, limit)];
 console.log(`Link previews: ${jobs.matchups.length} matchups, ${Math.min(limit, jobs.profiles.length)} profiles.`);
 
-/** Opens one page in the running app, presses Share, returns the card and its post line. */
+/** Opens one page in the running app, presses Share, returns the card and its post line (names and season). */
 async function capture(page, job) {
   const go = (href) =>
     page.evaluate((h) => {
@@ -250,11 +253,10 @@ async function capture(page, job) {
 
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'detached', timeout: 10_000 });
-  // The post line comes from the card's own data, so it must name this page's
-  // player (a matchup line names only the winner). The title is no check:
-  // it was waited on above.
-  const named = job.kind === 'profile' ? [job.name] : job.name.split(' vs ');
-  if (!result.text || !named.some((n) => result.text.includes(n))) {
+  // The post line comes from the card's own data ("Saliba vs van Dijk, 2026/27"),
+  // so it must name everyone on this page. The title is no check: it was waited
+  // on above.
+  if (!result.text || !job.named.every((n) => result.text.includes(n))) {
     throw new Error(`card text "${result.text}" does not match ${job.name}`);
   }
   return result;
@@ -274,10 +276,8 @@ async function worker(page) {
       writeImage(job.image, dataUrl);
       const image = `${siteUrl}/${job.image}`;
       if (job.kind === 'vs' && !fallbackImage) fallbackImage = image;
-      const description =
-        job.kind === 'vs'
-          ? `${text || job.name}. See every stat, head to head.`
-          : text || `${job.name}'s 2026/27 season in numbers.`;
+      // Names and season only, the same line the share dialog posts.
+      const description = text || `${job.name}, 2026/27`;
       for (const p of job.paths) {
         writePage(p, pageHtml({ title, description, image, url: `${siteUrl}${p}` }));
       }

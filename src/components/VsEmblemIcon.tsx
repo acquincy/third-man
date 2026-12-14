@@ -6,7 +6,7 @@ interface VsEmblemIconProps {
 
 /**
  * The VS lockup: slanted V, lightning bolt, chamfered S.
- * Shared by the bottom dock and the profile compare action.
+ * Shared by the bottom dock, the profile compare action and the mark between two cards.
  */
 export function VsEmblemIcon({ width = 38, height = 22, className }: VsEmblemIconProps) {
   return (

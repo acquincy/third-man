@@ -83,5 +83,11 @@ export function panelPath(w = CARD_W, h = CARD_H, inset = PANEL_INSET, bottom = 
 /** Width of the foil band around the card, in 100 × 140 units. */
 export const FRAME_INSET = 1.6;
 
+/**
+ * Where the foil band's bevel turns, in 100 × 140 units: outside this line the band faces the
+ * light, inside it falls away toward the card body. Page only; the share image draws a flat band.
+ */
+export const RIM_INSET = 0.75;
+
 /** Inset of the panel behind the player: a slim gap inside the foil band. */
 export const PANEL_INSET = 3.2;

@@ -63,6 +63,43 @@ export function computeForm(
   };
 }
 
+/** Output over a span of days, for the "last 30 days" form board. */
+export interface WindowForm {
+  matches: number;
+  minutes: number;
+  goals: number;
+  assists: number;
+  avgRating: number | null;
+}
+
+const DAY_MS = 86_400_000;
+
+/**
+ * Matches in the `days` days before `until` (ISO), skipping the most recent `skipDays` first.
+ * With skipDays = days this is the window before the current one, for spotting risers.
+ */
+export function windowForm(
+  log: MatchLogEntry[],
+  until: string,
+  days: number,
+  filter: MatchFilter,
+  skipDays = 0
+): WindowForm {
+  const end = Date.parse(until) - skipDays * DAY_MS;
+  const start = end - days * DAY_MS;
+  const inWindow = sortedMatches(log, filter).filter((m) => {
+    const t = Date.parse(m.date);
+    return Number.isFinite(t) && t > start && t <= end;
+  });
+  return {
+    matches: inWindow.length,
+    minutes: inWindow.reduce((s, m) => s + m.minutes, 0),
+    goals: inWindow.reduce((s, m) => s + m.goals, 0),
+    assists: inWindow.reduce((s, m) => s + m.assists, 0),
+    avgRating: average(inWindow.map((m) => m.rating).filter((r): r is number => r !== null)),
+  };
+}
+
 export interface AllCompsLine {
   apps: number;
   minutes: number;

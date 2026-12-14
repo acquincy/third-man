@@ -12,6 +12,8 @@ interface SegmentedProps<T extends string> {
   value: T;
   onChange: (value: T) => void;
   className?: string;
+  /** Colour for the chosen option (a card's rarity colour, say); neutral when left out. */
+  accent?: string;
 }
 
 /** A row of mutually exclusive choices. Scrolls sideways when it does not fit. */
@@ -21,12 +23,13 @@ export function Segmented<T extends string>({
   value,
   onChange,
   className = '',
+  accent,
 }: SegmentedProps<T>) {
   return (
     <div
       role="group"
       aria-label={ariaLabel}
-      className={`inline-flex max-w-full items-center gap-1 p-1 bg-sunken border border-line rounded-lg h-11 sm:h-9 overflow-x-auto [scrollbar-width:none] ${className}`}
+      className={`tabs segmented ${className}`}
     >
       {options.map((opt) => {
         const active = opt.value === value;
@@ -38,11 +41,18 @@ export function Segmented<T extends string>({
             disabled={opt.disabled}
             title={opt.title}
             onClick={() => onChange(opt.value)}
-            className={`shrink-0 px-3 h-9 sm:h-7 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60 disabled:opacity-40 disabled:cursor-not-allowed ${
-              active
-                ? 'bg-raised text-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                : 'text-ink-3 hover:text-ink disabled:hover:text-ink-3'
-            }`}
+            style={
+              active && accent
+                ? {
+                    // The same raised key as a neutral choice, tinted with the accent.
+                    color: accent,
+                    backgroundColor: `color-mix(in srgb, ${accent} 14%, var(--color-raised))`,
+                    borderColor: `color-mix(in srgb, ${accent} 45%, transparent)`,
+                    boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.08), inset 0 -1px 0 rgba(0, 0, 0, 0.35), 0 1px 0 #050505',
+                  }
+                : undefined
+            }
+            className={active ? 'tab tab-active' : 'tab'}
           >
             {opt.label}
           </button>

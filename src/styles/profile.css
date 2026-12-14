@@ -1,0 +1,559 @@
+/* Player profile (ProfileView and its parts). Write rules inside @layer components { } so utilities still win; see docs/design-system.md. */
+
+@layer components {
+  /* ---- Section heads ---------------------------------------------------- */
+
+  /* Title row of a profile panel: icon and heading on the left, "?" and controls on the right. */
+  .pf-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 0.75rem;
+    min-width: 0;
+  }
+  .pf-head-tools {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-shrink: 0;
+  }
+
+  /* A heading with its section icon. */
+  .pf-title {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+  .pf-title > svg {
+    width: clamp(1rem, 0.9423rem + 0.2564vw, 1.25rem);
+    height: clamp(1rem, 0.9423rem + 0.2564vw, 1.25rem);
+    flex-shrink: 0;
+    color: var(--color-ink-3);
+  }
+
+  /* A small label with an icon: sub-headings, stat labels. */
+  .pf-label {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-width: 0;
+  }
+  .pf-label > svg {
+    width: 0.875rem;
+    height: 0.875rem;
+    flex-shrink: 0;
+    color: var(--color-ink-4);
+  }
+
+  /* ---- Type roles ------------------------------------------------------- */
+
+  /* A data figure anywhere on the profile: Inter, semibold, tabular. Size comes from the row. */
+  .pf-fig {
+    font-family: var(--font-sans);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums lining-nums;
+    color: var(--color-ink);
+  }
+
+  /* A total that leads a block (the season tally, a card stat): display face, one size. */
+  .pf-total {
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: var(--text-figure);
+    line-height: 1;
+    letter-spacing: 0.012em;
+    font-variant-numeric: tabular-nums lining-nums;
+    color: var(--color-ink);
+  }
+
+  /* The dot or slash between two facts on one line. */
+  .pf-sep {
+    font-weight: 400;
+    color: var(--color-ink-4);
+  }
+
+  /* ---- Actions under the card ------------------------------------------- */
+
+  /* Three keys of one height that fill the card's width: Share, Compare (the widest), copy link. */
+  .pf-actions {
+    display: flex;
+    align-items: stretch;
+    gap: clamp(0.5rem, 0.4712rem + 0.1282vw, 0.625rem);
+    margin-top: 1.25rem;
+  }
+  /* The card never grows past 340px, so these keys hold one size instead of scaling with the
+     screen: the large key at its phone measure. */
+  .pf-actions > .btn {
+    --btn-h: 3rem;
+    --btn-px: 0.875rem;
+    --btn-fs: 0.9375rem;
+    --btn-gap: 0.5rem;
+    --btn-icon: 1.125rem;
+  }
+  .pf-actions > .btn-icon {
+    --btn-icon: 1.25rem;
+  }
+
+  /* Compare: the one bright action on the page. The key stays solid; a glow behind it pulses
+     like the VS mark's beacon (index.css), and rests at a steady soft glow under reduced motion. */
+  .pf-vs {
+    flex: 1 1 0;
+    min-width: 0;
+    letter-spacing: 0.02em;
+  }
+  .pf-vs-mark {
+    display: inline-flex;
+    flex-shrink: 0;
+  }
+  .pf-vs-mark > svg {
+    width: calc(var(--btn-icon) * 2.4);
+    height: auto;
+  }
+  /* The home debate's key: the same glowing VS key, larger, standing alone between the cards. */
+  .debate-vs {
+    padding-inline: 2rem;
+  }
+  .debate-vs .pf-vs-mark > svg {
+    width: calc(var(--btn-icon) * 3.4);
+  }
+  /* ::after is the touch target (foundation), so the glow is ::before. It covers the key and
+     the edge under it; an outer shadow paints only outside that box, never over the label. */
+  .pf-vs::before {
+    content: '';
+    position: absolute;
+    inset: -1px -1px calc(-1px - var(--btn-depth)) -1px;
+    border-radius: inherit;
+    box-shadow:
+      0 0 0.875rem color-mix(in srgb, var(--color-signal) 55%, transparent),
+      0 0 2.25rem color-mix(in srgb, var(--color-signal) 28%, transparent);
+    opacity: 0.55;
+    pointer-events: none;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .pf-vs::before {
+      animation: pf-vs-beacon 1.6s ease-in-out infinite;
+    }
+  }
+  @keyframes pf-vs-beacon {
+    0%,
+    100% {
+      opacity: 0.25;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
+
+  /* ---- Bars ------------------------------------------------------------- */
+
+  /* The percentile track: a thin sunken channel with a raised fill. */
+  .pf-track {
+    position: relative;
+    display: block;
+    height: 0.375rem;
+    border-radius: 9999px;
+    background-color: var(--color-sunken);
+    box-shadow:
+      inset 0 1px 1px color-mix(in srgb, var(--color-scrim) 85%, transparent),
+      inset 0 0 0 1px var(--color-line);
+    overflow: hidden;
+  }
+  .pf-fill {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    display: block;
+    border-radius: 9999px;
+    background-color: var(--color-ink-3);
+    /* Raised and matte: a lit top edge, a darker lower edge. */
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--color-ink) 35%, transparent),
+      inset 0 -1px 0 color-mix(in srgb, var(--color-scrim) 30%, transparent);
+  }
+
+  /* A percentile grows from the halfway line: square at the line, round at its far end. */
+  .pf-pct {
+    position: relative;
+    display: block;
+    height: 0.375rem;
+  }
+  .pf-pct > .pf-track {
+    position: absolute;
+    inset: 0;
+    height: auto;
+  }
+  .pf-fill-above {
+    left: 50%;
+    border-radius: 0 9999px 9999px 0;
+    background-color: var(--color-ink);
+  }
+  .pf-fill-below {
+    right: 50%;
+    border-radius: 9999px 0 0 9999px;
+    background-color: var(--color-ink-4);
+  }
+  .pf-pct-rival .pf-fill-above {
+    background-color: var(--color-rival);
+  }
+  .pf-pct-rival .pf-fill-below {
+    background-color: color-mix(in srgb, var(--color-rival) 45%, transparent);
+  }
+
+  /* The sample line: competition on the left, minutes and games on the right, the bar under both. */
+  .pf-sample {
+    max-width: 30rem;
+  }
+  .pf-sample-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem 0.75rem;
+  }
+  .pf-sample-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-width: 0;
+  }
+  .pf-sample-figs {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.375rem;
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+    font-variant-numeric: tabular-nums lining-nums;
+    color: var(--color-ink-3);
+    white-space: nowrap;
+  }
+
+  /* The minutes bar: a raised matte bar in a sunken track (as the race and in-form bars).
+     The bar is the share played; the upright mark is where rankings start. */
+  .pf-minutes {
+    margin-top: 0.5rem;
+    padding: 2px;
+    border-radius: 9999px;
+    background-color: var(--color-sunken);
+    box-shadow:
+      inset 0 1px 2px color-mix(in srgb, var(--color-scrim) 85%, transparent),
+      inset 0 0 0 1px var(--color-line-soft),
+      0 1px 0 color-mix(in srgb, var(--color-ink) 4%, transparent);
+  }
+  .pf-minutes-bed {
+    position: relative;
+    height: 0.625rem;
+  }
+  .pf-minutes-bar {
+    height: 100%;
+    min-width: 0.625rem;
+    max-width: 100%;
+    border-radius: 9999px;
+    background-color: var(--color-ink-3);
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--color-ink) 45%, transparent),
+      inset 0 -2px 0 color-mix(in srgb, var(--color-scrim) 28%, transparent),
+      0 1px 2px color-mix(in srgb, var(--color-scrim) 70%, transparent);
+  }
+  .pf-minutes-tick {
+    position: absolute;
+    top: -0.3125rem;
+    bottom: -0.3125rem;
+    width: 2px;
+    margin-left: -1px;
+    border-radius: 1px;
+    background-color: var(--color-ink);
+    box-shadow: 0 0 0 1px var(--color-sunken);
+  }
+
+  /* ---- Headline stat band ----------------------------------------------- */
+
+  .pf-band {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    border-top: 1px solid var(--color-line);
+    background-color: var(--color-sunken);
+  }
+  .pf-band-cell {
+    min-width: 0;
+    padding: clamp(0.75rem, 0.6058rem + 0.641vw, 1.375rem) clamp(0.75rem, 0.5769rem + 0.7692vw, 1.5rem);
+  }
+  .pf-band-cell + .pf-band-cell {
+    border-left: 1px solid var(--color-line);
+  }
+  .pf-band-icon {
+    width: clamp(1rem, 0.9423rem + 0.2564vw, 1.25rem);
+    height: clamp(1rem, 0.9423rem + 0.2564vw, 1.25rem);
+    color: var(--color-ink-3);
+  }
+  .pf-band-value {
+    margin-top: 0.5rem;
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: clamp(1.75rem, 1.5192rem + 1.0256vw, 2.75rem);
+    line-height: 1;
+    letter-spacing: 0.012em;
+    font-variant-numeric: tabular-nums lining-nums;
+    color: var(--color-ink);
+  }
+  /* Type comes from .section-kicker on the same element. */
+  .pf-band-label {
+    margin-top: 0.375rem;
+  }
+
+  /* ---- Charts ----------------------------------------------------------- */
+
+  /* Lettering inside a chart: small, muted, never bold. */
+  .pf-chart-text {
+    font-family: var(--font-sans);
+    font-size: 0.6875rem;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    fill: var(--color-ink-3);
+    transition: fill 150ms ease;
+  }
+  .pf-chart-text-on {
+    fill: var(--color-ink);
+  }
+
+  /* The well a chart sits in. */
+  .pf-well {
+    border: 1px solid var(--color-line-soft);
+    border-radius: var(--radius-xl);
+    background-color: var(--color-sunken);
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.7);
+  }
+
+  /* ---- Rows ------------------------------------------------------------- */
+
+  /* The season tally by competition: name, games, goals, assists, minutes. Head and rows share it. */
+  .pf-tally-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 2rem 1.75rem 1.75rem 2.75rem;
+    align-items: center;
+    gap: 0.5rem;
+    padding-inline: 0.75rem;
+  }
+  @media (min-width: 640px) {
+    .pf-tally-grid {
+      grid-template-columns: minmax(0, 1fr) 4.25rem 4rem 4.75rem 3.75rem;
+      padding-inline: 1rem;
+    }
+  }
+
+  /* A row that can be pressed (a competition in the season tally). */
+  .pf-row-btn {
+    cursor: pointer;
+    transition: background-color 120ms ease;
+  }
+  @media (hover: hover) {
+    .pf-row-btn:hover {
+      background-color: rgba(255, 255, 255, 0.04);
+    }
+  }
+  .pf-row-btn:focus-visible {
+    outline: 2px solid var(--color-signal);
+    outline-offset: -2px;
+  }
+
+  /* A season card that opens a profile. */
+  .pf-card-btn {
+    display: block;
+    width: 100%;
+    border-radius: var(--radius-card);
+    text-align: left;
+    cursor: pointer;
+    transition: transform 150ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  @media (hover: hover) {
+    .pf-card-btn:hover {
+      transform: translateY(-2px);
+    }
+  }
+  .pf-card-btn:focus-visible {
+    outline: 2px solid var(--color-signal);
+    outline-offset: 2px;
+  }
+
+  /* ---- The season panel -------------------------------------------------- */
+
+  /* The season's totals on a raised panel with a faint light from the top; the Expand bar under
+     it opens the split by competition. */
+  .season {
+    background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.035), transparent 5rem);
+  }
+  .season-top {
+    padding: 0.875rem 0.875rem 1rem;
+  }
+  .season-title {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+  .season-year {
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: var(--text-lead, 1.125rem);
+    line-height: 1;
+    letter-spacing: 0.02em;
+    color: var(--color-signal);
+  }
+
+  .season-totals {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    margin: 0.875rem 0 0;
+  }
+  .season-total {
+    display: flex;
+    flex-direction: column-reverse;
+    min-width: 0;
+    padding-inline: 0.5rem;
+    border-left: 1px solid var(--color-line-soft);
+  }
+  .season-total:first-child {
+    padding-left: 0;
+    border-left: 0;
+  }
+  .season-total > dt {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-width: 0;
+    margin-top: 0.5rem;
+    font-size: 0.6875rem;
+    line-height: 1;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--color-ink-3);
+  }
+  .season-total > dt > svg {
+    width: 0.875rem;
+    height: 0.875rem;
+    flex-shrink: 0;
+    color: var(--color-signal);
+  }
+  .season-total > dt > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .season-total > dd {
+    margin: 0;
+  }
+
+  /* The split by competition. */
+  .season-comps {
+    border-top: 1px solid var(--color-line-soft);
+    background-color: var(--color-sunken);
+    box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.55);
+    animation: season-open 240ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  @keyframes season-open {
+    from {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+  }
+  .season-cols {
+    padding-block: 0.625rem 0.25rem;
+  }
+  .season-col {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.3125rem;
+    font-size: 0.6875rem;
+    line-height: 1;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--color-ink-3);
+  }
+  .season-col > svg {
+    width: 0.875rem;
+    height: 0.875rem;
+    flex-shrink: 0;
+    color: var(--color-ink-2);
+  }
+  .season-comps li + li {
+    border-top: 1px solid var(--color-line-soft);
+  }
+  /* A competition's mark on a round plate; the one whose stats are on the page is lit. */
+  .season-crest {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 1.75rem;
+    height: 1.75rem;
+    border: 1px solid var(--color-line);
+    border-radius: 9999px;
+    background-color: var(--color-raised);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    color: var(--color-ink-2);
+  }
+  .season-crest > svg {
+    width: 0.9375rem;
+    height: 0.9375rem;
+  }
+  .season-crest > img {
+    width: 1.125rem;
+    height: 1.125rem;
+    object-fit: contain;
+  }
+  .season-crest[data-shown] {
+    border-color: color-mix(in srgb, var(--color-signal) 55%, transparent);
+    color: var(--color-signal);
+  }
+
+  /* The bar under the panel that opens and closes the split. */
+  .season-expand {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    width: 100%;
+    height: 2.5rem;
+    border-top: 1px solid var(--color-line-soft);
+    background-color: rgba(255, 255, 255, 0.02);
+    color: var(--color-ink-2);
+    font-size: var(--text-meta);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background-color 120ms ease, color 120ms ease;
+  }
+  .season-expand > svg {
+    width: 0.875rem;
+    height: 0.875rem;
+    color: var(--color-signal);
+  }
+  @media (hover: hover) {
+    .season-expand:hover {
+      background-color: rgba(255, 255, 255, 0.05);
+      color: var(--color-ink);
+    }
+  }
+  .season-expand:focus-visible {
+    outline: 2px solid var(--color-signal);
+    outline-offset: -2px;
+  }
+  @media (min-width: 640px) {
+    .season-top {
+      padding: 1rem 1.125rem 1.125rem;
+    }
+    .season-total {
+      padding-inline: 0.875rem;
+    }
+    .season-total > dt {
+      letter-spacing: 0.08em;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .season-comps {
+      animation: none;
+    }
+  }
+}

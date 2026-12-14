@@ -91,9 +91,9 @@ Metrics below their minimum sample drop out. A face stat with no metrics left pr
 
 **Outfield**
 
-| Slot | Skills | Metrics (all already in `catalog.ts`) |
+| Slot | Skills | Metrics (all in `catalog.ts`) |
 |---|---|---|
-| **PRS** (in place of PAC, see D1) | pressing | `possWonF3` |
+| **ACC** (in place of PAC, see D1) | scoring (shooting accuracy), security (passing accuracy) | `conversion`, `sotPct`, `finishingPerShot`, `passPct`, `longPct` |
 | **SHO** | scoring, chanceGetting, shotQuality | `npg`, `npxg`, `boxTouches`, `npxgPerShot` |
 | **PAS** | creation, progression, security (passing) | `xa`, `chancesCreated`, `bigChancesCreated`, `crossesWon`, `lbp`, `longBalls`, `passPct` |
 | **DRI** | carrying, security (ball retention) | `dribbles`, `dribblePct`, `dispPer100` |
@@ -110,6 +110,35 @@ Metrics below their minimum sample drop out. A face stat with no metrics left pr
 | **REF** | `savePct` | Share of shots on target saved |
 | **SPD** | `sweeper` | Getting off the line to clear or intercept |
 | **PAS** (in place of POS, see D1) | `gkPassPct` | Short distribution |
+
+**ACC (accuracy)** asks one question of every outfield player: when he shoots or passes, how
+often does the ball go where it was meant to? It replaced PRS (pressing, `possWonF3`) in
+December 2026. Every part is a rate, so volume never enters; SHO and PAS already reward how much
+a player shoots and creates.
+
+| Skill | Metric | What it is | Minimum |
+|---|---|---|---|
+| Shooting accuracy | `conversion` | Non-penalty goals / non-penalty shots | 10 non-penalty shots |
+| | `sotPct` | Shots on target / shots, scored penalties out of both | 10 shots |
+| | `finishingPerShot` | (npG − npxG) / non-penalty shots: conversion with chance quality taken out | 10 non-penalty shots |
+| Passing accuracy | `passPct` | Passes completed | 300 passes |
+| | `longPct` | Long balls completed | 30 long balls, and 300 passes |
+
+- The three shooting rates average into one number and the two passing rates into another, and
+  ACC is the mean of the two, so neither side counts twice.
+- A player with too few shots is read on passing alone (most centre-backs); one with too few
+  passes on shooting alone (most strikers before the winter). With neither, the slot prints "–".
+- Long-ball accuracy only refines pass accuracy. It never stands in for it: without a pass
+  sample, 30 clearances down the line would be a player's whole passing record.
+- Left out on purpose: dribble success (already in DRI), cross accuracy (FotMob only publishes
+  it on player pages, so feed-only players have none) and xGOT (penalties cannot be separated).
+- Known limit: pass completion is ranked across the whole outfield, and centre-backs play the
+  safest passes, so the very top of ACC is mostly tidy centre-backs and holding midfielders read
+  on passing alone. Group averages are close (December 2026, big five: CB 55, CM 55, ST 57,
+  AM 50, W 46, FB 40). A position-relative pass rate would need the player's position in
+  `MetricContext`.
+- Pressing is still a judged skill: VS rounds, radars, archetypes and signature icons keep
+  `possWonF3`.
 
 Display-only metrics (`savePct`, `goals`, ratings) may feed a face stat because face stats are
 also display-only. Rule for the code and the docs: **face stats never decide a VS round, a
@@ -289,8 +318,9 @@ shield with no numbers on it), and one for Phase 3 and the docs.
 - **Expectations about the scale.** Users who know FC will read 68 as an ordinary player. The
   popover, and the tier colour doing the talking, carry most of this. If it still confuses, a
   display map can be added later as D2, option b.
-- **Thin face stats.** PRS rests on a single metric (`possWonF3`). If FotMob stops publishing
-  it, the slot shows "–" rather than falling back to something else.
+- **Thin face stats.** Early in a season ACC can rest on one side only (shooting or passing),
+  and on as few as 10 shots. A slot with nothing over its minimum shows "–" rather than falling
+  back to something else.
 - **Performance.** Rails of 10+ tiles with foil would be heavy. Tiles get the static material,
   and only full cards in view animate.
 - **Canvas parity.** Blend modes and masks don't carry over to canvas exactly. Share images get
@@ -302,7 +332,7 @@ shield with no numbers on it), and one for Phase 3 and the docs.
 
 - **D1: the PAC slot.** FotMob has no speed data, so nothing honest can fill PAC. *Recommended:*
   keep the slot and its position in the row but label it **PRS** (pressing, from final-third
-  ball wins), and label the keepers' sixth slot **PAS** rather than POS. *Alternative:* keep the
+  ball wins; since replaced by **ACC**, accuracy, see 2.3), and label the keepers' sixth slot **PAS** rather than POS. *Alternative:* keep the
   label "PAC" and fill it from a carrying proxy. That breaks "No fake data", so it isn't
   recommended.
 - **D2: the overall's scale.** *Recommended:* (a) print the role score as it is. *Alternative:*

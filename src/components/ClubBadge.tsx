@@ -1,47 +1,56 @@
 import { useEffect, useId, useState } from 'react';
 import { getClubColors } from '../lib/clubColors';
-import { getClubLogoUrl } from '../lib/clubLogos';
+import { clubLogoFit, getClubLogoUrl } from '../lib/clubLogos';
 
 interface ClubBadgeProps {
   squad: string;
-  /** Rendered height in px. Crests are square; the fallback shield is 5:6. */
+  /**
+   * Height and width in px of the visible crest. Use the scale below so crests are in proportion
+   * across the site: `CREST.inline` beside text, `CREST.control` inside menus and buttons,
+   * `CREST.row` beside a bar.
+   */
   size?: number;
   className?: string;
 }
 
+/** The crest sizes the site uses. */
+export const CREST = { inline: 22, control: 24, row: 26 } as const;
+
 const SHIELD_PATH = 'M10 1 18.5 3.6V11c0 5.4-3.7 9.7-8.5 12-4.8-2.3-8.5-6.6-8.5-12V3.6L10 1Z';
 
 /**
- * The club's crest when one was scraped, otherwise a two-tone shield in the
- * club's kit colours.
+ * A club's crest with no plate, the same wherever it appears. Each file's own transparent margin
+ * is zoomed away, so every crest's visible badge is the same size. When no crest was scraped, a
+ * two-tone shield in the club's kit colours takes the same footprint.
  */
-export function ClubBadge({ squad, size = 18, className = '' }: ClubBadgeProps) {
+export function ClubBadge({ squad, size = CREST.inline, className = '' }: ClubBadgeProps) {
   const logoUrl = getClubLogoUrl(squad);
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [logoUrl]);
 
-  if (logoUrl && !failed) {
-    return (
-      <img
-        src={logoUrl}
-        alt=""
-        aria-hidden="true"
-        width={size}
-        height={size}
-        loading="lazy"
-        decoding="async"
-        draggable={false}
-        onError={() => setFailed(true)}
-        className={`shrink-0 object-contain ${className}`}
-        style={{ width: size, height: size }}
-      />
-    );
-  }
-
-  return <KitShield squad={squad} size={size} className={className} />;
+  return (
+    <span aria-hidden="true" className={`club-crest ${className}`} style={{ width: size, height: size }}>
+      {logoUrl && !failed ? (
+        <img
+          src={logoUrl}
+          alt=""
+          width={size}
+          height={size}
+          loading="lazy"
+          decoding="async"
+          draggable={false}
+          onError={() => setFailed(true)}
+          className="object-contain"
+          style={{ width: size, height: size, transform: clubLogoFit(squad) }}
+        />
+      ) : (
+        <KitShield squad={squad} size={size} />
+      )}
+    </span>
+  );
 }
 
-function KitShield({ squad, size, className }: Required<ClubBadgeProps>) {
+function KitShield({ squad, size }: { squad: string; size: number }) {
   const clipId = useId();
   const { primary, secondary } = getClubColors(squad);
 
@@ -51,7 +60,7 @@ function KitShield({ squad, size, className }: Required<ClubBadgeProps>) {
       height={size}
       viewBox="0 0 20 24"
       aria-hidden="true"
-      className={`shrink-0 ${className}`}
+      className="shrink-0"
     >
       <defs>
         <clipPath id={clipId}>

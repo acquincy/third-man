@@ -2,8 +2,6 @@ import type { Player, StatMode } from '../types/player';
 import {
   METRICS_BY_ID,
   formatValue,
-  npGoals,
-  npShots,
   per90,
   type MetricDef,
   type MetricFormat,
@@ -46,22 +44,6 @@ const FACTS: MetricDef[] = [
   fact('shots', 'Shots', 'Sh', 'All shots, including penalties', (s) => s.shots),
   fact('sot', 'Shots on target', 'SoT', 'Shots on target, including penalties', (s) => s.sot),
   fact('xg', 'Expected goals (xG)', 'xG', 'Expected goals, including penalties', (s) => s.xg, 'decimal1'),
-  {
-    id: 'conversion',
-    label: 'Shot conversion',
-    short: 'Conv',
-    description: 'Non-penalty goals per non-penalty shot (minimum 10 shots)',
-    skill: 'scoring',
-    kind: 'rate',
-    displayOnly: true,
-    value: (s) => {
-      const goals = npGoals(s);
-      const shots = npShots(s);
-      if (goals === null || shots === null || shots < 10) return null;
-      return (goals / shots) * 100;
-    },
-    format: 'percent',
-  },
   fact('fouls', 'Fouls committed', 'Fls', 'Fouls committed', (s) => s.fouls),
   fact('foulsWon', 'Fouls won', 'Fld', 'Fouls drawn from opponents', (s) => s.foulsWon),
   fact('yellow', 'Yellow cards', 'YC', 'Yellow cards', (s) => s.yellow),
@@ -165,6 +147,8 @@ export interface StatSection {
   id: string;
   title: string;
   note?: string;
+  /** How the stats in this section are counted, in plain words. */
+  about: string;
   /** Plain facts with no ranking: grey bars. */
   neutral?: boolean;
   metricIds: string[];
@@ -173,33 +157,53 @@ export interface StatSection {
 const DISCIPLINE: StatSection = {
   id: 'discipline',
   title: 'Discipline',
+  about: 'Fouls given away and won, and the cards the referee showed.',
   neutral: true,
   metricIds: ['fouls', 'foulsWon', 'yellow', 'red'],
 };
 
-const OVERALL: StatSection = { id: 'overall', title: 'Overall', metricIds: ['rating'] };
+const OVERALL: StatSection = {
+  id: 'overall',
+  title: 'Match rating',
+  about: "A 0 to 10 score built from everything a player does in a game, averaged over the games played.",
+  metricIds: ['rating'],
+};
 
 const OUTFIELD_PROFILE: StatSection[] = [
   {
     id: 'scoring',
     title: 'Scoring',
+    about:
+      'Goals and the chances behind them. Expected goals (xG) rates every shot by how often a shot from that spot and situation goes in; the non-penalty figures leave spot kicks out.',
     metricIds: ['goals', 'npg', 'goalContrib', 'npxg', 'finishing', 'npxgPerShot', 'boxTouches', 'bigChancesMissed'],
   },
-  { id: 'shooting', title: 'Shooting', neutral: true, metricIds: ['shots', 'sot', 'conversion', 'xg'] },
+  {
+    id: 'shooting',
+    title: 'Shooting',
+    about:
+      'Every attempt at goal, penalties included, then what became of the shots. Conversion, shots on target % and finishing per shot are the shooting half of the card\'s accuracy (ACC); they leave penalties out and need 10 shots.',
+    neutral: true,
+    metricIds: ['shots', 'sot', 'xg', 'conversion', 'sotPct', 'finishingPerShot'],
+  },
   {
     id: 'creating',
     title: 'Creating',
+    about:
+      'Setting others up. An assist is the last pass before a goal; expected assists (xA) add up the xG of the shots a player\'s passes led to, so a good pass still counts when the finish is missed.',
     metricIds: ['assists', 'xa', 'chancesCreated', 'bigChancesCreated', 'crossesWon'],
   },
   {
     id: 'onBall',
     title: 'On the ball',
-    metricIds: ['dribbles', 'dribblePct', 'lbp', 'longBalls', 'passPct', 'dispPer100'],
+    about:
+      'What happens when the player has the ball: beating opponents, passes that break lines, long balls and how rarely the ball is lost. Success rates need a minimum number of attempts. Pass accuracy and long-ball accuracy are the passing half of the card\'s accuracy (ACC).',
+    metricIds: ['dribbles', 'dribblePct', 'lbp', 'longBalls', 'passPct', 'longPct', 'dispPer100'],
   },
   {
     id: 'defending',
     title: 'Defending',
-    note: 'Per-90 defensive volume is adjusted for team possession.',
+    about:
+      'Winning the ball back and stopping attacks. Per 90, the volumes are adjusted for team possession: a side that rarely has the ball gives its players more defending to do.',
     metricIds: [
       'tklIntPadj',
       'recoveriesPadj',
@@ -217,18 +221,49 @@ const OUTFIELD_PROFILE: StatSection[] = [
 ];
 
 const GK_PROFILE: StatSection[] = [
-  { id: 'shotStopping', title: 'Shot-stopping', metricIds: ['goalsPrevented', 'savePct'] },
+  {
+    id: 'shotStopping',
+    title: 'Shot-stopping',
+    about:
+      'Goals prevented weighs how hard the shots on target were to save (their expected goals on target) against the goals actually let in: above zero means saving more than expected.',
+    metricIds: ['goalsPrevented', 'savePct'],
+  },
   {
     id: 'keeping',
     title: 'In goal',
+    about: 'The plain counts: saves, goals let in while on the pitch, clean sheets and penalties saved.',
     neutral: true,
     metricIds: ['saves', 'goalsConceded', 'cleanSheets', 'penSaves'],
   },
-  { id: 'command', title: 'Commanding the box', metricIds: ['highClaims', 'sweeper'] },
-  { id: 'distribution', title: 'Distribution', metricIds: ['gkLongPct', 'gkPassPct'] },
+  {
+    id: 'command',
+    title: 'Commanding the box',
+    about:
+      'High claims are crosses and high balls caught; sweeping counts the times the keeper comes off the line to clear or intercept.',
+    metricIds: ['highClaims', 'sweeper'],
+  },
+  {
+    id: 'distribution',
+    title: 'Distribution',
+    about: 'How accurately the keeper passes, short and long. A minimum number of attempts applies.',
+    metricIds: ['gkLongPct', 'gkPassPct'],
+  },
   DISCIPLINE,
   OVERALL,
 ];
+
+/** Where the catalog's description is written for the ranking engine, a plainer line for fans. */
+const HOW_COUNTED: Record<string, string> = {
+  finishing: 'Non-penalty goals minus non-penalty xG: above zero means scoring more than the chances were worth',
+  savePct: 'Share of shots on target saved (minimum 30 faced)',
+  goalsPrevented: 'Expected goals on target faced minus goals let in',
+  rating: 'Average match rating, 0 to 10',
+};
+
+/** How a stat is counted, in plain words. */
+export function howCounted(def: MetricDef): string {
+  return HOW_COUNTED[def.id] ?? def.description;
+}
 
 export function profileSections(group: PosGroup): StatSection[] {
   return group === 'GK' ? GK_PROFILE : OUTFIELD_PROFILE;

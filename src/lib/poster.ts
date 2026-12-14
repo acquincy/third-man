@@ -7,7 +7,7 @@ import { getClubColors } from './clubColors';
  * Used by the live heroes and by the export card so they always agree.
  */
 
-const POSTER_BLACK = '#0C0C0D';
+const POSTER_BLACK = '#0a0a0a';
 
 function luminance(color: string): number {
   const m = /^#([0-9a-f]{6})$/i.exec(color);
@@ -42,7 +42,7 @@ export function posterFields(squadA: string, squadB: string): [PosterField, Post
   if (b.fill.toLowerCase() === a.fill.toLowerCase()) {
     const { primary, secondary } = getClubColors(squadB);
     const other = b.fill === primary ? secondary : primary;
-    b = luminance(other) < 0.12 ? fieldFor('#2A2A2E', b.fill) : fieldFor(other, b.fill);
+    b = luminance(other) < 0.12 ? fieldFor('#252525', b.fill) : fieldFor(other, b.fill);
   }
   return [a, b];
 }

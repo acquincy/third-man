@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Link2 } from 'lucide-react';
 import { getClubLogoUrl } from '../lib/clubLogos';
 import { loadCrestBounds, type CrestBounds } from '../lib/crestBounds';
 import type { Player } from '../types/player';
@@ -138,39 +137,4 @@ export function useCountUp(value: number, resetKey: string): number {
   }, [resetKey]);
 
   return shown;
-}
-
-interface CopyLinkButtonProps {
-  className?: string;
-  label?: string;
-}
-
-/** Copies the current address, which always names the player or matchup on screen. */
-export function CopyLinkButton({ className = '', label = 'Copy link' }: CopyLinkButtonProps) {
-  const [copied, setCopied] = useState(false);
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(window.location.href);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      window.prompt('Copy this link', window.location.href);
-    }
-  };
-  return (
-    <button
-      type="button"
-      onClick={copy}
-      aria-label={label}
-      title={copied ? 'Link copied' : label}
-      className={`inline-flex items-center justify-center size-11 shrink-0 text-ink bg-surface hover:bg-raised border border-line-strong hover:border-line-hover rounded-lg transition-colors duration-150 whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60 ${className}`}
-    >
-      {copied ? (
-        <Check className="w-[18px] h-[18px] text-signal" strokeWidth={2} />
-      ) : (
-        <Link2 className="w-[18px] h-[18px]" strokeWidth={1.75} />
-      )}
-      <span aria-live="polite" className="sr-only">{copied ? 'Link copied' : ''}</span>
-    </button>
-  );
 }

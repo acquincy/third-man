@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import type { ShotEvent } from '../lib/stats';
 import { getPlayerDetail } from '../services/playerRepository';
 import type { Player } from '../types/player';
+import { InfoPopover } from './InfoPopover';
+import { statIcons } from './icons';
 
 /**
  * Every non-penalty shot of the season in this competition, on the attacking half. A dot's
@@ -20,6 +22,8 @@ const toScreen = (shot: Pick<ShotEvent, 'x' | 'y'>) => ({
 });
 
 const radiusOf = (xg: number) => 0.5 + Math.sqrt(Math.max(0, xg)) * 2.2;
+
+const ShotsIcon = statIcons.shots;
 
 interface ShotMapProps {
   player: Player;
@@ -63,76 +67,79 @@ export function ShotMap({ player }: ShotMapProps) {
   const line = { fill: 'none', stroke: 'var(--color-line-strong)', strokeWidth: 0.25 } as const;
 
   return (
-    <section aria-label="Shot map" className="bg-surface border border-line rounded-2xl p-5 sm:p-6 min-w-0">
-      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
-        <div className="min-w-0">
-          <h2 className="text-title font-medium text-ink">Shot map</h2>
-          <p className="text-xs text-ink-3 mt-1">
-            {player.compLabel}, non-penalty shots
-            {penalties > 0 && ` (${penalties} ${penalties === 1 ? 'penalty' : 'penalties'} left out)`}
+    <section aria-label="Shot map" className="panel panel-pad min-w-0">
+      <div className="pf-head">
+        <h2 className="section-title section-title-sm pf-title">
+          <ShotsIcon />
+          <span className="truncate">Shot map</span>
+        </h2>
+        <InfoPopover title="How to read the shot map">
+          <p>
+            Every non-penalty shot in the {player.compLabel} this season, looking at the goal from the pitch.
+            A filled dot is a goal, a hollow dot is not.
           </p>
-        </div>
-        <dl className="flex gap-6 tabular-nums">
-          {[
-            ['Shots', String(shots.length)],
-            ['Goals', String(goals)],
-            ['npxG', npxg.toFixed(1)],
-            ['npxG per shot', (npxg / shots.length).toFixed(2)],
-          ].map(([label, value]) => (
-            <div key={label}>
-              <dt className="text-meta text-ink-3 whitespace-nowrap">{label}</dt>
-              <dd className="font-editorial text-figure text-ink mt-1">{value}</dd>
-            </div>
-          ))}
-        </dl>
+          <p>
+            The size of a dot is the shot&apos;s expected goals (xG): how often a shot from that spot and
+            situation is scored. npxG is the total, leaving penalties out.
+          </p>
+          {penalties > 0 && (
+            <p>
+              {penalties} {penalties === 1 ? 'penalty is' : 'penalties are'} left out.
+            </p>
+          )}
+        </InfoPopover>
       </div>
 
-      <svg
-        viewBox={`0 0 ${W} ${H}`}
-        className="block w-full h-auto mt-4 max-w-[560px] mx-auto select-none"
-        role="img"
-        aria-label={`${shots.length} non-penalty shots, ${goals} ${goals === 1 ? 'goal' : 'goals'}, ${npxg.toFixed(1)} expected goals`}
-      >
-        {/* Goal line at the top, then the boxes */}
-        <line x1={PAD} y1={PAD} x2={PAD + PITCH_W} y2={PAD} {...line} />
-        <line x1={PAD} y1={PAD} x2={PAD} y2={PAD + DEPTH} {...line} />
-        <line x1={PAD + PITCH_W} y1={PAD} x2={PAD + PITCH_W} y2={PAD + DEPTH} {...line} />
-        <rect x={mid - 20.16} y={PAD} width={40.32} height={16.5} {...line} />
-        <rect x={mid - 9.16} y={PAD} width={18.32} height={5.5} {...line} />
-        <rect x={mid - 3.66} y={PAD - 1.2} width={7.32} height={1.2} {...line} stroke="var(--color-ink-3)" />
-        <circle cx={mid} cy={PAD + 11} r={0.3} fill="var(--color-line-strong)" />
-        <path d={`M ${mid - 7.3} ${PAD + 16.5} A 9.15 9.15 0 0 0 ${mid + 7.3} ${PAD + 16.5}`} {...line} />
+      <dl className="mt-4 grid grid-cols-4 gap-3 tabular-nums">
+        {[
+          ['Shots', String(shots.length)],
+          ['Goals', String(goals)],
+          ['npxG', npxg.toFixed(1)],
+          ['npxG / shot', (npxg / shots.length).toFixed(2)],
+        ].map(([label, value]) => (
+          <div key={label} className="min-w-0 flex flex-col-reverse">
+            <dt className="mt-1 text-meta text-ink-3 truncate">{label}</dt>
+            <dd className="fig-hero">{value}</dd>
+          </div>
+        ))}
+      </dl>
 
-        {shots.map((s, i) => {
-          const { cx, cy } = toScreen(s);
-          const goal = s.outcome === 'Goal';
-          return (
-            <circle
-              key={i}
-              cx={cx}
-              cy={cy}
-              r={radiusOf(s.xg)}
-              fill={goal ? 'var(--color-ink)' : 'rgba(242, 240, 234, 0.07)'}
-              stroke={goal ? 'var(--color-canvas)' : 'var(--color-ink-3)'}
-              strokeWidth={goal ? 0.25 : 0.22}
-            >
-              <title>{`${s.min}′ · ${goal ? 'Goal' : s.outcome} · ${s.xg.toFixed(2)} xG`}</title>
-            </circle>
-          );
-        })}
-      </svg>
+      <div className="pf-well mt-4 p-3 sm:p-4">
+        <svg
+          viewBox={`0 0 ${W} ${H}`}
+          className="block w-full h-auto max-w-[560px] mx-auto select-none"
+          role="img"
+          aria-label={`${shots.length} non-penalty shots, ${goals} ${goals === 1 ? 'goal' : 'goals'}, ${npxg.toFixed(1)} expected goals`}
+        >
+          {/* Goal line at the top, then the boxes */}
+          <line x1={PAD} y1={PAD} x2={PAD + PITCH_W} y2={PAD} {...line} />
+          <line x1={PAD} y1={PAD} x2={PAD} y2={PAD + DEPTH} {...line} />
+          <line x1={PAD + PITCH_W} y1={PAD} x2={PAD + PITCH_W} y2={PAD + DEPTH} {...line} />
+          <rect x={mid - 20.16} y={PAD} width={40.32} height={16.5} {...line} />
+          <rect x={mid - 9.16} y={PAD} width={18.32} height={5.5} {...line} />
+          <rect x={mid - 3.66} y={PAD - 1.2} width={7.32} height={1.2} {...line} stroke="var(--color-ink-3)" />
+          <circle cx={mid} cy={PAD + 11} r={0.3} fill="var(--color-line-strong)" />
+          <path d={`M ${mid - 7.3} ${PAD + 16.5} A 9.15 9.15 0 0 0 ${mid + 7.3} ${PAD + 16.5}`} {...line} />
 
-      <div className="mt-3 flex flex-wrap items-center justify-center gap-x-5 gap-y-1 text-meta text-ink-3">
-        <span className="inline-flex items-center gap-1.5">
-          <span aria-hidden="true" className="inline-block size-2.5 rounded-full bg-ink" /> Goal
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span aria-hidden="true" className="inline-block size-2.5 rounded-full border border-ink-3" /> No goal
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span aria-hidden="true" className="inline-block size-1.5 rounded-full border border-ink-3" />
-          <span aria-hidden="true" className="inline-block size-3.5 rounded-full border border-ink-3" /> Bigger is a better chance
-        </span>
+          {shots.map((s, i) => {
+            const { cx, cy } = toScreen(s);
+            const goal = s.outcome === 'Goal';
+            return (
+              <circle
+                key={i}
+                cx={cx}
+                cy={cy}
+                r={radiusOf(s.xg)}
+                fill="var(--color-ink)"
+                fillOpacity={goal ? 1 : 0.07}
+                stroke={goal ? 'var(--color-sunken)' : 'var(--color-ink-3)'}
+                strokeWidth={goal ? 0.25 : 0.22}
+              >
+                <title>{`${s.min}′ · ${goal ? 'Goal' : s.outcome} · ${s.xg.toFixed(2)} xG`}</title>
+              </circle>
+            );
+          })}
+        </svg>
       </div>
     </section>
   );

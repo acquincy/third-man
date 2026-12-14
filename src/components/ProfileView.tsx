@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronDown, Share } from 'lucide-react';
 import type { ExportCardPayload, ProfileHeadlineStat, ProfileRadarAxis } from '../lib/cardRenderer';
 import { formatShortClubName } from '../lib/clubs';
 import {
   DISPLAY_METRICS,
   GROUP_NAME,
   formatMetric,
+  howCounted,
   isFact,
   metricLabel,
   metricValue,
@@ -21,6 +21,7 @@ import {
   tierFor,
   type CompKey,
   type MetricDef,
+  type Skill,
 } from '../lib/stats';
 import {
   canRankAgainstBig5,
@@ -36,22 +37,37 @@ import {
   viewIn,
   type CardStat,
   type PoolChoice,
+  type SeasonCard,
 } from '../services/playerRepository';
 import type { MetricEvaluation, PercentileProfile, Player, StatMode } from '../types/player';
 import { getMinutesBreakdown } from '../lib/minutes';
 import { buildClaim } from '../lib/poster';
-import { ClubBadge } from './ClubBadge';
+import { ClubBadge, CREST } from './ClubBadge';
 import { FormStrip } from './FormStrip';
 import { InfoPopover } from './InfoPopover';
-import { PercentileBar, ordinal } from './PercentileBar';
+import { PercentileBar } from './PercentileBar';
 import { PlayerCard } from './PlayerCard';
-import { CopyLinkButton } from './Poster';
 import { RadarPlot, type RadarAxisPoint } from './RadarPlot';
 import { CompIcon } from './CompIcon';
+import { SeasonTally } from './SeasonTally';
 import { Segmented } from './Segmented';
 import { SelectMenu } from './SelectMenu';
 import { ShotMap } from './ShotMap';
 import { VsEmblemIcon } from './VsEmblemIcon';
+import {
+  CardIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
+  RadarChartIcon,
+  RankChartIcon,
+  ShareIcon,
+  TableIcon,
+  UsersIcon,
+  skillIcons,
+  statIcons,
+  type IconComponent,
+  type StatFamily,
+} from './icons';
 
 interface ProfileViewProps {
   /** The player's default view. */
@@ -64,16 +80,72 @@ interface ProfileViewProps {
   onExportCard: (payload: ExportCardPayload) => void;
 }
 
-/** One ranked stat as a row: name, per-90 value, bar from the halfway line, percentile. */
+/** The card's finish as a colour for the page's pills; Base is lifted so it reads on the dark page. */
+const RARITY_ACCENT: Record<SeasonCard['rarity'], string> = {
+  base: '#b9b8b1',
+  rare: '#c3cad6',
+  elite: '#dcb450',
+  icon: '#9fe3d8',
+};
+
+/** A chip tinted with the card's colour. */
+function accentChip(accent: string) {
+  return {
+    color: accent,
+    backgroundColor: `color-mix(in srgb, ${accent} 14%, transparent)`,
+    borderColor: `color-mix(in srgb, ${accent} 40%, transparent)`,
+  };
+}
+
+/** The stat family a skill's stats belong to, for the icon beside a headline stat. */
+const FAMILY_OF_SKILL: Record<Skill, StatFamily> = {
+  scoring: 'goals',
+  chanceGetting: 'shots',
+  shotQuality: 'accuracy',
+  creation: 'creation',
+  carrying: 'dribbling',
+  progression: 'passing',
+  security: 'passing',
+  pressing: 'pressing',
+  ballWinning: 'tackles',
+  duels: 'duels',
+  boxDefending: 'defending',
+  aerial: 'aerial',
+  containment: 'defending',
+  shotStopping: 'goalkeeping',
+  claiming: 'goalkeeping',
+  sweeping: 'goalkeeping',
+  distribution: 'passing',
+};
+
+function statIconOf(def: MetricDef): IconComponent {
+  if (def.id === 'assists' || def.id === 'xa') return statIcons.assists;
+  if (def.id === 'rating') return statIcons.rating;
+  return statIcons[FAMILY_OF_SKILL[def.skill]];
+}
+
+/** One icon per section of the full stats (the section ids of lib/metrics). */
+const SECTION_ICON: Record<string, IconComponent> = {
+  scoring: statIcons.goals,
+  shooting: statIcons.shots,
+  creating: statIcons.creation,
+  onBall: statIcons.dribbling,
+  defending: statIcons.defending,
+  discipline: statIcons.discipline,
+  overall: statIcons.rating,
+  shotStopping: statIcons.goalkeeping,
+  keeping: statIcons.defending,
+  command: skillIcons.claiming,
+  distribution: statIcons.passing,
+};
+
+/** One ranked stat as a row: name, value, and a bar from the halfway line. */
 function StandingRow({ stat }: { stat: CardStat }) {
   return (
-    <li className="py-2">
+    <li className="pt-2.5 pb-3.5 first:pt-1 last:pb-1">
       <div className="flex items-baseline justify-between gap-3 text-body tabular-nums">
-        <span className="min-w-0 truncate text-ink">{stat.label}</span>
-        <span className="shrink-0 text-ink-3">
-          {stat.value}
-          <span className="ml-2 font-semibold text-ink">{stat.pct !== null ? ordinal(stat.pct) : '–'}</span>
-        </span>
+        <span className="min-w-0 truncate text-ink-2">{stat.label}</span>
+        <span className="shrink-0 pf-fig">{stat.value}</span>
       </div>
       <PercentileBar pct={stat.pct} className="mt-2" />
     </li>
@@ -113,6 +185,7 @@ export function ProfileView({
   const pool = useMemo(() => poolFor(player, poolChoice), [player, poolChoice]);
   const peerLabel = useMemo(() => peerLabelFor(player, pool, poolChoice), [player, pool, poolChoice]);
   const card = useMemo(() => cardFor(player, poolChoice), [player, poolChoice]);
+  const accent = RARITY_ACCENT[card.rarity];
   const comparePeers = useMemo(
     () => getCompareSuggestions(ranked ? player : basePlayer),
     [player, basePlayer, ranked]
@@ -158,11 +231,15 @@ export function ProfileView({
   const headline = useMemo(() => {
     if (!ranked) {
       const { line } = player;
-      const rating = { label: 'Average rating', value: formatValue(line.rating, 'decimal2'), percentile: null };
-      const plain = (label: string, n: number) => ({ label, value: n.toLocaleString('en-US'), percentile: null });
+      const rating = { label: 'Average rating', value: formatValue(line.rating, 'decimal2'), Icon: statIcons.rating };
+      const plain = (label: string, n: number, Icon: IconComponent) => ({ label, value: n.toLocaleString('en-US'), Icon });
       return player.roleGroup === 'GK'
-        ? [plain('Player of the match', player.allx?.potm ?? 0), plain('Yellow cards', line.yellow), rating]
-        : [plain('Goals', line.goals), plain('Assists', line.assists), rating];
+        ? [
+            plain('Player of the match', player.allx?.potm ?? 0, statIcons.potm),
+            plain('Yellow cards', line.yellow, statIcons.discipline),
+            rating,
+          ]
+        : [plain('Goals', line.goals, statIcons.goals), plain('Assists', line.assists, statIcons.assists), rating];
     }
     // The position's headline stats; where FotMob has no number for one (the Champions League
     // has no aerials, for instance) the next radar stat with a number steps in.
@@ -176,13 +253,13 @@ export function ProfileView({
       return {
         label: metricLabel(def, 'total'),
         value: formatMetric(value, def, 'total'),
-        percentile: percentileIn(pool, id, player.ctx),
+        Icon: statIconOf(def),
       };
     });
   }, [player, pool, ranked]);
   const headlineStats: ProfileHeadlineStat[] = headline.map(({ label, value }) => ({ label, value }));
 
-  // The player's best real ranking, as the headline of the page and of the share card.
+  // The player's best real ranking: the headline of the share card. It is not printed on the page.
   const minutes = useMemo(() => getMinutesBreakdown(player), [player]);
   const claim = useMemo(
     () => buildClaim(categoryEvaluations.flatMap((c) => c.rows), peerLabel, player.qualified),
@@ -235,7 +312,15 @@ export function ProfileView({
     [exportRadarAxes]
   );
 
-  // Share is the primary action; Compare leads to VS with the opponent slot open.
+
+  const num = (v: number) => v.toLocaleString('en-US');
+  // Where rankings start on the minutes bar, when the club has played enough for it to fit.
+  const barTick =
+    ranked && minutes.totalPossible > 0 && player.minMinutes < minutes.totalPossible
+      ? (player.minMinutes / minutes.totalPossible) * 100
+      : null;
+
+  // Compare is the hero action and leads to VS with the opponent slot open; Share and the link sit beside it.
   const actions = (
     <>
       {ranked && (
@@ -253,22 +338,19 @@ export function ProfileView({
           }}
           aria-label="Share card"
           title="Share card"
-          className="inline-flex items-center justify-center size-11 shrink-0 text-signal-ink bg-ink hover:bg-white rounded-lg transition-colors duration-150 disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
+          className="btn btn-secondary btn-lg"
         >
-          <Share className="w-[18px] h-[18px]" strokeWidth={2} />
+          <ShareIcon />
+          <span>Share</span>
         </button>
       )}
 
-      <button
-        type="button"
-        onClick={() => onComparePlayer(player)}
-        className="flex-1 inline-flex items-center justify-center gap-2 h-11 px-4 text-body font-medium text-ink bg-surface hover:bg-raised border border-line-strong hover:border-line-hover rounded-lg transition-colors duration-150 whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
-      >
-        <VsEmblemIcon width={26} height={15} className="shrink-0" />
-        <span>Compare</span>
+      <button type="button" onClick={() => onComparePlayer(player)} aria-label={`Compare ${player.name} head to head`} title="Head to head" className="btn btn-signal btn-lg pf-vs">
+        <span aria-hidden="true" className="pf-vs-mark">
+          <VsEmblemIcon />
+        </span>
       </button>
 
-      <CopyLinkButton />
     </>
   );
 
@@ -279,102 +361,66 @@ export function ProfileView({
         <div className="lg:col-span-4 lg:sticky lg:top-20 min-w-0">
           <div className="mx-auto w-full max-w-[340px]">
             <PlayerCard card={card} flippable animate from="left" />
-            <div className="mt-4 flex items-center gap-2">{actions}</div>
+            <div className="pf-actions">{actions}</div>
           </div>
         </div>
 
         <div className="lg:col-span-8 flex flex-col gap-5 min-w-0">
-          {/* Who this is and the one thing the numbers say loudest */}
-          <header className="bg-surface border border-line rounded-2xl overflow-hidden min-w-0">
-            <div className="px-5 sm:px-7 pt-5 sm:pt-6 pb-5 sm:pb-6">
+          {/* Who this is, the season at a glance and the three headline stats */}
+          <header className="panel min-w-0">
+            <div className="panel-pad">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-body text-ink-3 tabular-nums">
-                <span className="inline-flex items-center gap-1.5 text-ink font-semibold">
-                  <ClubBadge squad={player.squad} size={16} />
+                <span className="inline-flex items-center gap-1.5 pf-fig">
+                  <ClubBadge squad={player.squad} size={CREST.inline} />
                   {formatShortClubName(player.squad)}
                 </span>
-                <span aria-hidden="true" className="text-ink-4">·</span>
+                <span aria-hidden="true" className="pf-sep">·</span>
                 <span>{player.league}</span>
-                <span aria-hidden="true" className="text-ink-4">·</span>
-                <span>
-                  {player.pos.label || GROUP_NAME[player.roleGroup]}
-                  {player.age !== null && ` · ${player.age}`}
-                  {` · ${player.nationCode}`}
-                </span>
-              </div>
-
-              <h1 className="font-editorial text-name sm:text-hero text-ink mt-3 break-words">{player.name}</h1>
-              <div className="mt-2 flex flex-wrap items-center gap-x-1 text-lead text-ink-2 tabular-nums">
-                <span>{ranked ? `${RARITY_LABEL[card.rarity]} card` : 'Season card'}</span>
-                {card.roleScore !== null && (
+                <span aria-hidden="true" className="pf-sep">·</span>
+                <span>{player.pos.label || GROUP_NAME[player.roleGroup]}</span>
+                {player.age !== null && (
                   <>
-                    <span aria-hidden="true" className="text-ink-4"> · </span>
-                    <span className={player.qualified ? 'text-ink font-medium' : 'text-ink-3'}>
-                      {card.roleScore} OVR{!player.qualified && ' (early)'}
+                    <span aria-hidden="true" className="pf-sep">·</span>
+                    <span>
+                      <span className="sr-only">Age </span>
+                      {player.age}
                     </span>
                   </>
                 )}
-                {card.archetype && (
-                  <>
-                    <span aria-hidden="true" className="text-ink-4"> · </span>
-                    <span className="text-ink font-medium">{card.archetype}</span>
-                  </>
-                )}
-                {card.roleScore !== null && (
-                  <InfoPopover title="How the overall works" align="left" className="ml-1">
+                <span aria-hidden="true" className="pf-sep">·</span>
+                <span>{player.nationCode}</span>
+              </div>
+
+              <h1 className="font-editorial text-name sm:text-hero text-ink mt-3 break-words">{player.name}</h1>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <span className="chip" style={accentChip(accent)}>
+                  <CardIcon />
+                  {ranked ? RARITY_LABEL[card.rarity] : 'Season card'}
+                </span>
+                {card.archetype && <span className="chip">{card.archetype}</span>}
+                {ranked && (
+                  <InfoPopover title="How the card tier works" align="left">
                     <p>
-                      The big number on the card is the role score: the player&apos;s average percentile across the
-                      skills a {GROUP_NAME[player.roleGroup].toLowerCase()} is judged on, against {peerLabel}.
+                      The tier comes from the player&apos;s average percentile across the skills a{' '}
+                      {GROUP_NAME[player.roleGroup].toLowerCase()} is judged on, against {peerLabel}.
                     </p>
                     <p>
-                      50 is the median player and 72 is the top 5%, so it reads lower than a video-game rating. The
-                      card&apos;s finish comes from it: Rare from 50, Elite from 62, Icon from 72.
+                      Rare starts at the median, Elite is about the top fifth and Icon about the top 5%. Under
+                      the minutes bar a card stays Base.
                     </p>
-                    <p>
-                      The six stats on the card are ranked differently, against every{' '}
-                      {player.roleGroup === 'GK' ? 'goalkeeper' : 'outfield player'} in the competition, so a
-                      striker out-shoots a centre-back. They are for display only and never decide a head-to-head.
-                    </p>
-                    {!player.qualified && (
-                      <p>
-                        Under the minutes bar the overall is an early read and the card stays Base.
-                      </p>
-                    )}
+                    {card.archetype && <p>The tag beside the tier comes from the player&apos;s two best skills.</p>}
                   </InfoPopover>
                 )}
               </div>
 
-              {/* The claim: the page's one bright element */}
-              {claim ? (
-                <p className="mt-5">
-                  <span className="block font-editorial text-hero sm:text-score text-signal">{claim.kicker}</span>
-                  <span className="block text-lead text-ink-2 mt-1.5">{claim.line}</span>
-                </p>
-              ) : ranked && !player.qualified ? (
-                <p className="mt-5 text-body text-ink-3 max-w-[60ch]">
-                  An early read: {player.minutes.toLocaleString('en-US')} of the{' '}
-                  {player.minMinutes.toLocaleString('en-US')} {minutesWord} minutes needed for a ranking, so the
-                  card stays Base and makes no claim.
-                </p>
-              ) : !ranked ? (
-                <p className="mt-5 text-body text-ink-3 max-w-[60ch]">
-                  All competitions counts club matches only
-                  {player.allx && Object.keys(player.allx.byComp).length > 0 && (
-                    <>
-                      :{' '}
-                      {Object.entries(player.allx.byComp)
-                        .sort((a, b) => b[1] - a[1])
-                        .map(([name, n]) => `${name} ${n}`)
-                        .join(' · ')}
-                    </>
-                  )}
-                  . FotMob&apos;s match logs carry goals, assists, cards and ratings, so nothing here is ranked.
-                  {player.allx?.truncated && ' The log is capped, so early-season matches may be missing.'}
-                </p>
-              ) : null}
+              {/* The season at a glance, every competition; the breakdown picks the stats below */}
+              <div className="mt-5">
+                <SeasonTally player={basePlayer} comp={player.comp} onSelectComp={onSelectComp} accent={accent} />
+              </div>
 
               {/* Competition, and who the rankings are against */}
               {(player.scopes.length > 1 || poolToggle) && (
-                <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
+                <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
                   {player.scopes.length > 1 && (
                     <SelectMenu
                       ariaLabel="Competition"
@@ -394,11 +440,12 @@ export function ProfileView({
                   )}
                   {poolToggle && (
                     <div className="flex items-center gap-2.5">
-                      <span className="text-xs text-ink-3">Ranked against</span>
+                      <span className="section-kicker">Ranked against</span>
                       <Segmented
                         ariaLabel="Ranked against"
                         value={poolChoice}
                         onChange={setAgainst}
+                        accent={accent}
                         options={[
                           { value: 'own', label: player.league },
                           { value: 'big5', label: 'Big 5 leagues' },
@@ -408,105 +455,68 @@ export function ProfileView({
                   )}
                 </div>
               )}
-
-              {/* The sample behind every number on the page */}
-              <div className="mt-5">
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-body text-ink-2 tabular-nums">
-                  <span>
-                    <span className="text-ink font-semibold">{player.minutes.toLocaleString('en-US')}</span>
-                    {ranked ? ` of ${minutes.totalPossible.toLocaleString('en-US')} minutes` : ' minutes'}
-                  </span>
-                  <span aria-hidden="true" className="text-ink-4">·</span>
-                  <span>
-                    <span className="text-ink font-semibold">{player.matchesPlayed}</span>{' '}
-                    {player.matchesPlayed === 1 ? 'game' : 'games'}
-                  </span>
-                  {ranked && !player.qualified && (
-                    <span
-                      title={`Rankings settle at ${player.minMinutes.toLocaleString('en-US')} ${minutesWord} minutes`}
-                      className="inline-flex items-center h-5 px-2 rounded-full border border-line-strong text-meta font-medium text-ink-2"
-                    >
-                      Early read · low sample
-                    </span>
-                  )}
-                </div>
-                {/* The club's possible minutes are only known per competition */}
-                {ranked && (
-                  <div
-                    role="img"
-                    aria-label={`${player.minutes.toLocaleString('en-US')} of ${minutes.totalPossible.toLocaleString('en-US')} possible minutes`}
-                    className="mt-2.5 h-1 max-w-[420px] bg-raised rounded-full overflow-hidden"
-                  >
-                    <div className="h-full bg-ink-3 rounded-full" style={{ width: `${minutes.fillPct}%` }} />
-                  </div>
-                )}
-              </div>
             </div>
 
-            {/* Headline strip: three figures split by hairlines */}
-            <div className="grid grid-cols-3 divide-x divide-line border-t border-line">
-              {headline.map((stat) => (
-                <div key={stat.label} className="px-4 py-4 sm:px-7 sm:py-5 min-w-0">
-                  <div className="label-quiet text-ink-3 line-clamp-2">{stat.label}</div>
-                  <div className="font-editorial text-figure sm:text-name text-ink mt-2">{stat.value}</div>
-                  {stat.percentile !== null && (
-                    <div className="text-meta text-ink-4 tabular-nums mt-1.5">
-                      {ordinal(stat.percentile)} percentile
-                    </div>
-                  )}
+            {/* The three headline stats */}
+            <dl className="pf-band rounded-b-[inherit]">
+              {headline.map(({ label, value, Icon }) => (
+                <div key={label} className="pf-band-cell flex flex-col">
+                  <Icon className="pf-band-icon" />
+                  <dd className="pf-band-value order-1">{value}</dd>
+                  <dt className="section-kicker pf-band-label order-2 line-clamp-3">{label}</dt>
                 </div>
               ))}
-            </div>
+            </dl>
           </header>
 
           {/* Skills, then the stats that make and break them */}
           {ranked && card.skills.length > 0 && (
-            <section
-              aria-label="Strengths and weaknesses"
-              className="bg-surface border border-line rounded-2xl p-5 sm:p-6 min-w-0"
-            >
-              <div className="flex items-start justify-between gap-3 pb-4 border-b border-line">
-                <div className="min-w-0">
-                  <h2 className="text-title font-medium text-ink">Strengths and weaknesses</h2>
-                  <p className="text-xs text-ink-3 mt-1">Ranked among {peerLabel}, on per-90 rates</p>
-                </div>
-                <InfoPopover title="How to read the bars">
+            <section aria-label="Strengths and weaknesses" className="panel panel-pad min-w-0">
+              <div className="pf-head">
+                <h2 className="section-title section-title-sm pf-title">
+                  <RankChartIcon />
+                  <span className="truncate">Strengths and weaknesses</span>
+                </h2>
+                <InfoPopover title="Percentiles and peers">
                   <p>
-                    Each bar shows how the player ranks against other {peerLabel}. Bars grow from the dashed
-                    halfway line, which marks the median player: right is above, left is below.
+                    A percentile is the share of peers the player is ahead of: 80 means better than 80 in
+                    every 100. Bars grow from the dashed halfway line, the median player.
                   </p>
                   <p>
-                    A skill is the average of its stats. Peers play in {peerLeaguePhrase(player, poolChoice)} and
-                    need at least {player.minMinutes.toLocaleString('en-US')} {minutesWord} minutes to count.
+                    The peers are {peerLabel}, playing in {peerLeaguePhrase(player, poolChoice)}, with at least{' '}
+                    {num(player.minMinutes)} {minutesWord} minutes. Everything is ranked on per-90 rates.
                   </p>
-                  <p>
-                    The card&apos;s finish comes from the same rankings: Rare, Elite and Icon cards are the
-                    top half, the top fifth and the top twentieth of players.
-                  </p>
+                  <p>A skill is the average of the stats under it.</p>
                 </InfoPopover>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-6 pt-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-6 mt-4">
                 <div className="min-w-0">
-                  <h3 className="label-quiet text-ink-3">Skills</h3>
-                  <ul className="mt-2 space-y-2.5">
-                    {card.skills.map((s) => (
-                      <li
-                        key={s.skill}
-                        className="grid grid-cols-[minmax(0,7.5rem)_1fr_1.75rem] items-center gap-3 text-body tabular-nums"
-                      >
-                        <span className="truncate text-ink-2">{s.name}</span>
-                        <PercentileBar pct={s.pct} />
-                        <span className="text-right font-semibold text-ink">{s.pct}</span>
-                      </li>
-                    ))}
+                  <h3 className="section-kicker">Skills</h3>
+                  <ul className="mt-3 space-y-3">
+                    {card.skills.map((s) => {
+                      const SkillIcon = skillIcons[s.skill];
+                      return (
+                        <li
+                          key={s.skill}
+                          className="grid grid-cols-[minmax(0,8.5rem)_1fr_1.75rem] items-center gap-3 text-body tabular-nums"
+                        >
+                          <span className="pf-label text-ink-2">
+                            <SkillIcon />
+                            <span className="truncate">{s.name}</span>
+                          </span>
+                          <PercentileBar pct={s.pct} />
+                          <span className="text-right pf-fig">{s.pct}</span>
+                        </li>
+                      );
+                    })}
                   </ul>
                 </div>
 
                 <div className="min-w-0 space-y-5">
                   {card.strengths.length > 0 && (
                     <div>
-                      <h3 className="label-quiet text-ink-3">Strengths</h3>
+                      <h3 className="section-kicker">Strengths</h3>
                       <ul className="mt-1 divide-y divide-line-soft">
                         {card.strengths.map((s) => (
                           <StandingRow key={s.id} stat={s} />
@@ -516,7 +526,7 @@ export function ProfileView({
                   )}
                   {card.weaknesses.length > 0 && (
                     <div>
-                      <h3 className="label-quiet text-ink-3">Weaknesses</h3>
+                      <h3 className="section-kicker">Weaknesses</h3>
                       <ul className="mt-1 divide-y divide-line-soft">
                         {card.weaknesses.map((s) => (
                           <StandingRow key={s.id} stat={s} />
@@ -529,50 +539,52 @@ export function ProfileView({
             </section>
           )}
 
-          {/* The six card stats opened up, then the position radar */}
+          {/* The six card stats opened up */}
           {card.faceKind === 'ranked' && (
-            <section aria-label="Attributes" className="bg-surface border border-line rounded-2xl p-5 sm:p-6 min-w-0">
-              <div className="flex items-start justify-between gap-3 pb-4 border-b border-line">
-                <div className="min-w-0">
-                  <h2 className="text-title font-medium text-ink">Attributes</h2>
-                  <p className="text-xs text-ink-3 mt-1">
-                    The card&apos;s six stats, ranked among {card.facePeerLabel}. Display only, never scored
-                  </p>
-                </div>
+            <section aria-label="Card stats" className="panel panel-pad min-w-0">
+              <div className="pf-head">
+                <h2 className="section-title section-title-sm pf-title">
+                  <CardIcon />
+                  <span className="truncate">Card stats</span>
+                </h2>
                 <InfoPopover title="How the card stats work">
                   <p>
-                    Each of the six is the average percentile of the stats under it, taken skill by skill so a skill
-                    with more stats does not count more. Stats under their minimum sample drop out.
+                    Each of the six numbers on the card is the average percentile of the stats listed under
+                    it. Stats under their minimum sample drop out.
                   </p>
                   <p>
-                    They are ranked against every {player.roleGroup === 'GK' ? 'goalkeeper' : 'outfield player'},
-                    not just the player&apos;s position, so they compare across the pitch the way a game card does.
-                    The overall and the strengths above stay within the position.
+                    They are ranked among {card.facePeerLabel}
+                    {player.roleGroup !== 'GK' &&
+                      ': every outfield player, not just the position, so cards compare across the pitch'}
+                    . They are for display and never decide the tier.
                   </p>
                   {player.roleGroup !== 'GK' && (
-                    <p>FotMob has no speed data, so the first slot is pressing (PRS) rather than pace.</p>
+                    <p>
+                      The first slot is accuracy (ACC): how often shots and passes come off. FotMob has no
+                      speed data, so there is no pace stat.
+                    </p>
                   )}
                 </InfoPopover>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3 gap-x-8 gap-y-5 pt-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3 gap-x-8 gap-y-6 mt-4">
                 {card.face.map((f) => (
                   <div key={f.id} className="min-w-0">
-                    <h3 className="flex items-baseline justify-between gap-3">
+                    <h3 className="flex items-baseline justify-between gap-3 pb-1 border-b border-line">
                       <span className="min-w-0 truncate">
-                        <span className="font-editorial text-figure text-ink">{f.label}</span>
-                        <span className="ml-2 text-xs text-ink-3">{f.name}</span>
+                        <span className="font-editorial text-title text-ink">{f.label}</span>
+                        <span className="ml-2 text-meta text-ink-3">{f.name}</span>
                       </span>
-                      <span className="font-editorial text-figure text-ink tabular-nums">{f.value}</span>
+                      <span className="pf-total">{f.value}</span>
                     </h3>
                     {f.details.length > 0 ? (
-                      <ul className="mt-1 divide-y divide-line-soft">
+                      <ul className="divide-y divide-line-soft">
                         {f.details.map((s) => (
                           <StandingRow key={s.id} stat={s} />
                         ))}
                       </ul>
                     ) : (
-                      <p className="mt-2 text-xs text-ink-4">No data in this competition.</p>
+                      <p className="mt-2 text-meta text-ink-3">No data</p>
                     )}
                   </div>
                 ))}
@@ -581,15 +593,25 @@ export function ProfileView({
           )}
 
           {ranked && radarPoints.length >= 3 && (
-            <section aria-label="Position profile" className="bg-surface border border-line rounded-2xl p-4 sm:p-6 min-w-0">
-              <div className="pb-3 border-b border-line mb-3 flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <h2 className="text-title font-medium text-ink">Position profile</h2>
-                  <p className="text-xs text-ink-3 mt-1">Percentiles among {peerLabel}, on per-90 rates</p>
-                </div>
+            <section aria-label="Position profile" className="panel panel-pad min-w-0">
+              <div className="pf-head">
+                <h2 className="section-title section-title-sm pf-title">
+                  <RadarChartIcon />
+                  <span className="truncate">Position profile</span>
+                </h2>
+                <InfoPopover title="How to read the radar">
+                  <p>
+                    One axis for each stat a {GROUP_NAME[player.roleGroup].toLowerCase()} is judged on. The
+                    further out the shape reaches, the higher the percentile among {peerLabel}.
+                  </p>
+                  <p>
+                    The dashed ring is the median player and the rim is the best in the field. Every axis is
+                    phrased so that further out is better. Hover an axis for its value.
+                  </p>
+                </InfoPopover>
               </div>
-              <div className="mx-auto max-w-[420px]">
-                <RadarPlot points={radarPoints} nameA={player.lastName} showLegend={false} />
+              <div className="mx-auto max-w-[460px] mt-2">
+                <RadarPlot points={radarPoints} nameA={player.lastName} usePlainLabels showLegend={false} />
               </div>
             </section>
           )}
@@ -601,87 +623,87 @@ export function ProfileView({
           {ranked && player.roleGroup !== 'GK' && <ShotMap player={combined ? basePlayer : player} />}
 
           {/* Full stats: every number, closed until asked for */}
-          <section aria-label="Full stats" className="bg-surface border border-line rounded-2xl overflow-hidden min-w-0">
-            <button
-              type="button"
-              onClick={() => setStatsOpen((v) => !v)}
-              aria-expanded={statsOpen}
-              aria-controls="full-stats"
-              className="w-full px-5 sm:px-6 py-4 flex items-center justify-between gap-3 text-left hover:bg-overlay/70 transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-signal/60"
-            >
-              <span className="min-w-0">
-                <span className="block text-title font-medium text-ink">Full stats</span>
-                <span className="block text-xs text-ink-3 mt-1">{player.compLabel}, 2026/27 season</span>
-              </span>
-              <span className="flex items-center gap-2 shrink-0">
-                <span className="px-2 py-0.5 rounded-full bg-sunken border border-line text-meta font-medium text-ink-3 tabular-nums">
-                  {statCount}
-                </span>
-                <ChevronDown
-                  className={`w-4 h-4 transition-transform duration-200 ${statsOpen ? 'rotate-180 text-ink' : 'text-ink-3'}`}
-                  strokeWidth={1.75}
-                />
-              </span>
-            </button>
+          <section aria-label="Full stats" className="panel panel-pad min-w-0">
+            <div className="pf-head">
+              <h2 className="section-title section-title-sm pf-title">
+                <TableIcon />
+                <span className="truncate">Full stats</span>
+              </h2>
+              <div className="pf-head-tools">
+                <button
+                  type="button"
+                  onClick={() => setStatsOpen((v) => !v)}
+                  aria-expanded={statsOpen}
+                  aria-controls="full-stats"
+                  className="btn btn-secondary btn-sm"
+                >
+                  {statsOpen ? 'Hide stats' : 'Show all stats'}
+                  <span className="tabular-nums text-ink-3">{statCount}</span>
+                  {statsOpen ? <ChevronUpIcon /> : <ChevronDownIcon />}
+                </button>
+                <InfoPopover title="Full stats">
+                  <p>
+                    Every number FotMob publishes for the player in the {player.compLabel} this season. The
+                    &quot;?&quot; beside each group says how its stats are counted.
+                  </p>
+                  <p>Totals are season counts. Rates such as pass accuracy are the same in both views.</p>
+                  <p>
+                    Per 90 divides each count by minutes played and multiplies by 90, so players with
+                    different minutes compare fairly.
+                  </p>
+                </InfoPopover>
+              </div>
+            </div>
 
             {statsOpen && (
-              <div id="full-stats" className="border-t border-line px-3 sm:px-3.5 pb-4">
-                <div className="px-2 sm:px-2.5 pt-4 flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-xs text-ink-3 max-w-[48ch]">
-                    {ranked
-                      ? 'Rankings always use per-90 rates, even when you are viewing season totals.'
-                      : 'Season totals from the match logs. Nothing here is ranked.'}
-                  </p>
-                  <Segmented
-                    ariaLabel="Season performance stat display mode"
-                    value={mode}
-                    onChange={setMode}
-                    options={[
-                      { value: 'total', label: 'Totals' },
-                      { value: 'per90', label: 'Per 90' },
-                    ]}
-                  />
-                </div>
+              <div id="full-stats" className="mt-4">
+                <Segmented
+                  ariaLabel="Season performance stat display mode"
+                  value={mode}
+                  onChange={setMode}
+                  accent={accent}
+                  options={[
+                    { value: 'total', label: 'Totals' },
+                    { value: 'per90', label: 'Per 90' },
+                  ]}
+                />
 
-                <div className="mt-2 divide-y divide-line">
-                  {categoryEvaluations.map((cat) => (
-                    <div key={cat.id} className="pt-3 pb-3 last:pb-0">
-                      <div className="px-2 sm:px-2.5 mb-1">
-                        <h3 className="label-quiet text-ink-3">{cat.title}</h3>
-                        {cat.note && <p className="text-xs text-ink-4 mt-0.5">{cat.note}</p>}
-                      </div>
-                      <ul>
-                        {cat.rows.map((ev) => {
-                          const rankedRow = ev.percentile !== null && !cat.neutral;
-                          return (
-                            <li
+                <div className="mt-4 grid grid-cols-1 xl:grid-cols-2 gap-x-10 gap-y-6">
+                  {categoryEvaluations.map((cat) => {
+                    const SectionIcon = SECTION_ICON[cat.id] ?? TableIcon;
+                    return (
+                      <div key={cat.id} className="min-w-0">
+                        <div className="pf-head pb-1 border-b border-line">
+                          <h3 className="section-kicker pf-label">
+                            <SectionIcon />
+                            <span className="truncate">{cat.title}</span>
+                          </h3>
+                          <InfoPopover title={cat.title}>
+                            <p>{cat.about}</p>
+                            <dl className="space-y-2">
+                              {cat.rows.map((ev) => (
+                                <div key={ev.metric.id}>
+                                  <dt className="pf-fig">{metricLabel(ev.metric, mode)}</dt>
+                                  <dd>{howCounted(ev.metric)}</dd>
+                                </div>
+                              ))}
+                            </dl>
+                          </InfoPopover>
+                        </div>
+                        <dl className="divide-y divide-line-soft">
+                          {cat.rows.map((ev) => (
+                            <div
                               key={ev.metric.id}
-                              className="px-2 sm:px-2.5 py-2.5 grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_5rem_minmax(0,11rem)_2.25rem] items-center gap-x-3 gap-y-2 text-body tabular-nums"
+                              className="py-2 flex items-baseline justify-between gap-4 text-body tabular-nums"
                             >
-                              <span
-                                title={`${ev.metric.short} · ${ev.metric.description}`}
-                                className="min-w-0 leading-snug text-ink sm:truncate"
-                              >
-                                {metricLabel(ev.metric, mode)}
-                              </span>
-                              <span className="text-right font-medium text-ink">{ev.formattedValue}</span>
-                              {ranked && (
-                                <>
-                                  <PercentileBar pct={rankedRow ? ev.percentile : null} />
-                                  <span
-                                    className="text-right text-ink-3"
-                                    aria-label={rankedRow ? `${ordinal(ev.percentile!)} percentile` : 'Not ranked'}
-                                  >
-                                    {rankedRow ? ev.percentile : ''}
-                                  </span>
-                                </>
-                              )}
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    </div>
-                  ))}
+                              <dt className="min-w-0 text-ink-2">{metricLabel(ev.metric, mode)}</dt>
+                              <dd className="shrink-0 pf-fig">{ev.formattedValue}</dd>
+                            </div>
+                          ))}
+                        </dl>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -689,17 +711,27 @@ export function ProfileView({
 
           {/* Compare against: the closest profiles and the position's best */}
           {comparePeers.length > 0 && (
-            <section aria-label="Compare against" className="bg-surface border border-line rounded-2xl p-5 sm:p-6 min-w-0">
-              <h2 className="text-title font-medium text-ink">Compare against</h2>
-              <p className="text-xs text-ink-3 mt-1">The closest profiles, then the best in the position</p>
-              <ul className="mt-4 -mx-5 sm:-mx-6 px-5 sm:px-6 flex gap-3 overflow-x-auto pb-2 snap-x">
+            <section aria-label="Compare against" className="panel panel-pad min-w-0">
+              <div className="pf-head">
+                <h2 className="section-title section-title-sm pf-title">
+                  <UsersIcon />
+                  <span className="truncate">Compare against</span>
+                </h2>
+                <InfoPopover title="Compare against">
+                  <p>
+                    The players whose percentile profiles sit closest to this one, then the best in the
+                    position. A card opens that player; Compare opens the head-to-head.
+                  </p>
+                </InfoPopover>
+              </div>
+              <ul className="mt-4 flex gap-3 overflow-x-auto overflow-y-hidden pb-4 px-1 -mx-1 pt-1 snap-x">
                 {comparePeers.map((peer) => (
                   <li key={peer.id} className="w-[148px] shrink-0 snap-start">
                     <button
                       type="button"
                       onClick={() => onOpenProfile(peer)}
                       aria-label={`Open ${peer.name}`}
-                      className="block w-full text-left rounded-2xl transition-transform duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
+                      className="pf-card-btn"
                     >
                       <PlayerCard card={cardFor(peer)} density="tile" />
                     </button>
@@ -707,7 +739,7 @@ export function ProfileView({
                       type="button"
                       onClick={() => onComparePlayer(player, peer)}
                       aria-label={`Compare with ${peer.name}`}
-                      className="mt-2 w-full min-h-[44px] sm:min-h-9 px-3 text-xs font-medium text-ink bg-raised hover:bg-hover border border-line hover:border-line-hover rounded-lg transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
+                      className="btn btn-secondary btn-sm w-full mt-2.5"
                     >
                       Compare
                     </button>

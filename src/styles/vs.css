@@ -1,0 +1,342 @@
+/* Head to head (VsView and its parts): the face-off, the stat rows, the home debate. Write rules inside @layer components { } so utilities still win; see docs/design-system.md. */
+
+@layer components {
+  /* ---- One stat, two players ------------------------------------------- */
+
+  /* A list of stat rows. `.vs-rows-compact` is the small version for the six card stats. */
+  .vs-rows {
+    --vs-fig-w: clamp(2.75rem, 2.4rem + 1.4vw, 3.75rem); /* 44 → 60px */
+    --vs-fig-fs: var(--text-body);
+    --vs-label-fs: var(--text-meta);
+    --vs-bar-h: 0.5rem;
+    --vs-row-py: 0.5rem;
+    --vs-row-gap: 0.375rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  /* Room for a step up once the figure column is wider than a phone's. */
+  @media (min-width: 40rem) {
+    .vs-rows {
+      --vs-fig-fs: var(--text-lead);
+    }
+  }
+  .vs-rows-compact {
+    --vs-fig-w: 1.75rem;
+    --vs-fig-fs: var(--text-body);
+    --vs-bar-h: 0.3125rem;
+    --vs-row-py: 0.3125rem;
+    --vs-row-gap: 0.1875rem;
+  }
+
+  .vs-row {
+    padding-block: var(--vs-row-py);
+  }
+
+  /* The stat's name, centred over the point where the two bars meet. */
+  .vs-row-label {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    min-width: 0;
+    font-size: var(--vs-label-fs);
+    line-height: 1.25;
+    font-weight: 500;
+    color: var(--color-ink-2);
+    text-align: center;
+  }
+  .vs-row-label > svg {
+    flex-shrink: 0;
+    color: var(--color-ink-4);
+  }
+  /* "Fewer is better": a down arrow in a small round chip after the name. */
+  .vs-row-fewer {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 1rem;
+    height: 1rem;
+    border: 1px solid var(--color-line);
+    border-radius: 9999px;
+    background-color: var(--color-raised);
+    color: var(--color-ink-3);
+    cursor: help;
+  }
+  /* A row whose name is its group's title: the bar alone, level with the title on wide screens. */
+  .vs-row[data-bare] > .vs-row-line {
+    margin-top: 0;
+  }
+
+  /* Figure, joined bar, figure. */
+  .vs-row-line {
+    display: grid;
+    grid-template-columns: var(--vs-fig-w) minmax(0, 1fr) var(--vs-fig-w);
+    align-items: center;
+    column-gap: clamp(0.5rem, 0.4rem + 0.4vw, 0.875rem);
+    margin-top: var(--vs-row-gap);
+  }
+
+  /* The leader's figure is in ink, the other one muted: weight, not hue.
+     The two states are the .fig-quiet and .fig roles (foundation). */
+  .vs-fig {
+    font-family: var(--font-sans);
+    font-size: var(--vs-fig-fs);
+    line-height: 1.2;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums lining-nums;
+    color: var(--color-ink-3);
+    white-space: nowrap;
+  }
+  .vs-fig-b {
+    text-align: right;
+  }
+  .vs-fig[data-lead='true'] {
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+
+  /* Two tracks that meet in the middle; each fill grows out from the centre. */
+  .vs-bar {
+    display: flex;
+    gap: 2px;
+    width: 100%;
+    height: var(--vs-bar-h);
+  }
+  .vs-bar-half {
+    display: flex;
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    background-color: var(--color-raised);
+  }
+  .vs-bar-half-a {
+    justify-content: flex-end;
+    border-radius: 9999px 0 0 9999px;
+  }
+  .vs-bar-half-b {
+    justify-content: flex-start;
+    border-radius: 0 9999px 9999px 0;
+  }
+  .vs-bar-fill {
+    height: 100%;
+    opacity: 0.32;
+    transition: width 500ms cubic-bezier(0.2, 0.7, 0.2, 1), opacity 200ms ease;
+  }
+  .vs-bar-fill[data-lead='true'] {
+    opacity: 1;
+  }
+  .vs-bar-half-a > .vs-bar-fill {
+    border-radius: 9999px 0 0 9999px;
+    background-color: var(--color-signal);
+  }
+  .vs-bar-half-b > .vs-bar-fill {
+    border-radius: 0 9999px 9999px 0;
+    background-color: var(--color-rival);
+  }
+
+  /* ---- Groups of rows --------------------------------------------------- */
+
+  /* A group of stats under one title. On a phone and a tablet the title is a left-aligned
+     header row, its hairline running out to the right; from 1024px it moves into a narrow rail
+     on the left and stays in view while its rows scroll past. */
+  .vs-group {
+    --vs-rail-w: clamp(9rem, 6.5rem + 3.5vw, 10.5rem);
+    padding-top: clamp(1rem, 0.85rem + 0.6vw, 1.375rem);
+  }
+  .vs-group:first-child {
+    padding-top: clamp(0.875rem, 0.75rem + 0.5vw, 1.125rem);
+  }
+
+  /* The title: an icon chip and the name. Type comes from .section-kicker on the same element. */
+  .vs-group-title {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+    margin: 0 0 0.25rem;
+  }
+  .vs-group-title::after {
+    content: '';
+    flex: 1 1 0;
+    min-width: 1rem;
+    height: 1px;
+    margin-left: 0.25rem;
+    background-color: var(--color-line);
+  }
+  .vs-group-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 1.625rem;
+    height: 1.625rem;
+    border: 1px solid var(--color-line);
+    border-radius: 0.5rem;
+    background-color: var(--color-raised);
+    color: var(--color-ink-2);
+  }
+
+  @media (min-width: 64rem) {
+    .vs-group {
+      display: grid;
+      grid-template-columns: var(--vs-rail-w) minmax(0, 1fr);
+      column-gap: clamp(1rem, 0.5rem + 1vw, 1.75rem);
+      align-items: start;
+      padding-block: 0.875rem;
+    }
+    .vs-group:first-child {
+      padding-top: 0.875rem;
+    }
+    .vs-group:last-child {
+      padding-bottom: 0;
+    }
+    .vs-group + .vs-group {
+      border-top: 1px solid var(--color-line);
+    }
+    /* Under the sticky site header. Level with the first row's name. */
+    .vs-group-title {
+      position: sticky;
+      top: 5.5rem;
+      margin: 0;
+      padding-block: 0.125rem;
+    }
+    .vs-group-title::after {
+      content: none;
+    }
+  }
+
+  /* The six card stats: one column on a phone, two columns of three from 640px. */
+  .vs-card-stats {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  @media (min-width: 40rem) {
+    .vs-card-stats {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-rows: repeat(3, auto);
+      grid-auto-flow: column;
+      column-gap: clamp(1.5rem, 1rem + 2vw, 3rem);
+    }
+  }
+
+  /* Factual caveats under a comparison: present, never loud. */
+  .vs-caveats {
+    font-size: var(--text-meta);
+    line-height: 1.5;
+    color: var(--color-ink-3);
+  }
+
+  /* ---- The player picker ------------------------------------------------ */
+
+  /* The row over the cards: each player's key at its own outer corner, the competition beside
+     the right one. */
+  .vs-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: clamp(0.75rem, 0.6rem + 0.6vw, 1.25rem);
+  }
+  .vs-top-end {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: clamp(0.25rem, 0.15rem + 0.4vw, 0.625rem);
+    min-width: 0;
+  }
+
+  /* The competition menu, quiet: the shared select trigger with the ghost finish at the small
+     size. The trigger's own height and type are utilities (SelectMenu), hence !important. */
+  .vs-scope {
+    min-width: 0;
+  }
+  .vs-scope .select-trigger {
+    --btn-h: clamp(1.875rem, 1.8173rem + 0.2564vw, 2.125rem); /* .btn-sm */
+    --btn-bg: transparent;
+    --btn-bg-hover: var(--color-raised);
+    --btn-fg: var(--color-ink-2);
+    --btn-border: transparent;
+    --btn-hi: rgba(255, 255, 255, 0);
+    --btn-lo: rgba(0, 0, 0, 0);
+    --btn-edge: rgba(0, 0, 0, 0);
+    --btn-drop: rgba(0, 0, 0, 0);
+    height: var(--btn-h) !important;
+    padding-inline: 0.5rem 0.375rem !important;
+    gap: 0.375rem !important;
+    font-size: var(--text-meta) !important;
+  }
+  .vs-scope .select-trigger > span:first-child {
+    color: var(--color-ink-3);
+  }
+  @media (hover: hover) {
+    .vs-scope .select-trigger:hover {
+      --btn-fg: var(--color-ink);
+      --btn-border: var(--color-line);
+    }
+  }
+  .vs-scope .select-trigger[aria-expanded='true'] {
+    --btn-bg: var(--color-raised);
+    --btn-fg: var(--color-ink);
+    --btn-border: var(--color-line);
+    transform: none;
+  }
+
+  /* A card in the face-off, with a 2px line in its player's bar colour underneath. */
+  .vs-card {
+    min-width: 0;
+  }
+  .vs-card::after {
+    content: '';
+    display: block;
+    width: clamp(2rem, 22%, 4rem);
+    height: 2px;
+    margin: clamp(0.5rem, 0.4rem + 0.4vw, 0.875rem) auto 0;
+    border-radius: 9999px;
+    background-color: var(--color-signal);
+  }
+  .vs-card[data-side='B']::after {
+    background-color: var(--color-rival);
+  }
+
+  /* The empty place where the second card will go. Its menu hangs from its right edge. */
+  .vs-empty-slot {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    aspect-ratio: 5 / 7;
+    padding: clamp(0.75rem, 0.5rem + 1vw, 1.5rem);
+    border: 1px dashed var(--color-line-strong);
+    border-radius: 1.125rem;
+    background-color: var(--color-sunken);
+    text-align: center;
+  }
+
+  /* The home picker's VS key: the emblem keeps its own shape inside a button. */
+  .vs-launch {
+    --btn-px: 0.625rem;
+  }
+  .vs-launch > svg {
+    width: 1.875rem;
+    height: auto;
+  }
+
+  /* The small remove mark on a picked player's photo. */
+  .vs-slot-x {
+    position: absolute;
+    top: -0.125rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1rem;
+    height: 1rem;
+    border: 1px solid var(--color-line-strong);
+    border-radius: 9999px;
+    background-color: var(--color-raised);
+    color: var(--color-ink-3);
+  }
+}

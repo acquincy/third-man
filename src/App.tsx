@@ -1,14 +1,15 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Search } from 'lucide-react';
-import { BottomDockNav } from './components/BottomDockNav';
+import { BottomDockNav, type NavTabId } from './components/BottomDockNav';
 import { BrandMark } from './components/BrandMark';
 import { CommandSearchModal } from './components/CommandSearchModal';
 import { ExportCardModal } from './components/ExportCardModal';
+import { SearchIcon } from './components/icons/ui';
 import { IndexView } from './components/IndexView';
 import { ProfileView } from './components/ProfileView';
+import { TopNav } from './components/TopNav';
 import { VsView } from './components/VsView';
 import type { ExportCardPayload } from './lib/cardRenderer';
-import { currentDebate } from './lib/debates';
+import { currentDebate, debateRotation } from './lib/debates';
 import {
   buildPlayerLinkIndex,
   parsePlayerPath,
@@ -52,9 +53,6 @@ const TAB_PATH: Record<ActiveTab, string> = {
   vs: '/vs',
   styleguide: '/styleguide',
 };
-
-const IS_MAC =
-  typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/i.test(navigator.platform);
 
 function parseTabFromLocation(): {
   tab: ActiveTab;
@@ -118,7 +116,7 @@ export default function App() {
   const [playerB, setPlayerB] = useState<Player | null>(null);
   const [vsScope, setVsScope] = useState<ScopeKind>(VS_DEFAULT_SCOPE);
 
-  // Max 2 players staged in the Index bottom Compare tray
+  // Up to 2 players staged in the home page's VS picker, in the order they were picked
   const [compareTray, setCompareTray] = useState<Player[]>([]);
 
   const [searchOpen, setSearchOpen] = useState(false);
@@ -328,14 +326,12 @@ export default function App() {
     setCompareTray((prev) => prev.filter((p) => p.id !== playerId));
   }, []);
 
-  const handleClearTray = useCallback(() => {
-    setCompareTray([]);
-  }, []);
-
   const handleLaunchVsFromTray = useCallback(() => {
     if (compareTray.length < 2) return;
-    const first = defaultViewOf(compareTray[0]);
-    const second = defaultViewOf(compareTray[1]);
+    // The picker shows the first pick right of the VS and the second left, and the VS page keeps
+    // those sides: the second pick is player A (left), the first is player B (right).
+    const first = defaultViewOf(compareTray[1]);
+    const second = defaultViewOf(compareTray[0]);
     // Two picks from the Champions League list are compared there.
     setVsScope(compareTray.every((p) => p.comp === 'ucl') ? 'ucl' : VS_DEFAULT_SCOPE);
     const firstIsGK = first.roleGroup === 'GK';
@@ -362,8 +358,8 @@ export default function App() {
   }, [compareTray, allPlayers, selectTab]);
 
   // The face-off the home page leads with: editorial, or worked out from the data.
-  const debate = useMemo(
-    () => (allPlayers.length > 0 ? currentDebate(allPlayers, roleScoreOf) : null),
+  const debates = useMemo(
+    () => (allPlayers.length > 0 ? debateRotation(allPlayers, roleScoreOf) : []),
     [allPlayers]
   );
   const handleOpenDebate = useCallback(
@@ -391,31 +387,38 @@ export default function App() {
     [selectTab]
   );
 
+  // The header's tabs (desktop) and the dock (below 1024px) are the same navigation.
+  const navTab: NavTabId | null = activeTab === 'styleguide' ? null : activeTab;
+  const handleNavSelect = (tab: NavTabId) => {
+    const changed = activeTab !== tab;
+    selectTab(tab);
+    if (changed) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
   return (
     <div className="min-h-screen bg-canvas text-ink flex flex-col">
-      {/* Compact Sticky Editorial Navigation Bar */}
-      <header className="sticky top-0 z-30 pt-[env(safe-area-inset-top)] bg-canvas border-b border-line">
-        <div className="max-w-[1360px] mx-auto h-16 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:px-6 flex items-center justify-between gap-3">
-          {/* Left: Logo + Wordmark lockup */}
+      {/* Sticky header, 4rem tall at every width: brand left, tabs centre (desktop), search right */}
+      <header className="site-header sticky top-0 z-30 pt-[env(safe-area-inset-top)]">
+        <div className="site-header-row max-w-[1360px] mx-auto pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:px-6">
           <BrandMark
             onClick={() => selectTab('index')}
             wordmarkClassName="h-[18px] sm:h-[22px] md:h-[24px] w-auto"
           />
 
-          {/* Right: Search Trigger (44px icon on mobile, command field from 640px up) */}
+          {/* Desktop navigation; below lg the bottom dock takes over */}
+          <TopNav activeTab={navTab} onSelectTab={handleNavSelect} className="hidden lg:flex" />
+
+          {/* Search: a round icon key on a phone, a pill with one word from 640px up */}
           <button
             type="button"
             onClick={() => setSearchOpen(true)}
-            className="group inline-flex items-center justify-center sm:justify-start gap-2 w-11 h-11 sm:w-[212px] md:w-[264px] sm:h-9 pl-0 sm:pl-3 pr-0 sm:pr-2 bg-surface hover:bg-raised border border-line hover:border-line-strong rounded-lg text-xs font-medium text-ink transition-colors duration-150 whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
+            className="btn btn-secondary btn-icon search-trigger sm:w-[168px] md:w-[200px] sm:justify-start sm:pl-4 sm:pr-4"
             aria-label="Search players"
           >
-            <Search className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-ink-3" strokeWidth={1.5} />
-            <span className="hidden sm:inline flex-1 text-left text-ink-3 group-hover:text-ink-2 transition-colors duration-150">
-              Search players
-            </span>
-            <kbd className="hidden md:inline-flex h-5 items-center rounded border border-line-strong bg-canvas px-1.5 font-mono text-meta leading-none text-ink-4">
-              {IS_MAC ? '⌘K' : 'Ctrl K'}
-            </kbd>
+            <SearchIcon />
+            <span className="search-trigger-label hidden sm:inline">Search</span>
           </button>
         </div>
       </header>
@@ -425,7 +428,7 @@ export default function App() {
         {loading ? (
           <div className="py-8" role="status" aria-label="Loading players">
             <div className="h-9 w-52 bg-surface rounded-lg" />
-            <div className="mt-6 bg-surface border border-line rounded-2xl px-4 sm:px-6 py-4">
+            <div className="panel panel-pad mt-6">
               <div className="h-5 w-64 max-w-full bg-raised rounded" />
               <ol className="mt-4 space-y-4" aria-hidden="true">
                 {[100, 88, 80, 74, 66, 60, 55, 49, 44, 40].map((pct, i) => (
@@ -445,9 +448,9 @@ export default function App() {
             </div>
           </div>
         ) : error || !metadata ? (
-          <div className="bg-surface border border-line rounded-2xl p-8 text-center max-w-lg mx-auto my-12">
-            <h2 className="text-title font-medium text-ink">Dataset unavailable</h2>
-            <p className="text-xs text-ink-3 mt-2">{error || 'Unable to load the season data.'}</p>
+          <div className="panel p-8 text-center max-w-lg mx-auto my-12">
+            <h2 className="section-title section-title-sm">Dataset unavailable</h2>
+            <p className="text-body text-ink-3 mt-2">{error || 'Unable to load the season data.'}</p>
           </div>
         ) : (
           <>
@@ -458,9 +461,8 @@ export default function App() {
                 onOpenProfile={handleOpenProfile}
                 onToggleCompare={handleToggleCompareTray}
                 onRemoveFromTray={handleRemoveFromTray}
-                onClearTray={handleClearTray}
                 onLaunchVs={handleLaunchVsFromTray}
-                debate={debate}
+                debates={debates}
                 onOpenDebate={handleOpenDebate}
                 onCompare={handleCompareFromProfile}
               />
@@ -503,7 +505,7 @@ export default function App() {
       </main>
 
       {/* Quiet Editorial Footer */}
-      <footer className="border-t border-line pt-4 pb-[calc(5.25rem+max(1rem,env(safe-area-inset-bottom)))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:px-6 text-xs text-ink-4">
+      <footer className="border-t border-line pt-4 pb-[calc(5.25rem+max(1rem,env(safe-area-inset-bottom)))] lg:pb-6 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:px-6 text-meta text-ink-3">
         <div className="max-w-[1360px] mx-auto flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-x-8 gap-y-1.5">
           <span className="shrink-0">Third Man · 2026/27 season</span>
           <p className="max-w-[640px] sm:text-right">
@@ -514,23 +516,12 @@ export default function App() {
         </div>
       </footer>
 
-      {/* Bottom fade so content passes under the dock instead of colliding with it */}
+      {/* Below lg only: the dock, and a fade so content passes under it instead of colliding */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 bottom-0 z-30 h-16 bg-gradient-to-t from-canvas/75 via-canvas/25 to-transparent"
+        className="dock-fade lg:hidden pointer-events-none fixed inset-x-0 bottom-0 z-30 h-16"
       />
-
-      {/* Centered Floating Pill Navigation */}
-      <BottomDockNav
-        activeTab={activeTab === 'styleguide' ? null : activeTab}
-        onSelectTab={(tab) => {
-          const changed = activeTab !== tab;
-          selectTab(tab);
-          if (changed) {
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          }
-        }}
-      />
+      <BottomDockNav activeTab={navTab} onSelectTab={handleNavSelect} className="lg:hidden" />
 
       {/* Modals */}
       <CommandSearchModal

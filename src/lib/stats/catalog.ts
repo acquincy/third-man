@@ -1,4 +1,15 @@
-import { attemptsFrom, finishingDelta, npGoals, npShots, npxg, per90, rateWithMin } from './derived';
+import {
+  attemptsFrom,
+  finishingDelta,
+  finishingPerShot,
+  npGoals,
+  npShots,
+  npxg,
+  per90,
+  rateWithMin,
+  shotConversion,
+  shotsOnTargetPct,
+} from './derived';
 import { possessionFactor } from './possession';
 import type { PosGroup, StatLine } from './types';
 
@@ -108,7 +119,10 @@ const MIN_ATTEMPTS = {
   dribble: 15,
   pass: 300,
   longBall: 50,
+  /** Outfield players hit far fewer long balls than keepers. */
+  longBallOutfield: 30,
   shotsForQuality: 10,
+  shotsForAccuracy: 10,
   touchesForSecurity: 300,
   savesFaced: 30,
 };
@@ -164,6 +178,42 @@ const METRICS: MetricDef[] = [
     kind: 'rate',
     displayOnly: true,
     value: (s) => finishingDelta(s),
+    format: 'signed2',
+  },
+
+  // Shooting accuracy: what happens to the shots a player takes, whatever their number.
+  {
+    id: 'conversion',
+    label: 'Shot conversion',
+    short: 'Conv',
+    description: 'Non-penalty goals per non-penalty shot (minimum 10 shots)',
+    skill: 'scoring',
+    kind: 'rate',
+    displayOnly: true,
+    value: (s) => shotConversion(s, MIN_ATTEMPTS.shotsForAccuracy),
+    format: 'percent',
+  },
+  {
+    id: 'sotPct',
+    label: 'Shots on target %',
+    short: 'SoT%',
+    description: 'Share of shots that were on target, scored penalties left out (minimum 10 shots)',
+    skill: 'scoring',
+    kind: 'rate',
+    displayOnly: true,
+    value: (s) => shotsOnTargetPct(s, MIN_ATTEMPTS.shotsForAccuracy),
+    format: 'percent',
+  },
+  {
+    id: 'finishingPerShot',
+    label: 'Finishing per shot',
+    short: 'G−xG/Sh',
+    description:
+      'Non-penalty goals minus non-penalty xG, per shot: conversion with the quality of the chances taken out (minimum 10 shots)',
+    skill: 'scoring',
+    kind: 'rate',
+    displayOnly: true,
+    value: (s) => finishingPerShot(s, MIN_ATTEMPTS.shotsForAccuracy),
     format: 'signed2',
   },
 
@@ -247,6 +297,23 @@ const METRICS: MetricDef[] = [
     skill: 'security',
     kind: 'rate',
     value: (s) => rateWithMin(s.passPct, attemptsFrom(s.passWon, s.passPct), MIN_ATTEMPTS.pass),
+    format: 'percent',
+  },
+  {
+    id: 'longPct',
+    label: 'Long-ball accuracy',
+    short: 'Long%',
+    description:
+      'Share of long balls that reached a teammate (minimum 30 attempts, from players with 300 passes)',
+    skill: 'security',
+    kind: 'rate',
+    displayOnly: true,
+    // It refines pass accuracy and never stands in for it: without a pass sample, 30 clearances
+    // down the line would be a player's whole passing record.
+    value: (s) => {
+      if (rateWithMin(s.passPct, attemptsFrom(s.passWon, s.passPct), MIN_ATTEMPTS.pass) === null) return null;
+      return rateWithMin(s.longPct, attemptsFrom(s.longWon, s.longPct), MIN_ATTEMPTS.longBallOutfield);
+    },
     format: 'percent',
   },
   {
@@ -451,9 +518,9 @@ const METRICS: MetricDef[] = [
   }),
   {
     id: 'rating',
-    label: 'FotMob rating',
+    label: 'Match rating',
     short: 'Rating',
-    description: 'Average FotMob match rating',
+    description: 'Average match rating',
     skill: 'scoring',
     kind: 'rate',
     displayOnly: true,
@@ -510,8 +577,18 @@ export const HEADLINE_BY_GROUP: Record<PosGroup, string[]> = {
  * decide a VS round, a rarity or a story. Each slot averages its metrics' percentiles within each
  * skill first, then across skills (see faceStats in cards.ts).
  *
- * FotMob has no speed data, so the outfield's first slot is pressing (PRS) rather than pace, and
+ * FotMob has no speed data, so the outfield's first slot is accuracy (ACC) rather than pace, and
  * the keeper's sixth is short passing (PAS) rather than positioning.
+ *
+ * ACC asks one question of every outfield player: when he shoots or passes, how often does the
+ * ball go where it was meant to? It is two skills, each counted once:
+ *   - shooting accuracy ('scoring'): shot conversion, shots on target % and finishing per shot
+ *     (goals minus xG, per shot), all without penalties and from 10 shots up;
+ *   - passing accuracy ('security'): pass completion (300 passes up) and, for those players,
+ *     long-ball completion (30 long balls up).
+ * Every part is a rate, so volume never enters: SHO and PAS already reward how much a player
+ * shoots and creates. A centre-back with too few shots is read on his passing alone, a striker
+ * with too few passes on his shooting alone.
  */
 export interface FaceSlot {
   id: string;
@@ -523,7 +600,12 @@ export interface FaceSlot {
 }
 
 export const FACE_SLOTS_OUTFIELD: readonly FaceSlot[] = [
-  { id: 'prs', label: 'PRS', name: 'Pressing', metrics: ['possWonF3'] },
+  {
+    id: 'acc',
+    label: 'ACC',
+    name: 'Accuracy',
+    metrics: ['conversion', 'sotPct', 'finishingPerShot', 'passPct', 'longPct'],
+  },
   { id: 'sho', label: 'SHO', name: 'Shooting', metrics: ['npg', 'npxg', 'boxTouches', 'npxgPerShot'] },
   {
     id: 'pas',

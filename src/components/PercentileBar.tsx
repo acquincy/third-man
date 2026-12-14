@@ -9,17 +9,17 @@ interface PercentileBarProps {
 /**
  * A percentile as a bar growing from the dashed halfway line, which is the median player:
  * right of it is above, left is below. Above reads by weight (bright), below is dimmed.
+ * Height, radius and colours come from the tokens in styles/profile.css.
  */
 export function PercentileBar({ pct, tone = 'ink', className = '' }: PercentileBarProps) {
   const above = pct !== null && pct >= 50;
-  const fill = tone === 'rival' ? (above ? 'bg-rival' : 'bg-rival/45') : above ? 'bg-ink' : 'bg-ink-4';
   return (
-    <span className={`relative block h-2 sm:h-1.5 ${className}`}>
-      <span className="absolute inset-0 rounded-full bg-raised overflow-hidden">
+    <span className={`pf-pct ${tone === 'rival' ? 'pf-pct-rival' : ''} ${className}`}>
+      <span className="pf-track">
         {pct !== null && (
           <span
-            className={`absolute inset-y-0 ${fill}`}
-            style={above ? { left: '50%', width: `${pct - 50}%` } : { right: '50%', width: `${50 - pct}%` }}
+            className={`pf-fill ${above ? 'pf-fill-above' : 'pf-fill-below'}`}
+            style={{ width: `${above ? pct - 50 : 50 - pct}%` }}
           />
         )}
       </span>

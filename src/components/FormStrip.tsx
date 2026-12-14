@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { computeForm, countsAsMatch, type MatchFilter, type MatchLogEntry } from '../lib/stats';
 import { defaultViewOf, getPlayerDetail, seasonStartOf } from '../services/playerRepository';
 import type { Player } from '../types/player';
+import { InfoPopover } from './InfoPopover';
+import { ChevronDownIcon, ChevronUpIcon, GlobeIcon, TrendDownIcon, TrendUpIcon, statIcons } from './icons';
 
 const SHORT_FORM = 5;
 const LONG_FORM = 10;
@@ -15,12 +17,14 @@ function resultOf(m: MatchLogEntry): { letter: 'W' | 'D' | 'L'; score: string } 
 }
 
 function ratingClass(rating: number | null): string {
-  if (rating === null) return 'text-ink-4';
+  if (rating === null) return 'text-ink-3';
   if (rating >= 8) return 'text-signal';
   if (rating >= 7) return 'text-ink';
   if (rating >= 6) return 'text-ink-2';
   return 'text-low';
 }
+
+const FormIcon = statIcons.form;
 
 interface FormStripProps {
   player: Player;
@@ -82,66 +86,86 @@ export function FormStrip({ player }: FormStripProps) {
   const shown = matches.slice(0, expanded ? LONG_FORM : SHORT_FORM);
   const delta = form.ratingDelta;
 
+  const figures: Array<{ label: string; value: string }> = [
+    { label: form.goals === 1 ? 'Goal' : 'Goals', value: String(form.goals) },
+    { label: form.assists === 1 ? 'Assist' : 'Assists', value: String(form.assists) },
+    { label: 'Rating', value: form.avgRating !== null ? form.avgRating.toFixed(2) : '–' },
+  ];
+  const TrendIcon = delta !== null && delta < 0 ? TrendDownIcon : TrendUpIcon;
+
   return (
-    <section
-      aria-label="Form"
-      className="bg-surface border border-line rounded-2xl py-5 sm:py-6 px-3 sm:px-3.5 min-w-0"
-    >
-      <div className="px-2 sm:px-2.5 pb-4 border-b border-line flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="text-title font-medium text-ink">Form</h2>
-          <p className="text-xs text-ink-3 mt-1">
-            Last {shown.length || SHORT_FORM} {withInternationals ? 'matches' : 'club matches'}, every
-            competition
-          </p>
+    <section aria-label="Form" className="panel panel-pad min-w-0">
+      <div className="pf-head">
+        <h2 className="section-title section-title-sm pf-title">
+          <FormIcon />
+          <span className="truncate">Form</span>
+        </h2>
+        <div className="pf-head-tools">
+          {hasInternationals && (
+            <button
+              type="button"
+              aria-pressed={withInternationals}
+              onClick={() => setWithInternationals((v) => !v)}
+              className="btn btn-ghost btn-sm"
+            >
+              <GlobeIcon />
+              Internationals
+            </button>
+          )}
+          <InfoPopover title="How to read form">
+            <p>
+              The most recent matches from every competition, newest first. Friendlies and games spent on
+              the bench are left out; internationals count only when switched on.
+            </p>
+            <p>
+              The figures above the table add up the last {SHORT_FORM} matches. The signed number is the
+              average rating over those matches against the player&apos;s league season average.
+            </p>
+            <p>Match ratings run from 0 to 10.</p>
+          </InfoPopover>
         </div>
-        {hasInternationals && (
-          <button
-            type="button"
-            aria-pressed={withInternationals}
-            onClick={() => setWithInternationals((v) => !v)}
-            className={`inline-flex items-center h-11 sm:h-9 px-3 text-xs font-medium rounded-lg border transition-colors duration-150 whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60 ${
-              withInternationals
-                ? 'bg-raised border-line-strong text-ink'
-                : 'bg-sunken border-line text-ink-3 hover:text-ink'
-            }`}
-          >
-            Internationals {withInternationals ? 'on' : 'off'}
-          </button>
-        )}
       </div>
 
       {failed ? (
-        <p className="px-2 sm:px-2.5 pt-4 text-xs text-ink-3">The match log could not be loaded.</p>
+        <p className="pt-4 text-body text-ink-3">The match log could not be loaded.</p>
       ) : log === null ? (
-        <div className="px-2 sm:px-2.5 pt-4 space-y-3" role="status" aria-label="Loading form">
+        <div className="pt-4 space-y-3" role="status" aria-label="Loading form">
           {[0, 1, 2, 3, 4].map((i) => (
             <div key={i} className="h-5 bg-raised rounded" />
           ))}
         </div>
       ) : matches.length === 0 ? (
-        <p className="px-2 sm:px-2.5 pt-4 text-xs text-ink-3">No matches played yet this season.</p>
+        <p className="pt-4 text-body text-ink-3">No matches played yet this season.</p>
       ) : (
         <>
-          {/* Last five in one line */}
-          <p className="px-2 sm:px-2.5 pt-4 text-body text-ink-2 tabular-nums">
-            <span className="text-ink font-medium">Last {form.matches}:</span>{' '}
-            {form.goals} {form.goals === 1 ? 'goal' : 'goals'}, {form.assists}{' '}
-            {form.assists === 1 ? 'assist' : 'assists'}
-            {form.avgRating !== null && `, ${form.avgRating.toFixed(2)} average rating`}
+          {/* The last five, added up */}
+          <dl className="mt-4 flex flex-wrap items-end gap-x-8 gap-y-3 tabular-nums">
+            <div className="flex flex-col-reverse">
+              <dt className="mt-1 text-meta text-ink-3">{form.matches === 1 ? 'Match' : 'Matches'}</dt>
+              <dd className="fig-hero text-ink-3">{form.matches}</dd>
+            </div>
+            {figures.map((f) => (
+              <div key={f.label} className="flex flex-col-reverse">
+                <dt className="mt-1 text-meta text-ink-3">{f.label}</dt>
+                <dd className="fig-hero">{f.value}</dd>
+              </div>
+            ))}
             {delta !== null && Math.abs(delta) >= 0.05 && (
-              <span className={delta > 0 ? 'text-signal' : 'text-low'}>
-                {' '}
-                ({delta > 0 ? '+' : '−'}
-                {Math.abs(delta).toFixed(2)} on the league season)
-              </span>
+              <div className="flex flex-col-reverse">
+                <dt className="mt-1 text-meta text-ink-3">vs season</dt>
+                <dd className={`flex items-center gap-1.5 fig-hero ${delta > 0 ? 'text-signal' : 'text-low'}`}>
+                  <TrendIcon size={18} />
+                  {delta > 0 ? '+' : '−'}
+                  {Math.abs(delta).toFixed(2)}
+                </dd>
+              </div>
             )}
-          </p>
+          </dl>
 
-          <div className="mt-3" role="table" aria-label="Recent matches">
+          <div className="mt-4" role="table" aria-label="Recent matches">
             <div
               role="row"
-              className="grid grid-cols-[40px_minmax(0,1fr)_52px_18px_18px_36px] sm:grid-cols-[52px_minmax(0,1fr)_64px_44px_28px_28px_44px] items-center gap-2 px-2 sm:px-2.5 pb-1.5 text-meta text-ink-4"
+              className="grid grid-cols-[40px_minmax(0,1fr)_52px_18px_18px_36px] sm:grid-cols-[52px_minmax(0,1fr)_64px_44px_28px_28px_44px] items-center gap-2 pb-1.5 text-meta text-ink-3"
             >
               <span role="columnheader">Date</span>
               <span role="columnheader">Opponent</span>
@@ -166,9 +190,9 @@ export function FormStrip({ player }: FormStripProps) {
                   <div
                     key={m.matchId}
                     role="row"
-                    className="grid grid-cols-[40px_minmax(0,1fr)_52px_18px_18px_36px] sm:grid-cols-[52px_minmax(0,1fr)_64px_44px_28px_28px_44px] items-center gap-2 px-2 sm:px-2.5 py-2 text-body tabular-nums"
+                    className="grid grid-cols-[40px_minmax(0,1fr)_52px_18px_18px_36px] sm:grid-cols-[52px_minmax(0,1fr)_64px_44px_28px_28px_44px] items-center gap-2 py-2 text-body tabular-nums"
                   >
-                    <span role="cell" className="text-xs text-ink-3">
+                    <span role="cell" className="text-meta text-ink-3">
                       {DATE_FORMAT.format(new Date(m.date))}
                     </span>
                     <span role="cell" className="min-w-0">
@@ -176,16 +200,14 @@ export function FormStrip({ player }: FormStripProps) {
                         <span className="text-ink-4">{m.home ? 'v ' : '@ '}</span>
                         {m.opponent}
                       </span>
-                      <span className="block text-meta text-ink-4 truncate">{m.compName}</span>
+                      <span className="block text-meta text-ink-3 truncate">{m.compName}</span>
                     </span>
                     <span role="cell" className="whitespace-nowrap">
                       <span
                         className={
                           result.letter === 'W'
-                            ? 'text-ink font-medium'
-                            : result.letter === 'L'
-                              ? 'text-ink-4'
-                              : 'text-ink-3'
+                            ? 'text-ink font-semibold'
+                            : 'text-ink-3'
                         }
                       >
                         {result.letter}
@@ -195,13 +217,13 @@ export function FormStrip({ player }: FormStripProps) {
                     <span role="cell" className="hidden sm:block text-right text-ink-3">
                       {m.minutes}′
                     </span>
-                    <span role="cell" className={`text-right ${m.goals > 0 ? 'text-ink font-medium' : 'text-ink-4'}`}>
+                    <span role="cell" className={`text-right ${m.goals > 0 ? 'fig' : 'fig-quiet'}`}>
                       {m.goals}
                     </span>
-                    <span role="cell" className={`text-right ${m.assists > 0 ? 'text-ink font-medium' : 'text-ink-4'}`}>
+                    <span role="cell" className={`text-right ${m.assists > 0 ? 'fig' : 'fig-quiet'}`}>
                       {m.assists}
                     </span>
-                    <span role="cell" className={`text-right font-medium ${ratingClass(m.rating)}`}>
+                    <span role="cell" className={`text-right font-semibold ${ratingClass(m.rating)}`}>
                       {m.rating !== null ? m.rating.toFixed(1) : '–'}
                     </span>
                   </div>
@@ -211,14 +233,15 @@ export function FormStrip({ player }: FormStripProps) {
           </div>
 
           {matches.length > SHORT_FORM && (
-            <div className="px-2 sm:px-2.5 pt-3">
+            <div className="pt-3">
               <button
                 type="button"
                 onClick={() => setExpanded((v) => !v)}
                 aria-expanded={expanded}
-                className="min-h-[44px] sm:min-h-9 px-3 text-xs font-medium text-ink bg-raised hover:bg-hover border border-line hover:border-line-hover rounded-lg transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
+                className="btn btn-secondary btn-sm"
               >
-                {expanded ? 'Show last 5' : `Show last ${Math.min(LONG_FORM, matches.length)}`}
+                {expanded ? `Last ${SHORT_FORM}` : `Last ${Math.min(LONG_FORM, matches.length)}`}
+                {expanded ? <ChevronUpIcon /> : <ChevronDownIcon />}
               </button>
             </div>
           )}

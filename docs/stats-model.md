@@ -8,7 +8,7 @@ Everything the app judges players on comes from here.
 | `types.ts` | `PosGroup`, `PositionProfile`, `StatLine` (one player, one competition), `MatchLogEntry`, `ShotEvent`, `PlayerCtx`, `FormLine` |
 | `positions.ts` | FotMob position keys → 7 groups (GK, CB, FB, CM, AM, W, ST), occurrence-weighted, with overrides |
 | `fotmob.ts` | Raw FotMob player-page data → `StatLine`, match log and shots |
-| `derived.ts` | npG, npxG, npShots, finishing delta, attempts behind a %, minimum-sample rates |
+| `derived.ts` | npG, npxG, npShots, finishing delta, shot conversion, shots on target %, finishing per shot, attempts behind a %, minimum-sample rates |
 | `possession.ts` | Possession adjustment for defensive volume: `raw × 0.5 / (1 − possession)` |
 | `catalog.ts` | Every metric (skill, direction, minimum sample) plus `ROUNDS_BY_GROUP`, `RADAR_BY_GROUP`, `HEADLINE_BY_GROUP` |
 | `percentiles.ts` | Percentile rank, tiers (elite ≥ 90), dynamic minutes threshold, peer pools, role score |
@@ -39,8 +39,17 @@ Test fixtures in `src/lib/stats/__fixtures__/` are trimmed real FotMob data. Ref
 - **Card rarity:** from the role score. Base under 50, Rare from 50, Elite from 62, Icon from 72. Under the minutes bar a card is always Base.
 - **Face stats (FC-style card):** six slots from `FACE_SLOTS_OUTFIELD` / `FACE_SLOTS_GK` in `catalog.ts`,
   ranked among every outfield player in the scope (keepers among keepers), averaged within each skill
-  and then across skills. Pressing (PRS) takes the pace slot because FotMob has no speed data. All
+  and then across skills. Accuracy (ACC) takes the pace slot because FotMob has no speed data. All
   competitions shows raw figures instead. Display only: never used for VS, rarity or stories.
+- **ACC (accuracy):** how often the ball goes where it was meant to, from rates only.
+  - Shooting accuracy: shot conversion, shots on target % and finishing per shot
+    ((npG − npxG) / shots), penalties left out, from 10 shots.
+  - Passing accuracy: pass completion (300 passes) and long-ball completion (30 long balls, only
+    for players with the pass sample).
+  - The two sides are averaged, each counting once. A side under its minimum drops out, so a
+    centre-back is usually read on passing and a striker on shooting; with neither it prints "–".
+  - Pressing (`possWonF3`) is no longer on the card face but is still a VS round, a radar axis
+    and a signature skill.
 - **League + Champions League combined** (`combineLines` / `combinedViewOf` in `playerRepository.ts`):
   the scored version of all competitions, used by VS (its default scope) and by every home board
   except goals + assists and wonderkids. Counts are summed, success rates re-weighted by attempts,

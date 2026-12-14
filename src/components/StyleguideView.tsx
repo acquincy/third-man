@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
-import { Hand, Layers, Star, Target, Trophy } from 'lucide-react';
 import { RARITY_CUTS, RARITY_LABEL, type Rarity } from '../lib/stats';
 import { cardFor, roleScoreOf, viewIn, type SeasonCard } from '../services/playerRepository';
 import type { Player } from '../types/player';
+import { GloveIcon, LayersIcon, StarIcon, TargetIcon, TrophyIcon } from './icons';
+import { ICON_GALLERY } from './icons/gallery';
 import { InfoPopover } from './InfoPopover';
 import { PlayerCard } from './PlayerCard';
 import { Segmented } from './Segmented';
@@ -25,7 +26,7 @@ function Swatch({ token, text = false }: { token: string; text?: boolean }) {
         style={{ backgroundColor: text ? undefined : `var(--color-${token})` }}
       >
         {text && (
-          <span className="font-editorial text-figure" style={{ color: `var(--color-${token})` }}>
+          <span className="fig-hero" style={{ color: `var(--color-${token})` }}>
             Aa 19
           </span>
         )}
@@ -38,8 +39,8 @@ function Swatch({ token, text = false }: { token: string; text?: boolean }) {
 function Section({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
   return (
     <section className="bg-surface border border-line rounded-2xl p-5 sm:p-6 min-w-0">
-      <h2 className="text-title font-medium text-ink">{title}</h2>
-      {note && <p className="text-xs text-ink-3 mt-1 max-w-[70ch]">{note}</p>}
+      <h2 className="section-title section-title-sm">{title}</h2>
+      {note && <p className="text-meta text-ink-3 mt-1 max-w-[70ch]">{note}</p>}
       <div className="mt-5">{children}</div>
     </section>
   );
@@ -117,16 +118,32 @@ export default function StyleguideView({ players }: StyleguideViewProps) {
           <div className="font-score text-score text-ink">6–2</div>
           <div className="font-editorial text-hero text-ink">Lamine Yamal</div>
           <div className="font-editorial text-name text-ink">Creative dribbler</div>
-          <div className="text-title font-medium text-ink">Section title, 20px medium</div>
+          <div className="section-title">Section title</div>
+          <div className="section-kicker">Section kicker</div>
           <div className="text-lead text-ink-2">Lead copy, 15px. Ahead of 94% of big-5 wingers for expected assists.</div>
           <div className="text-body text-ink-2 tabular-nums">Body, 13px. 0.42 per 90 · 1,204 minutes · 14 games</div>
           <div className="text-meta text-ink-3">Meta, 12px. Champions League 2026/27</div>
+          {/* The type roles of foundation.css: one hero, figures, a quiet figure, a unit, a sign */}
+          <div className="flex flex-wrap items-baseline gap-x-6 gap-y-2 pt-2 border-t border-line-soft">
+            <span className="fig-hero">1,204</span>
+            <span className="fig-hero fig-hero-sm">27</span>
+            <span className="fig text-body">0.42</span>
+            <span className="fig-quiet text-body">0.31</span>
+            <span className="fig text-body">
+              <span className="fig-sign fig-sign-up">+</span>3.4
+            </span>
+            <span className="fig text-body">
+              <span className="fig-sign fig-sign-down">−</span>1.2
+            </span>
+            <span className="fig-unit">per 90</span>
+            <span className="chart-text">Chart lettering 0 5 10</span>
+          </div>
         </div>
       </Section>
 
       <Section
         title="Rarity"
-        note={`From the role score, for players over the minutes bar: Rare from ${RARITY_CUTS.rare}, Elite from ${RARITY_CUTS.elite}, Icon from ${RARITY_CUTS.icon}. Base is bronze, Rare silver, Elite gold, Icon pearl. The big number is the role score; the six face stats are percentiles among every outfield player (keepers: every keeper). Only Icon moves, and it holds still under reduced motion.`}
+        note={`From the role score, for players over the minutes bar: Rare from ${RARITY_CUTS.rare}, Elite from ${RARITY_CUTS.elite}, Icon from ${RARITY_CUTS.icon}. Base is bronze, Rare silver, Elite gold, Icon pearl. The role score is not printed on the card; the six face stats are percentiles among every outfield player (keepers: every keeper). Every tier has depth, a slow sheen and, on full cards, a pointer tilt; all of it holds still under reduced motion.`}
       >
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
           {RARITIES.map((r) => {
@@ -136,7 +153,7 @@ export default function StyleguideView({ players }: StyleguideViewProps) {
                 {card ? <PlayerCard card={card} flippable /> : <div className="aspect-[5/7] rounded-2xl bg-raised" />}
                 <div className="mt-3 text-body text-ink">
                   {RARITY_LABEL[r]}{' '}
-                  <span className="text-ink-3 tabular-nums">
+                  <span className="fig-quiet">
                     · {samples.counts[r]} cards
                     {samples.total > 0 && ` (${((samples.counts[r] / samples.total) * 100).toFixed(1)}%)`}
                   </span>
@@ -167,6 +184,34 @@ export default function StyleguideView({ players }: StyleguideViewProps) {
         <div className="flex gap-3 overflow-x-auto pb-2 -mx-1 px-1">
           {samples.tiles.map((card) => (
             <PlayerCard key={card.player.id} card={card} density="tile" className="w-[150px] shrink-0" />
+          ))}
+        </div>
+      </Section>
+
+      <Section
+        title="Icons"
+        note="The site's own set, from src/components/icons: 24 × 24, one 1.75 stroke with butt caps and mitre joins, chamfers instead of rounded corners, currentColor. Each is shown at 16, 20 and 28px on the page background. The spec and how to add one are at the top of icons/index.ts."
+      >
+        <div className="space-y-6">
+          {ICON_GALLERY.map((group) => (
+            <div key={group.title}>
+              <h3 className="section-kicker">{group.title}</h3>
+              <ul className="mt-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
+                {group.icons.map(({ name, Icon, meaning }) => (
+                  <li key={name} className="min-w-0 rounded-lg border border-line bg-canvas p-3">
+                    <div className="flex items-end gap-3 h-7 text-ink">
+                      <Icon size={16} />
+                      <Icon size={20} />
+                      <Icon size={28} />
+                    </div>
+                    <div className="mt-2.5 text-meta text-ink truncate">{name}</div>
+                    <div className="text-meta text-ink-3 truncate" title={meaning}>
+                      {meaning}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
           ))}
         </div>
       </Section>
@@ -220,15 +265,15 @@ export default function StyleguideView({ players }: StyleguideViewProps) {
                 value: 'all',
                 label: 'All competitions',
                 description: 'League and Champions League combined',
-                icon: <Layers className="w-5 h-5" strokeWidth={1.75} />,
+                icon: <LayersIcon />,
               },
-              { value: 'league', label: 'League', icon: <Trophy className="w-5 h-5" strokeWidth={1.75} /> },
+              { value: 'league', label: 'League', icon: <TrophyIcon /> },
               {
                 value: 'ucl',
                 label: 'Champions League',
                 description: 'Disabled example',
                 disabled: true,
-                icon: <Star className="w-5 h-5" strokeWidth={1.75} />,
+                icon: <StarIcon />,
               },
             ]}
           />
@@ -248,8 +293,8 @@ export default function StyleguideView({ players }: StyleguideViewProps) {
             onChange={setChart}
             variant="title"
             options={[
-              { value: 'shots', label: 'Shot quality vs volume', icon: <Target className="w-5 h-5" strokeWidth={1.75} /> },
-              { value: 'keepers', label: 'Goalkeepers', icon: <Hand className="w-5 h-5" strokeWidth={1.75} /> },
+              { value: 'shots', label: 'Shot quality vs volume', icon: <TargetIcon /> },
+              { value: 'keepers', label: 'Goalkeepers', icon: <GloveIcon /> },
             ]}
           />
         </div>
