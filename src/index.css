@@ -322,10 +322,6 @@
   background: var(--card-panel);
 }
 
-.fc-ovr {
-  letter-spacing: -0.02em;
-}
-
 /* Signature skills: a ring for 90+, a double ring for 97+. */
 .fc-signature {
   border: max(1px, 0.35cqw) solid var(--card-line);

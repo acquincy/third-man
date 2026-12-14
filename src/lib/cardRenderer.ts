@@ -517,25 +517,21 @@ function drawSeasonCard(
   ctx.stroke(panel);
   ctx.restore();
 
-  // Overall, position, Early tag
+  // Position, Early tag (no overall is printed)
   const colX = x + 18.5 * u;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = tier.ink;
-  ctx.globalAlpha = player.qualified ? 1 : 0.6;
-  ctx.font = `900 ${19 * u}px ${DISPLAY}`;
-  ctx.fillText(card.roleScore !== null ? String(card.roleScore) : '–', colX, y + 30.2 * u);
-  ctx.globalAlpha = 1;
-  ctx.font = `800 ${6.6 * u}px ${DISPLAY}`;
-  ctx.fillText(player.roleGroup, colX, y + 37.6 * u);
+  ctx.font = `800 ${9 * u}px ${DISPLAY}`;
+  ctx.fillText(player.roleGroup, colX, y + 22.7 * u);
   if (!player.qualified && player.comp !== 'all') {
     ctx.font = `700 ${2.6 * u}px ${SANS}`;
     const tw = ctx.measureText('EARLY').width + 2.4 * u;
-    roundedPath(ctx, colX - tw / 2, y + 39.8 * u, tw, 3.6 * u, 0.8 * u);
+    roundedPath(ctx, colX - tw / 2, y + 25.2 * u, tw, 3.6 * u, 0.8 * u);
     ctx.strokeStyle = tier.line;
     ctx.lineWidth = Math.max(1, 0.25 * u);
     ctx.stroke();
-    ctx.fillText('EARLY', colX, y + 42.5 * u);
+    ctx.fillText('EARLY', colX, y + 27.9 * u);
   }
 
   // Name

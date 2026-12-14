@@ -33,13 +33,13 @@ import { PosterCutout } from './Poster';
 
 /**
  * The season card, FC-style: a shield in the tier's finish (bronze Base, silver Rare, gold Elite,
- * pearl Icon) with the overall and position top left, the player, the name, six face stats and a
- * base row of flag, league and crest. Flippable cards turn over to the metrics behind each stat.
+ * pearl Icon) with the position top left, the player, the name, six face stats and a base row of
+ * flag, league and crest. Flippable cards turn over to the metrics behind each stat.
  *
- * The overall is the role score (0–99, average percentile against the player's position). The
- * face stats are percentiles against every outfield player (keepers: every keeper) and are
- * display only. Every size comes from the card's own width (cqw), so one component is a 150px
- * rail tile and a 340px hero.
+ * No overall is printed. The role score (0–99, average percentile against the player's position)
+ * still picks the tier. The face stats are percentiles against every outfield player (keepers:
+ * every keeper) and are display only. Every size comes from the card's own width (cqw), so one
+ * component is a 150px rail tile and a 340px hero.
  */
 
 interface PlayerCardProps {
@@ -204,20 +204,12 @@ function BaseRow({ card, compact }: { card: SeasonCard; compact: boolean }) {
   );
 }
 
-/** Overall, position, Early tag and signature icons, down the left edge. */
-function RatingColumn({ card, full }: { card: SeasonCard; full: boolean }) {
+/** Position, Early tag and signature icons, down the left edge. No overall is printed. */
+function RoleColumn({ card, full }: { card: SeasonCard; full: boolean }) {
   const { player } = card;
-  const ovr = card.roleScore;
   return (
     <div className="absolute left-[8.5cqw] top-[15cqw] w-[20cqw] flex flex-col items-center text-center">
-      <span
-        className={`fc-ovr font-editorial font-black leading-[0.84] tabular-nums ${full ? 'text-[19cqw]' : 'text-[21cqw]'} ${
-          player.qualified ? '' : 'opacity-60'
-        }`}
-      >
-        {ovr ?? '–'}
-      </span>
-      <span className={`font-editorial font-extrabold uppercase leading-none mt-[1cqw] ${full ? 'text-[6.6cqw]' : 'text-[7.6cqw]'}`}>
+      <span className={`font-editorial font-extrabold uppercase leading-none ${full ? 'text-[9cqw]' : 'text-[10cqw]'}`}>
         {player.roleGroup}
       </span>
       {!player.qualified && player.comp !== 'all' && (
@@ -332,7 +324,7 @@ export function PlayerCard({
 
   const front = (
     <ShieldFace id={id} card={card} side="front" hidden={flipped}>
-      {/* The player on a tinted panel shaped like the shield, cut at the neck; the rating
+      {/* The player on a tinted panel shaped like the shield, cut at the neck; the role
           column sits on it too */}
       <div className="fc-portrait absolute inset-0" style={{ clipPath: `url(#${id}-panel)` }}>
         <PosterCutout
@@ -347,7 +339,7 @@ export function PlayerCard({
         <PanelEdge bottom={full ? PANEL_BOTTOM.full : PANEL_BOTTOM.compact} />
       </div>
 
-      <RatingColumn card={card} full={full} />
+      <RoleColumn card={card} full={full} />
 
       {/* Name */}
       <div
@@ -456,7 +448,7 @@ export function PlayerCard({
     : '';
   const label = `${player.name}, ${GROUP_NAME[player.roleGroup]}, ${formatShortClubName(player.squad)}. ${
     RARITY_LABEL[card.rarity]
-  } card${card.roleScore !== null ? `, rated ${card.roleScore}` : ''}${card.archetype ? `, ${card.archetype}` : ''}.${statsText}`;
+  } card${card.archetype ? `, ${card.archetype}` : ''}.${statsText}`;
 
   return (
     <div className={`season-card ${className}`} data-density={density}>
