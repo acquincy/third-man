@@ -260,7 +260,6 @@ export function InFormBoard({ board, onOpenProfile }: InFormBoardProps) {
     <section aria-label="In form" className="min-w-0">
       <header className="section-head">
         <div className="min-w-0">
-          <span className="section-kicker">{windowLabel}</span>
           <h2 className="section-title inform-title">
             <FlameIcon className="text-hot shrink-0" />
             In form
@@ -268,9 +267,9 @@ export function InFormBoard({ board, onOpenProfile }: InFormBoardProps) {
         </div>
         <InfoPopover title="In form" align="right">
           <p>
-            Each bar is goals + assists per 90 minutes in {days30 ? 'the last 30 days' : 'the last five games'}, club
-            matches in every competition. The figure is printed on the bar. All bars share one scale, and the
-            brightest bar is the leader.
+            This chart covers {days30 ? 'the last 30 days' : 'the last five games'}. Each bar is goals + assists per
+            90 minutes in that time, club matches in every competition. The figure is printed on the bar. All bars
+            share one scale, and the greenest bar is the leader.
           </p>
           {days30 ? (
             <>
