@@ -129,30 +129,81 @@
 
   /* ---- Stories ---------------------------------------------------------- */
 
-  /* A sideways rail on a phone; a grid of equal cards once there is room.
-     The rail scrolls, so it keeps a little room above and below for the cards' lift and edge. */
+  /* One sideways rail at every width. It snaps card by card, the next card peeks past the right
+     edge, and the ends fade while there is more that way. No scrollbar: touch swipes, a mouse
+     has the paging keys in the header (or shift + wheel). The rail keeps room above and below
+     for the cards' lift and shadow. */
   .story-rail {
+    --story-fade: 1.25rem;
+    --story-fade-start: var(--story-fade);
+    --story-fade-end: var(--story-fade);
     display: flex;
     gap: 0.75rem;
-    margin: -0.25rem -1rem 0;
-    padding: 0.25rem 1rem 0.625rem;
+    margin: -0.375rem -1rem -0.5rem;
+    padding: 0.375rem 1rem 1.25rem;
     list-style: none;
     overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
     scroll-snap-type: x mandatory;
     scroll-padding-inline: 1rem;
-    scrollbar-width: thin;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    -webkit-mask-image: linear-gradient(
+      to right,
+      transparent 0,
+      #000 var(--story-fade-start),
+      #000 calc(100% - var(--story-fade-end)),
+      transparent 100%
+    );
+    mask-image: linear-gradient(
+      to right,
+      transparent 0,
+      #000 var(--story-fade-start),
+      #000 calc(100% - var(--story-fade-end)),
+      transparent 100%
+    );
+  }
+  .story-rail::-webkit-scrollbar {
+    display: none;
+  }
+  .story-rail[data-start] {
+    --story-fade-start: 0px;
+  }
+  .story-rail[data-end] {
+    --story-fade-end: 0px;
+  }
+  @media (min-width: 640px) {
+    .story-rail {
+      --story-fade: 3.5rem;
+      margin-inline: 0;
+      padding-inline: 0;
+      scroll-padding-inline: 0;
+    }
   }
 
-  /* Every card is the same rows at the same heights, so a row of cards lines up: label,
-     player, the number over its unit, the figures. A raised key: hairline, top highlight,
-     a solid edge under it; hover lifts it by two pixels. */
+  /* The paging keys: only where there is a mouse and room for them. */
+  .story-nav {
+    display: none;
+    gap: 0.375rem;
+  }
+  @media (min-width: 640px) and (hover: hover) and (pointer: fine) {
+    .story-nav {
+      display: flex;
+    }
+  }
+
+  /* Every card is the same rows at the same heights: label, the season card beside the player
+     and the number, the figures. About four fifths of a phone screen, so the next card shows.
+     A raised key: hairline, top highlight, a solid edge under it; hover lifts it two pixels. */
   .story-card {
+    --story-tile: 6.5rem;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: 1rem 2.5rem auto auto;
+    grid-template-rows: 1rem auto auto;
     align-content: start;
     gap: 0.875rem;
-    flex: 0 0 min(17rem, 78vw);
+    flex: 0 0 clamp(17.5rem, 82vw, 21rem);
     scroll-snap-align: start;
     min-width: 0;
     padding: clamp(0.875rem, 0.8173rem + 0.2564vw, 1.125rem);
@@ -179,27 +230,22 @@
   .story-card:active {
     transform: translateY(0);
   }
-  .story-card:has(.story-player:focus-visible) {
+  .story-card:has(.story-tile:focus-visible) {
     outline: 2px solid var(--color-signal);
     outline-offset: 2px;
   }
   @media (min-width: 640px) {
-    .story-rail {
-      margin-inline: 0;
-      padding-inline: 0;
-      scroll-padding-inline: 0;
-    }
     .story-card {
-      flex-basis: 17.5rem;
+      --story-tile: 7rem;
+      flex-basis: 20.5rem;
     }
   }
-  @media (min-width: 1280px) {
-    .story-rail {
-      display: grid;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
-      margin-top: 0;
-      padding-block: 0;
-      overflow: visible;
+  @media (prefers-reduced-motion: reduce) {
+    .story-card {
+      transition: none;
+    }
+    .story-card:hover {
+      transform: none;
     }
   }
 
@@ -225,17 +271,63 @@
     color: var(--color-low);
   }
 
-  .story-player {
-    display: flex;
-    align-items: center;
-    gap: 0.625rem;
+  /* The season card on the left; beside it the player on top and the number at the foot. */
+  .story-body {
+    display: grid;
+    grid-template-columns: var(--story-tile) minmax(0, 1fr);
+    gap: clamp(0.75rem, 0.6923rem + 0.2564vw, 1rem);
+    align-items: stretch;
     min-width: 0;
+  }
+  .story-tile {
+    display: block;
+    width: var(--story-tile);
+    align-self: start;
     text-align: left;
     cursor: pointer;
     border-radius: var(--radius-lg);
   }
-  .story-player:focus-visible {
+  .story-tile:focus-visible {
     outline: none; /* the card shows the ring */
+  }
+  .story-side {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 0.5rem;
+    min-width: 0;
+    padding-block: 0.125rem;
+  }
+
+  /* Signature skills, as on the season card: a round chip per skill, a ring on the top ones. */
+  .story-badges {
+    display: flex;
+    align-items: center;
+    gap: 0.4375rem;
+    margin: 0.5rem 0 0;
+    padding: 0 0 0 2px; /* room for the ring */
+    list-style: none;
+  }
+  .story-badge {
+    display: grid;
+    place-items: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    border: 1px solid var(--color-line-strong);
+    border-radius: 9999px;
+    background-color: var(--color-raised);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.07),
+      0 1px 0 var(--color-scrim);
+    color: var(--color-ink-2);
+  }
+  .story-badge[data-plus] {
+    border-color: var(--color-ink-2);
+    color: var(--color-ink);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.07),
+      0 0 0 1px var(--color-surface),
+      0 0 0 2px var(--color-line-hover);
   }
 
   /* The number in the display face, its unit on one line under it. */
@@ -247,24 +339,15 @@
     min-width: 0;
   }
   .story-stat-value {
-    font-family: var(--font-display);
-    font-weight: 900;
     font-size: var(--text-name);
+    font-weight: 900;
     line-height: var(--text-name--line-height);
-    letter-spacing: 0.005em;
-    font-variant-numeric: tabular-nums lining-nums;
     white-space: nowrap;
-    color: var(--color-ink);
   }
   .story-stat-unit {
     overflow: hidden;
-    font-family: var(--font-sans);
-    font-size: var(--text-meta);
-    line-height: var(--text-meta--line-height);
-    font-weight: 500;
     white-space: nowrap;
     text-overflow: ellipsis;
-    color: var(--color-ink-3);
   }
 
   /* Icon + number pairs in three columns: the figures, then the sample in quieter ink. */

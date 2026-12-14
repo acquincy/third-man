@@ -2,7 +2,6 @@ import { useMemo } from 'react';
 import type { Debate } from '../lib/debates';
 import { cardFor, resolveVsScope, viewForKind } from '../services/playerRepository';
 import type { Player } from '../types/player';
-import { ArrowRightIcon } from './icons';
 import { PlayerCard } from './PlayerCard';
 import { VsEmblemIcon } from './VsEmblemIcon';
 
@@ -64,10 +63,16 @@ export function DebateOfTheWeek({ debate, onOpen, onOpenProfile }: DebateOfTheWe
         </div>
 
         <div className="col-span-2 lg:col-span-1 lg:order-2 min-w-0 flex flex-col items-center gap-5 sm:gap-6">
-          <VsEmblemIcon className="vs-beacon text-signal w-[clamp(6rem,14vw,9rem)] h-auto" />
-          <button type="button" onClick={() => onOpen(playerA, playerB)} className="btn btn-primary btn-lg">
-            Compare
-            <ArrowRightIcon />
+          <button
+            type="button"
+            onClick={() => onOpen(playerA, playerB)}
+            aria-label={`Compare ${playerA.name} and ${playerB.name} head to head`}
+            title="Head to head"
+            className="btn btn-signal btn-lg pf-vs debate-vs flex-none"
+          >
+            <span aria-hidden="true" className="pf-vs-mark">
+              <VsEmblemIcon />
+            </span>
           </button>
         </div>
       </div>

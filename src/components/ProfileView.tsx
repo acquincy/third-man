@@ -378,11 +378,10 @@ export function ProfileView({
         </button>
       )}
 
-      <button type="button" onClick={() => onComparePlayer(player)} className="btn btn-signal btn-lg pf-vs">
+      <button type="button" onClick={() => onComparePlayer(player)} aria-label={`Compare ${player.name} head to head`} title="Head to head" className="btn btn-signal btn-lg pf-vs">
         <span aria-hidden="true" className="pf-vs-mark">
           <VsEmblemIcon />
         </span>
-        <span>Compare</span>
       </button>
 
       <CopyLink />

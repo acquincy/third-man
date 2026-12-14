@@ -107,8 +107,15 @@
     flex-shrink: 0;
   }
   .pf-vs-mark > svg {
-    width: calc(var(--btn-icon) * 1.9);
+    width: calc(var(--btn-icon) * 2.4);
     height: auto;
+  }
+  /* The home debate's key: the same glowing VS key, larger, standing alone between the cards. */
+  .debate-vs {
+    padding-inline: 2rem;
+  }
+  .debate-vs .pf-vs-mark > svg {
+    width: calc(var(--btn-icon) * 3.4);
   }
   /* ::after is the touch target (foundation), so the glow is ::before. It covers the key and
      the edge under it; an outer shadow paints only outside that box, never over the label. */

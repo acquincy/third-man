@@ -1,12 +1,16 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { formatShortClubName } from '../lib/clubs';
 import { STORY_LABEL, type HomeStory } from '../lib/homeFeed';
 import { npGoals, npShots, npxg } from '../lib/stats';
+import { cardFor } from '../services/playerRepository';
 import type { Player } from '../types/player';
 import { ClubBadge } from './ClubBadge';
 import {
   BallIcon,
   BootIcon,
   CalendarIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
   ClockIcon,
   CrosshairIcon,
   FlameIcon,
@@ -17,10 +21,11 @@ import {
   TrendDownIcon,
   TrendUpIcon,
   WallIcon,
+  skillIcons,
   type IconComponent,
 } from './icons';
 import { InfoPopover } from './InfoPopover';
-import { PlayerAvatar } from './PlayerAvatar';
+import { PlayerCard } from './PlayerCard';
 
 interface StoryRailProps {
   stories: HomeStory[];
@@ -164,35 +169,69 @@ function FigureRow({ items, className }: { items: Figure[]; className: string })
   );
 }
 
+/** The hero with its leading + or − set apart, so the digits read as the number. */
+function Hero({ value }: { value: string }) {
+  const sign = value[0] === '+' || value[0] === '−' ? value[0] : '';
+  return (
+    <span className="fig-hero story-stat-value">
+      {sign && <span className="fig-sign">{sign}</span>}
+      {sign ? value.slice(1) : value}
+    </span>
+  );
+}
+
 function StoryCard({ item, onOpenProfile }: { item: HomeStory; onOpenProfile: (player: Player) => void }) {
   const { story, player } = item;
   const Icon = STORY_ICON[story.kind];
   const { hero, unit, figures, sample } = cardFigures(item);
+  const card = cardFor(player);
 
   return (
-    // The whole card opens the profile for a pointer; the button inside is the keyboard and
-    // screen-reader way in, and its click reaches this handler too.
+    // The whole card opens the profile for a pointer; the season card is the button for the
+    // keyboard and screen readers, and its click reaches this handler too.
     <li className="story-card panel" data-tone={STORY_TONE[story.kind]} onClick={() => onOpenProfile(player)}>
       <p className="section-kicker story-kind">
         <Icon size={14} />
         <span className="truncate">{STORY_LABEL[story.kind]}</span>
       </p>
 
-      <button type="button" aria-label={`Open ${player.name}'s profile`} className="story-player">
-        <PlayerAvatar player={player} size={40} />
-        <span className="min-w-0">
-          <span className="block text-body font-semibold text-ink truncate">{player.name}</span>
-          <span className="flex items-center gap-1 text-meta text-ink-3 mt-0.5 min-w-0">
-            <ClubBadge squad={player.squad} size={11} />
-            <span className="truncate">{formatShortClubName(player.squad)}</span>
-          </span>
-        </span>
-      </button>
+      <div className="story-body">
+        {/* The same season card the rest of the site shows, as a tile */}
+        <button type="button" aria-label={`Open ${player.name}'s profile`} className="story-tile">
+          <PlayerCard card={card} density="tile" />
+        </button>
 
-      <p className="story-stat">
-        <span className="story-stat-value">{hero}</span>
-        <span className="story-stat-unit">{unit}</span>
-      </p>
+        <div className="story-side">
+          <div className="min-w-0">
+            <p className="text-body font-semibold text-ink truncate" title={player.name}>
+              {player.name}
+            </p>
+            <p className="flex items-center gap-1 text-meta text-ink-3 mt-0.5 min-w-0">
+              <ClubBadge squad={player.squad} size={11} />
+              <span className="truncate">{formatShortClubName(player.squad)}</span>
+            </p>
+            {/* The card's signature skills; the ring marks the top 3% */}
+            {card.signatures.length > 0 && (
+              <ul className="story-badges" aria-label="Signature skills">
+                {card.signatures.map((s) => {
+                  const SkillIcon = skillIcons[s.skill];
+                  const name = `${s.name}: ${s.pct}th percentile${s.plus ? ' (top 3%)' : ''}`;
+                  return (
+                    <li key={s.skill} title={name} className="story-badge" data-plus={s.plus || undefined}>
+                      <SkillIcon size={13} title={name} strokeWidth={2.2} />
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+
+          <p className="story-stat">
+            <Hero value={hero} />
+            <span className="fig-unit story-stat-unit">{unit}</span>
+          </p>
+        </div>
+      </div>
 
       {/* The figures the big number rests on, then the sample */}
       <div className="story-data">
@@ -203,9 +242,54 @@ function StoryCard({ item, onOpenProfile }: { item: HomeStory; onOpenProfile: (p
   );
 }
 
+/**
+ * The rail's scroll state: whether there is more to the left and right, and a way to move by a
+ * page. Only reads scroll position on scroll and resize; it never listens to the wheel, so a
+ * vertical wheel keeps scrolling the page.
+ */
+function useRail(count: number) {
+  const ref = useRef<HTMLUListElement>(null);
+  const [ends, setEnds] = useState({ start: true, end: true });
+
+  const measure = useCallback(() => {
+    const el = ref.current;
+    if (!el) return;
+    const max = el.scrollWidth - el.clientWidth;
+    const start = el.scrollLeft <= 2;
+    const end = el.scrollLeft >= max - 2;
+    setEnds((prev) => (prev.start === start && prev.end === end ? prev : { start, end }));
+  }, []);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    measure();
+    // No frame throttle: measure only sets state when an end is reached or left.
+    el.addEventListener('scroll', measure, { passive: true });
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    observer?.observe(el);
+    return () => {
+      el.removeEventListener('scroll', measure);
+      observer?.disconnect();
+    };
+  }, [measure, count]);
+
+  const page = (dir: -1 | 1) => {
+    const el = ref.current;
+    if (!el) return;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // A little under a full view, so the card that was peeking becomes the first one.
+    el.scrollBy({ left: dir * el.clientWidth * 0.85, behavior: reduced ? 'auto' : 'smooth' });
+  };
+
+  return { ref, ends, page };
+}
+
 /** One card per standout: who, the one number, and the figures behind it. */
 export function StoryRail({ stories, onOpenProfile }: StoryRailProps) {
+  const { ref, ends, page } = useRail(stories.length);
   if (stories.length === 0) return null;
+  const scrolls = !(ends.start && ends.end);
   return (
     <section aria-label="Stories" className="min-w-0">
       <div className="section-head">
@@ -220,11 +304,39 @@ export function StoryRail({ stories, onOpenProfile }: StoryRailProps) {
               assists owed, big chances missed, goalkeepers against expected, penalty share and recent
               form.
             </p>
-            <p>Big-5 leagues, players over the minutes bar. Hover or long-press an icon for its name.</p>
+            <p>
+              Big-5 leagues, players over the minutes bar. The round badges are the player's signature
+              skills, as on the season card; a ring marks the top 3%. Hover or long-press an icon for
+              its name.
+            </p>
           </InfoPopover>
         </div>
+        {/* Paging keys for a mouse; touch swipes the rail. aria-disabled keeps focus on the key
+            when the rail reaches an end. */}
+        {scrolls && (
+          <div className="story-nav">
+            <button
+              type="button"
+              className="btn btn-secondary btn-icon btn-sm"
+              aria-label="Previous stories"
+              aria-disabled={ends.start}
+              onClick={() => !ends.start && page(-1)}
+            >
+              <ChevronLeftIcon />
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary btn-icon btn-sm"
+              aria-label="More stories"
+              aria-disabled={ends.end}
+              onClick={() => !ends.end && page(1)}
+            >
+              <ChevronRightIcon />
+            </button>
+          </div>
+        )}
       </div>
-      <ul className="story-rail">
+      <ul ref={ref} className="story-rail" data-start={ends.start || undefined} data-end={ends.end || undefined}>
         {stories.map((item) => (
           <StoryCard key={`${item.story.kind}:${item.player.id}`} item={item} onOpenProfile={onOpenProfile} />
         ))}
