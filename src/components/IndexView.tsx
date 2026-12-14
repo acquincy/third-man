@@ -8,7 +8,7 @@ import { ClubBadge, CREST } from './ClubBadge';
 import type { FilterMetadata, Player } from '../types/player';
 import { DebateOfTheWeek } from './DebateOfTheWeek';
 import { InFormBoard } from './InFormBoard';
-import { CalendarIcon, ClubIcon, RankChartIcon, ResetIcon, TrophyIcon } from './icons';
+import { ClubIcon, RankChartIcon, ResetIcon, TrophyIcon } from './icons';
 import { InfoPopover } from './InfoPopover';
 import {
   ALL_COMPS_BOARDS,
@@ -154,17 +154,11 @@ export function IndexView({
   return (
     <section aria-label="Europe's Best Players and Leaderboards" className="home">
       <header className="home-header">
-        <div className="home-title-row">
-          <h1 className="home-title">Europe&apos;s Best Players</h1>
-          <span aria-label="Season 2026/27" className="chip tabular-nums">
-            <CalendarIcon />
-            2026/27
-          </span>
-        </div>
+        <h1 className="home-title">Europe&apos;s Best Players</h1>
         <div className="home-progress">
-          <div className="flex items-center justify-between gap-3">
+          <div className="home-progress-head">
             <span className="section-kicker">Season progress</span>
-            <span className="fig text-body">{pct}%</span>
+            <span className="home-progress-pct">{pct}%</span>
           </div>
           <div
             role="progressbar"
@@ -176,6 +170,10 @@ export function IndexView({
             className="home-progress-track"
           >
             <div className="home-progress-fill" style={{ width: `${pct}%` }} />
+          </div>
+          <div className="home-progress-ends" aria-hidden="true">
+            <span>Aug 2026</span>
+            <span>May 2027</span>
           </div>
         </div>
       </header>
