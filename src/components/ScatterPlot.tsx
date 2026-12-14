@@ -14,7 +14,6 @@ import {
   GloveIcon,
   PassIcon,
   PressIcon,
-  ScatterChartIcon,
   SearchIcon,
   ShieldIcon,
   SparkIcon,
@@ -852,6 +851,39 @@ export function ScatterPlot({
   // The key lists only the positions that are on the plot.
   const groupsShown = POSITION_ORDER.filter((g) => points.some((pt) => pt.player.roleGroup === g));
   const activeGroup = focusGroup && groupsShown.includes(focusGroup) ? focusGroup : null;
+  // The key sits in whichever corner of the plot has the fewest dots under it.
+  const legendBox = (() => {
+    const perRow = Math.min(groupsShown.length, isMobile ? 3 : 6);
+    const w = perRow * 50 + 4;
+    const h = Math.ceil(groupsShown.length / perRow) * 32;
+    const left = margin.left + 8;
+    const right = margin.left + plotW - w - 4;
+    const top = margin.top + 4;
+    const bottom = margin.top + plotH - h - 8;
+    // Top right first: charts that rise to the right still tend to leave it clear of the crowd.
+    const corners = [
+      { left: right, top },
+      { left, top },
+      { left: right, top: bottom },
+      { left, top: bottom },
+    ];
+    let best = corners[0];
+    let fewest = Infinity;
+    for (const c of corners) {
+      const under = points.filter(
+        (pt) => pt.cx > c.left - 8 && pt.cx < c.left + w + 8 && pt.cy > c.top - 8 && pt.cy < c.top + h + 8
+      ).length;
+      if (under < fewest) {
+        fewest = under;
+        best = c;
+      }
+    }
+    return { ...best, w };
+  })();
+  // Where both axes start at the same number, it is printed once, at the corner.
+  const yTickText = (tick: number) => (config.yIsPercent ? `${tick}%` : formatTick(tick, yStep));
+  const sharedOrigin =
+    xTicks[0] === xDomainMin && yTicks[0] === yDomainMin && formatTick(xTicks[0], xStep) === yTickText(yTicks[0]);
   /** An axis number on its plate, centred on (x, y). */
   const tickPlate = (key: string, x: number, y: number, text: string, anchor: 'middle' | 'end') => {
     const w = Math.max(22, text.length * 6.2 + 10);
@@ -868,33 +900,11 @@ export function ScatterPlot({
 
   return (
     <div className="panel min-w-0">
-      {/* Chart header: title and "?", then the chart picker and the highlight search */}
+      {/* Chart header: the chart picker, the highlight search and the "?", on one line */}
       <div className="scatter-head">
-        <div className="flex items-center gap-1.5 min-w-0">
-          <h3 className="section-title section-title-sm flex items-center gap-2">
-            <ScatterChartIcon size={18} className="text-ink-3 shrink-0" />
-            Scatter
-          </h3>
-          <InfoPopover title="How to read this chart" align="left">
-            <p>
-              Each dot is one player, coloured by position. Across: {config.xLabel}. Up: {config.yLabel}.
-            </p>
-            <p>Press a position in the key to keep its dots lit and dim the rest.</p>
-            <p>
-              {config.who} {shownLine} The {maxAutoLabels} highest are named.
-            </p>
-            {config.note && <p>{config.note}</p>}
-            <p>The competition, league and club filters narrow who is included.</p>
-            <p>
-              Select a dot to put the player in the VS picker; pick a second and press VS to compare
-              them. The search box highlights a player by name.
-            </p>
-          </InfoPopover>
-        </div>
-
-        <div className="scatter-controls w-full md:w-auto">
+        <div className="scatter-controls">
           <SelectMenu
-            className="w-full sm:w-auto min-w-0"
+            className="scatter-pick"
             value={preset}
             options={PRESET_OPTIONS}
             onChange={onPresetChange}
@@ -931,28 +941,23 @@ export function ScatterPlot({
               </button>
             )}
           </div>
+          <InfoPopover title="How to read this chart" align="right">
+            <p>
+              Each dot is one player, coloured by position. Across: {config.xLabel}. Up: {config.yLabel}.
+            </p>
+            <p>Press a position in the key on the plot to keep its dots lit and dim the rest.</p>
+            <p>
+              {config.who} {shownLine} The {maxAutoLabels} highest are named.
+            </p>
+            {config.note && <p>{config.note}</p>}
+            <p>The competition, league and club filters narrow who is included.</p>
+            <p>
+              Select a dot to put the player in the VS picker; pick a second and press VS to compare
+              them. The search box highlights a player by name.
+            </p>
+          </InfoPopover>
         </div>
       </div>
-
-      {/* The key: one pill per position on the plot */}
-      {!loading && groupsShown.length > 1 && (
-        <div className="chart-legend" data-focused={activeGroup ? true : undefined}>
-          {groupsShown.map((g) => (
-            <button
-              key={g}
-              type="button"
-              className="chart-legend-item"
-              style={{ '--key': POSITION_COLOR[g] } as CSSProperties}
-              aria-pressed={activeGroup === g}
-              aria-label={`${GROUP_NAME[g]}: ${activeGroup === g ? 'show every position' : 'show only these'}`}
-              title={GROUP_NAME[g]}
-              onClick={() => setFocusGroup(activeGroup === g ? null : g)}
-            >
-              {g}
-            </button>
-          ))}
-        </div>
-      )}
 
       {/* The plot, in a well cut into the panel */}
       <div className="panel-sunken scatter-well">
@@ -1001,7 +1006,7 @@ export function ScatterPlot({
                       strokeWidth={1}
                     />
                   )}
-                  {tickPlate(`yt-${tick}`, margin.left - 7, y, config.yIsPercent ? `${tick}%` : formatTick(tick, yStep), 'end')}
+                  {!(isBase && sharedOrigin) && tickPlate(`yt-${tick}`, margin.left - 7, y, yTickText(tick), 'end')}
                 </g>
               );
             })}
@@ -1009,6 +1014,9 @@ export function ScatterPlot({
             {/* X ticks: numbers under the baseline, no vertical grid */}
             {xTicks.map((tick) => {
               const x = margin.left + ((tick - xDomainMin) / xSpan) * plotW;
+              if (tick === xDomainMin && sharedOrigin) {
+                return tickPlate(`x-${tick}`, margin.left - 3, margin.top + plotH + 14, formatTick(tick, xStep), 'end');
+              }
               return tickPlate(`x-${tick}`, x, margin.top + plotH + 17, formatTick(tick, xStep), 'middle');
             })}
 
@@ -1130,6 +1138,30 @@ export function ScatterPlot({
               ))}
             </g>
           </svg>
+        )}
+
+        {/* The key, in the emptiest corner of the plot: one pill per position */}
+        {!loading && points.length > 0 && groupsShown.length > 1 && (
+          <div
+            className="chart-legend scatter-legend"
+            data-focused={activeGroup ? true : undefined}
+            style={{ left: legendBox.left, top: legendBox.top, width: legendBox.w }}
+          >
+            {groupsShown.map((g) => (
+              <button
+                key={g}
+                type="button"
+                className="chart-legend-item"
+                style={{ '--key': POSITION_COLOR[g] } as CSSProperties}
+                aria-pressed={activeGroup === g}
+                aria-label={`${GROUP_NAME[g]}: ${activeGroup === g ? 'show every position' : 'show only these'}`}
+                title={GROUP_NAME[g]}
+                onClick={() => setFocusGroup(activeGroup === g ? null : g)}
+              >
+                {g}
+              </button>
+            ))}
+          </div>
         )}
 
         {/* What each axis measures: icon, short name, direction */}

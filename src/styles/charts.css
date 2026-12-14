@@ -196,12 +196,25 @@
 
   /* ---- Scatter ----------------------------------------------------------- */
 
+  /* The chart picker, the highlight search and the "?" share one line at every width. */
   .scatter-controls {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem;
+    width: 100%;
     min-width: 0;
+  }
+  .scatter-pick {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  @media (min-width: 640px) {
+    .scatter-pick {
+      flex: 0 1 auto;
+    }
+    .scatter-controls > .scatter-search {
+      margin-right: auto;
+    }
   }
 
   /* The highlight box: the same pill as the dropdown beside it. */
@@ -209,7 +222,7 @@
     position: relative;
     display: flex;
     align-items: center;
-    flex: 1 1 11rem;
+    flex: 1.15 1 0;
     min-width: 0;
     height: 2.75rem;
     border: 1px solid transparent;
@@ -235,7 +248,7 @@
     width: 100%;
     min-width: 0;
     height: 100%;
-    padding: 0 2.5rem 0 2.25rem;
+    padding: 0 0.75rem 0 2.25rem;
     border: 0;
     border-radius: inherit;
     background: transparent;
@@ -245,6 +258,10 @@
   }
   .scatter-search input::placeholder {
     color: var(--color-ink-4);
+  }
+  /* Typed text stops short of the clear button. */
+  .scatter-search:has(.scatter-search-clear) input {
+    padding-right: 2.5rem;
   }
   .scatter-search-clear {
     position: absolute;
@@ -440,6 +457,21 @@
   .chart-legend-item:focus-visible {
     outline: 2px solid var(--color-signal);
     outline-offset: 2px;
+  }
+
+  /* On the plot the key floats in a corner: only its pills take the pointer, so the dots
+     around it still answer. */
+  .scatter-legend {
+    position: absolute;
+    padding: 0;
+    gap: 0.25rem;
+    pointer-events: none;
+  }
+  .scatter-legend .chart-legend-item {
+    height: 1.5rem;
+    padding-inline: 0.4375rem;
+    background-color: color-mix(in srgb, var(--color-surface) 88%, transparent);
+    pointer-events: auto;
   }
 
   /* The scatter's two axis chips, laid over the plot's margins. */
