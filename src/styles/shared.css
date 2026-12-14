@@ -241,23 +241,12 @@
     white-space: nowrap;
   }
 
-  /* A club crest on its plate: one round, light, slightly raised disc at every size, so every
-     crest (dark ones included) reads clearly on the black page. */
+  /* A club crest, no plate. A hairline light edge keeps dark crests readable on the black page. */
   .club-crest {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    border-radius: 9999px;
-    background: linear-gradient(
-      180deg,
-      var(--color-ink) 0%,
-      color-mix(in srgb, var(--color-ink) 84%, var(--color-canvas)) 100%
-    );
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.9),
-      inset 0 -1px 0 color-mix(in srgb, var(--color-scrim) 22%, transparent),
-      0 1px 2px color-mix(in srgb, var(--color-scrim) 70%, transparent),
-      0 0 0 1px color-mix(in srgb, var(--color-scrim) 40%, transparent);
+    filter: drop-shadow(0 0 0.6px color-mix(in srgb, var(--color-ink) 70%, transparent));
   }
 }

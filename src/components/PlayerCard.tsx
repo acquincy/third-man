@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
 import { FRAME_INSET, PANEL_INSET, RIM_INSET, panelPath, shieldPath } from '../lib/cardShape';
-import { getClubLogoUrl } from '../lib/clubLogos';
+import { clubLogoFit, getClubLogoUrl } from '../lib/clubLogos';
 import { formatShortClubName } from '../lib/clubs';
 import { flagUrlFor } from '../lib/flags';
 import { GROUP_NAME } from '../lib/metrics';
@@ -139,7 +139,7 @@ function Crest({ squad }: { squad: string }) {
   const url = getClubLogoUrl(squad);
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [url]);
-  if (!url || failed) return <ClubBadge squad={squad} size={14} bare />;
+  if (!url || failed) return <ClubBadge squad={squad} size={14} />;
   return (
     <img
       src={url}
@@ -149,6 +149,7 @@ function Crest({ squad }: { squad: string }) {
       decoding="async"
       onError={() => setFailed(true)}
       className="block h-[5.6cqw] w-[5.6cqw] min-h-[12px] min-w-[12px] object-contain"
+      style={{ transform: clubLogoFit(squad) }}
     />
   );
 }

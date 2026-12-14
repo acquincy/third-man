@@ -1,65 +1,51 @@
 import { useEffect, useId, useState } from 'react';
 import { getClubColors } from '../lib/clubColors';
-import { getClubLogoUrl } from '../lib/clubLogos';
+import { clubLogoFit, getClubLogoUrl } from '../lib/clubLogos';
 
 interface ClubBadgeProps {
   squad: string;
   /**
-   * Outer diameter in px. Use the scale below so crests are in proportion across the site:
-   * `CREST.inline` beside text, `CREST.control` inside menus and buttons, `CREST.row` beside a bar.
+   * Height and width in px of the visible crest. Use the scale below so crests are in proportion
+   * across the site: `CREST.inline` beside text, `CREST.control` inside menus and buttons,
+   * `CREST.row` beside a bar.
    */
   size?: number;
-  /** Draw the bare crest with no plate (the season card, which has its own surface). */
-  bare?: boolean;
   className?: string;
 }
 
 /** The crest sizes the site uses. */
-export const CREST = { inline: 22, control: 24, row: 30 } as const;
-
-/** Share of the plate the crest fills. */
-const FILL = 0.76;
+export const CREST = { inline: 24, control: 26, row: 34 } as const;
 
 const SHIELD_PATH = 'M10 1 18.5 3.6V11c0 5.4-3.7 9.7-8.5 12-4.8-2.3-8.5-6.6-8.5-12V3.6L10 1Z';
 
 /**
- * A club's crest on a round light plate (so dark crests stay readable on the black page), the same wherever it appears: the crest when one was
- * scraped, otherwise a two-tone shield in the club's kit colours, both in the same footprint.
+ * A club's crest with no plate, the same wherever it appears. Each file's own transparent margin
+ * is zoomed away, so every crest's visible badge is the same size. When no crest was scraped, a
+ * two-tone shield in the club's kit colours takes the same footprint.
  */
-export function ClubBadge({ squad, size = CREST.inline, bare = false, className = '' }: ClubBadgeProps) {
+export function ClubBadge({ squad, size = CREST.inline, className = '' }: ClubBadgeProps) {
   const logoUrl = getClubLogoUrl(squad);
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [logoUrl]);
 
-  const inner = bare ? size : Math.round(size * FILL);
-  const mark =
-    logoUrl && !failed ? (
-      <img
-        src={logoUrl}
-        alt=""
-        width={inner}
-        height={inner}
-        loading="lazy"
-        decoding="async"
-        draggable={false}
-        onError={() => setFailed(true)}
-        className="object-contain"
-        style={{ width: inner, height: inner }}
-      />
-    ) : (
-      <KitShield squad={squad} size={inner} />
-    );
-
-  if (bare) {
-    return (
-      <span aria-hidden="true" className={`inline-flex shrink-0 ${className}`}>
-        {mark}
-      </span>
-    );
-  }
   return (
     <span aria-hidden="true" className={`club-crest ${className}`} style={{ width: size, height: size }}>
-      {mark}
+      {logoUrl && !failed ? (
+        <img
+          src={logoUrl}
+          alt=""
+          width={size}
+          height={size}
+          loading="lazy"
+          decoding="async"
+          draggable={false}
+          onError={() => setFailed(true)}
+          className="object-contain"
+          style={{ width: size, height: size, transform: clubLogoFit(squad) }}
+        />
+      ) : (
+        <KitShield squad={squad} size={size} />
+      )}
     </span>
   );
 }
