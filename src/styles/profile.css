@@ -497,6 +497,11 @@
     width: 0.9375rem;
     height: 0.9375rem;
   }
+  .season-crest > img {
+    width: 1.125rem;
+    height: 1.125rem;
+    object-fit: contain;
+  }
   .season-crest[data-shown] {
     border-color: color-mix(in srgb, var(--color-signal) 55%, transparent);
     color: var(--color-signal);

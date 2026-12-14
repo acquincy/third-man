@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { UCL_ID, countsAsMatch, type CompKey, type MatchLogEntry } from '../lib/stats';
 import { getPlayerDetail, otherCompsView, seasonStartOf, viewIn } from '../services/playerRepository';
+import { compLogoUrl } from '../lib/compLogos';
 import type { Player } from '../types/player';
 import { InfoPopover } from './InfoPopover';
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon, competitionIcons, statIcons, type IconComponent } from './icons';
@@ -23,6 +24,8 @@ interface CompRow {
   goals: number;
   assists: number;
   minutes: number;
+  /** The competition's id, for its logo. */
+  compId?: number;
   /** Set for a league or the Champions League: the page can show its full stats. */
   comp?: CompKey;
 }
@@ -71,7 +74,8 @@ export function SeasonTally({ player, comp, onSelectComp, accent }: SeasonTallyP
       const view = viewIn(player, key);
       if (!view || view.line.apps <= 0) return null;
       const { apps, goals, assists, minutes } = view.line;
-      return { id: key, name: view.compLabel, apps, goals, assists, minutes, comp: key };
+      const compId = key === 'ucl' ? UCL_ID : Number(key.slice('league:'.length));
+      return { id: key, name: view.compLabel, compId, apps, goals, assists, minutes, comp: key };
     };
     // Leagues first (the default one leads), then the Champions League.
     const leagueKeys = player.scopes.filter((key) => key.startsWith('league:'));
@@ -93,6 +97,7 @@ export function SeasonTally({ player, comp, onSelectComp, accent }: SeasonTallyP
       const row = others.get(m.compName) ?? {
         id: `other:${m.compName}`,
         name: m.compName,
+        compId: m.compId,
         apps: 0,
         goals: 0,
         assists: 0,
@@ -179,7 +184,11 @@ export function SeasonTally({ player, comp, onSelectComp, accent }: SeasonTallyP
                 <>
                   <span className="min-w-0 flex items-center gap-2.5">
                     <span className="season-crest" data-shown={shown || undefined} aria-hidden="true">
-                      <Icon />
+                      {compLogoUrl(row.compId) ? (
+                        <img src={compLogoUrl(row.compId)} alt="" loading="lazy" decoding="async" />
+                      ) : (
+                        <Icon />
+                      )}
                     </span>
                     <span className="truncate text-ink font-semibold">{row.name}</span>
                     {shown && (
