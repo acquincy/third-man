@@ -135,7 +135,6 @@
     --btn-fs: var(--text-meta);
     --btn-gap: 0.375rem;
     --btn-icon: 1rem;
-    --btn-radius: var(--radius-md);
     --btn-fg: var(--color-ink-3);
     font-weight: 500;
   }

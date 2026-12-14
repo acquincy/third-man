@@ -21,7 +21,7 @@
     --btn-fs: clamp(0.8125rem, 0.7837rem + 0.1282vw, 0.9375rem); /* 13 → 15px */
     --btn-gap: clamp(0.375rem, 0.3462rem + 0.1282vw, 0.5rem); /* 6 → 8px */
     --btn-icon: clamp(0.9375rem, 0.8942rem + 0.1923vw, 1.125rem); /* 15 → 18px */
-    --btn-radius: var(--radius-lg);
+    --btn-radius: 9999px;
 
     /* Finish: secondary by default. Variants only change these. */
     --btn-bg: var(--color-raised);
@@ -195,7 +195,6 @@
     --btn-fs: clamp(0.75rem, 0.7356rem + 0.0641vw, 0.8125rem); /* 12 → 13px */
     --btn-gap: clamp(0.25rem, 0.2212rem + 0.1282vw, 0.375rem); /* 4 → 6px */
     --btn-icon: clamp(0.8125rem, 0.7837rem + 0.1282vw, 0.9375rem); /* 13 → 15px */
-    --btn-radius: var(--radius-md);
   }
   .btn-sm.btn-icon {
     --btn-icon: clamp(0.875rem, 0.8462rem + 0.1282vw, 1rem); /* 14 → 16px */
@@ -206,7 +205,6 @@
     --btn-fs: clamp(0.9375rem, 0.9087rem + 0.1282vw, 1.0625rem); /* 15 → 17px */
     --btn-gap: clamp(0.5rem, 0.4712rem + 0.1282vw, 0.625rem); /* 8 → 10px */
     --btn-icon: clamp(1.125rem, 1.0817rem + 0.1923vw, 1.3125rem); /* 18 → 21px */
-    --btn-radius: var(--radius-xl);
     --btn-depth: 3px;
   }
   @media (hover: hover) {
@@ -233,7 +231,7 @@
     max-width: 100%;
     padding: 3px;
     border: 1px solid var(--color-line-soft);
-    border-radius: calc(var(--radius-lg) + 3px);
+    border-radius: 9999px;
     background-color: var(--color-sunken);
     box-shadow:
       inset 0 1px 2px rgba(0, 0, 0, 0.7),
@@ -259,7 +257,7 @@
     height: var(--tab-h);
     padding-inline: var(--tab-px);
     border: 1px solid transparent;
-    border-radius: var(--radius-lg);
+    border-radius: 9999px;
     background-color: transparent;
     color: var(--color-ink-3);
     font-family: var(--font-sans);

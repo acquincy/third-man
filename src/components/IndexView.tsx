@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { formatShortClubName } from '../lib/clubs';
 import { flagUrlFor } from '../lib/flags';
 import type { Debate } from '../lib/debates';
-import { buildStoryRail, inFormBoard } from '../lib/homeFeed';
+import { inFormBoard } from '../lib/homeFeed';
 import { getPlayers, leagueCountryOf } from '../services/playerRepository';
 import { ClubBadge, CREST } from './ClubBadge';
 import type { FilterMetadata, Player } from '../types/player';
@@ -22,7 +22,6 @@ import {
 import { ScatterPlot, type ScatterPresetId } from './ScatterPlot';
 import { CompIcon } from './CompIcon';
 import { SelectMenu, type SelectOption } from './SelectMenu';
-import { StoryRail } from './StoryRail';
 import { VsPicker } from './VsPicker';
 
 interface IndexViewProps {
@@ -33,7 +32,8 @@ interface IndexViewProps {
   onRemoveFromTray: (playerId: string) => void;
   onLaunchVs: () => void;
   /** The face-off the page leads with; null when the data cannot make one. */
-  debate: Debate | null;
+  /** The questions the lead panel turns through, the current one first. */
+  debates: Debate[];
   onOpenDebate: (playerA: Player, playerB: Player) => void;
   /** Straight to a head-to-head from a story card. */
   onCompare: (player: Player, opponent?: Player) => void;
@@ -58,7 +58,7 @@ export function IndexView({
   onToggleCompare,
   onRemoveFromTray,
   onLaunchVs,
-  debate,
+  debates,
   onOpenDebate,
   onCompare,
 }: IndexViewProps) {
@@ -139,7 +139,6 @@ export function IndexView({
 
   // Stories and form read the big five, whatever the leaderboards are filtered to
   const big5 = useMemo(() => getPlayers(), []);
-  const stories = useMemo(() => buildStoryRail(big5), [big5]);
   const formBoard = useMemo(() => inFormBoard(big5), [big5]);
 
   const isNarrowed = scope !== 'all' || league !== 'ALL' || squad !== 'ALL' || search.trim() !== '';
@@ -181,18 +180,14 @@ export function IndexView({
         </div>
       </header>
 
-      {debate && (
+      {debates.length > 0 && (
         <div className="home-debate min-w-0">
-          <DebateOfTheWeek debate={debate} onOpen={onOpenDebate} onOpenProfile={onOpenProfile} />
+          <DebateOfTheWeek debates={debates} onOpen={onOpenDebate} onOpenProfile={onOpenProfile} />
         </div>
       )}
 
       <div className="home-form min-w-0">
         <InFormBoard board={formBoard} onOpenProfile={onOpenProfile} />
-      </div>
-
-      <div className="home-stories min-w-0">
-        <StoryRail stories={stories} onOpenProfile={onOpenProfile} onCompare={onCompare} />
       </div>
 
       {/* Leaderboards: the scatter first, then the ranked boards, one tab each */}

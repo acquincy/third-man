@@ -125,3 +125,30 @@ export function currentDebate(
   }
   return fallbackDebate(players, roleScoreOf, now);
 }
+
+/**
+ * The questions the home page turns through: the current one first, then the other editorial
+ * face-offs the data can show, in the list's order. `players` are default views.
+ */
+export function debateRotation(
+  players: Player[],
+  roleScoreOf: (player: Player) => number | null,
+  now: Date = new Date(),
+  entries: DebateEntry[] = DEBATE_ENTRIES,
+  limit = 6
+): Debate[] {
+  const first = currentDebate(players, roleScoreOf, now, entries);
+  if (!first) return [];
+  const byId = new Map(players.map((p) => [p.fotmobId, p]));
+  const at = entries.findIndex((e) => e.id === first.id);
+  const rest: Debate[] = [];
+  for (let i = 1; i <= entries.length && rest.length < limit - 1; i++) {
+    const entry = entries[(Math.max(at, 0) + i) % entries.length];
+    if (entry.id === first.id || rest.some((d) => d.id === entry.id)) continue;
+    const a = byId.get(entry.a);
+    const b = byId.get(entry.b);
+    if (!a || !b || a.id === b.id || (a.roleGroup === 'GK') !== (b.roleGroup === 'GK')) continue;
+    rest.push({ id: entry.id, question: entry.question, fixture: null, playerA: a, playerB: b, curated: true });
+  }
+  return [first, ...rest];
+}

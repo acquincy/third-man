@@ -23,7 +23,7 @@
   @media (min-width: 64rem) {
     .site-header-row {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1fr) minmax(0, 30rem) minmax(0, 1fr);
       gap: 1.5rem;
     }
     .site-header-row > :first-child {
@@ -36,16 +36,36 @@
 
   /* ---- Desktop tabs ----------------------------------------------------- */
 
-  /* Bare tabs, spread along the bar: 8px apart at 1024px, 48px from 1664px. */
-  /* The site's tab bar: one sunken track, the current page a raised key in it. */
+  /* Three equal tabs in one pill-shaped track that fills the middle of the header. The current
+     page is not a key on the tab itself: it is one drop that flows from tab to tab. */
   .top-nav {
     display: flex;
     align-items: center;
     justify-content: center;
+    width: 100%;
+  }
+  .top-nav-track {
+    --track-pad: 4px;
+    position: relative;
+    display: flex;
+    gap: 0;
+    width: 100%;
+    padding: var(--track-pad);
+    overflow: visible;
   }
   .top-nav .tab {
-    --tab-px: clamp(1rem, 0.4rem + 0.9vw, 1.5rem);
-    min-width: 5.5rem;
+    --tab-h: 2.5rem;
+    position: relative;
+    z-index: 1;
+    flex: 1 1 0;
+    min-width: 0;
+    transition: color 220ms ease;
+  }
+  /* The drop draws the chosen state, so the tab under it stays bare. */
+  .top-nav .tab[aria-current='page'] {
+    background-color: transparent;
+    border-color: transparent;
+    box-shadow: none;
   }
   .top-nav .tab[aria-current='page'] > svg {
     color: var(--color-signal);
@@ -56,10 +76,73 @@
     height: 1.125rem;
   }
 
+  /* The drop: a raised pill whose two edges move at different speeds, so it stretches towards
+     the new tab and then gathers itself there. */
+  .top-nav-drop {
+    --slot: calc((100% - var(--track-pad) * 2) / var(--tab-count));
+    --lead: 300ms cubic-bezier(0.3, 0.9, 0.3, 1);
+    --trail: 560ms cubic-bezier(0.5, 0, 0.2, 1.25);
+    position: absolute;
+    top: var(--track-pad);
+    bottom: var(--track-pad);
+    left: calc(var(--track-pad) + var(--slot) * var(--tab-at));
+    right: calc(var(--track-pad) + var(--slot) * (var(--tab-count) - 1 - var(--tab-at)));
+    border: 1px solid var(--color-line-strong);
+    border-radius: 9999px;
+    background-color: var(--color-raised);
+    background-image: linear-gradient(
+      to bottom,
+      rgba(255, 255, 255, 0.07) 0,
+      transparent 55%
+    );
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.1),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.35),
+      0 2px 0 #050505,
+      0 6px 12px -6px rgba(0, 0, 0, 0.7),
+      0 0 18px -6px color-mix(in srgb, var(--color-signal) 45%, transparent);
+    transform-origin: center;
+  }
+  .top-nav-drop[data-dir='right'] {
+    transition: right var(--lead), left var(--trail);
+  }
+  .top-nav-drop[data-dir='left'] {
+    transition: left var(--lead), right var(--trail);
+  }
+  /* Two names for one wobble, so each move restarts it. */
+  .top-nav-drop[data-wobble='a'] {
+    animation: nav-drop-a 620ms cubic-bezier(0.3, 0.7, 0.3, 1);
+  }
+  .top-nav-drop[data-wobble='b'] {
+    animation: nav-drop-b 620ms cubic-bezier(0.3, 0.7, 0.3, 1);
+  }
+  @keyframes nav-drop-a {
+    30% {
+      transform: scaleY(0.8);
+    }
+    72% {
+      transform: scaleY(1.06);
+    }
+  }
+  @keyframes nav-drop-b {
+    30% {
+      transform: scaleY(0.8);
+    }
+    72% {
+      transform: scaleY(1.06);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .top-nav-drop,
+    .top-nav-drop[data-dir] {
+      transition: none;
+      animation: none;
+    }
+  }
+
   /* ---- Search trigger --------------------------------------------------- */
 
-  /* A square icon key on a phone; from 640px a field-shaped key with its
-     label on the left and the shortcut keycap on the right. */
+  /* A round icon key on a phone; from 640px a pill with one word beside the icon. */
   .search-trigger-label {
     flex: 1 1 auto;
     min-width: 0;

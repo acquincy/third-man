@@ -392,4 +392,54 @@
   .story-sample .story-figure > svg {
     color: var(--color-ink-4);
   }
+
+  /* ---- The lead question ------------------------------------------------ */
+
+  /* A new comparison rises into place as the last one leaves. */
+  .debate-turn {
+    animation: debate-turn 420ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  @keyframes debate-turn {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .debate-turn {
+      animation: none;
+    }
+  }
+
+  /* Where the question is in its turn: a row of pips, the current one a longer yellow pill. */
+  .debate-pips {
+    display: flex;
+    justify-content: center;
+    gap: 0.375rem;
+    margin-top: 1.25rem;
+  }
+  .debate-pip {
+    position: relative;
+    width: 0.5rem;
+    height: 0.5rem;
+    border: 0;
+    border-radius: 9999px;
+    background-color: var(--color-line-strong);
+    cursor: pointer;
+    transition: width 260ms cubic-bezier(0.2, 0.7, 0.2, 1), background-color 200ms ease;
+  }
+  /* A finger-sized target around the small pip. */
+  .debate-pip::after {
+    content: '';
+    position: absolute;
+    inset: -0.875rem -0.1875rem;
+  }
+  .debate-pip[aria-selected='true'] {
+    width: 1.5rem;
+    background-color: var(--color-signal);
+  }
+  .debate-pip:focus-visible {
+    outline: 2px solid var(--color-signal);
+    outline-offset: 3px;
+  }
 }

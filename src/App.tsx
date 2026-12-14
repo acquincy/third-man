@@ -9,7 +9,7 @@ import { ProfileView } from './components/ProfileView';
 import { TopNav } from './components/TopNav';
 import { VsView } from './components/VsView';
 import type { ExportCardPayload } from './lib/cardRenderer';
-import { currentDebate } from './lib/debates';
+import { currentDebate, debateRotation } from './lib/debates';
 import {
   buildPlayerLinkIndex,
   parsePlayerPath,
@@ -53,9 +53,6 @@ const TAB_PATH: Record<ActiveTab, string> = {
   vs: '/vs',
   styleguide: '/styleguide',
 };
-
-const IS_MAC =
-  typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/i.test(navigator.platform);
 
 function parseTabFromLocation(): {
   tab: ActiveTab;
@@ -361,8 +358,8 @@ export default function App() {
   }, [compareTray, allPlayers, selectTab]);
 
   // The face-off the home page leads with: editorial, or worked out from the data.
-  const debate = useMemo(
-    () => (allPlayers.length > 0 ? currentDebate(allPlayers, roleScoreOf) : null),
+  const debates = useMemo(
+    () => (allPlayers.length > 0 ? debateRotation(allPlayers, roleScoreOf) : []),
     [allPlayers]
   );
   const handleOpenDebate = useCallback(
@@ -413,16 +410,15 @@ export default function App() {
           {/* Desktop navigation; below lg the bottom dock takes over */}
           <TopNav activeTab={navTab} onSelectTab={handleNavSelect} className="hidden lg:flex" />
 
-          {/* Search: a square icon key on a phone, a field-shaped key from 640px up */}
+          {/* Search: a round icon key on a phone, a pill with one word from 640px up */}
           <button
             type="button"
             onClick={() => setSearchOpen(true)}
-            className="btn btn-secondary btn-icon search-trigger sm:w-[212px] md:w-[264px] sm:justify-start sm:pl-3.5 sm:pr-2.5"
+            className="btn btn-secondary btn-icon search-trigger sm:w-[168px] md:w-[200px] sm:justify-start sm:pl-4 sm:pr-4"
             aria-label="Search players"
           >
             <SearchIcon />
-            <span className="search-trigger-label hidden sm:inline">Search players</span>
-            <kbd className="kbd hidden md:inline-flex">{IS_MAC ? '⌘K' : 'Ctrl K'}</kbd>
+            <span className="search-trigger-label hidden sm:inline">Search</span>
           </button>
         </div>
       </header>
@@ -466,7 +462,7 @@ export default function App() {
                 onToggleCompare={handleToggleCompareTray}
                 onRemoveFromTray={handleRemoveFromTray}
                 onLaunchVs={handleLaunchVsFromTray}
-                debate={debate}
+                debates={debates}
                 onOpenDebate={handleOpenDebate}
                 onCompare={handleCompareFromProfile}
               />
