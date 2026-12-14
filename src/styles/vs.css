@@ -6,8 +6,8 @@
   /* A list of stat rows. `.vs-rows-compact` is the small version for the six card stats. */
   .vs-rows {
     --vs-fig-w: clamp(2.75rem, 2.4rem + 1.4vw, 3.75rem); /* 44 → 60px */
-    --vs-fig-fs: clamp(0.875rem, 0.8462rem + 0.1282vw, 1rem); /* 14 → 16px */
-    --vs-label-fs: 0.75rem;
+    --vs-fig-fs: var(--text-body);
+    --vs-label-fs: var(--text-meta);
     --vs-bar-h: 0.5rem;
     --vs-row-py: 0.5rem;
     --vs-row-gap: 0.375rem;
@@ -15,10 +15,15 @@
     padding: 0;
     list-style: none;
   }
+  /* Room for a step up once the figure column is wider than a phone's. */
+  @media (min-width: 40rem) {
+    .vs-rows {
+      --vs-fig-fs: var(--text-lead);
+    }
+  }
   .vs-rows-compact {
     --vs-fig-w: 1.75rem;
-    --vs-fig-fs: 0.8125rem;
-    --vs-label-fs: 0.6875rem;
+    --vs-fig-fs: var(--text-body);
     --vs-bar-h: 0.3125rem;
     --vs-row-py: 0.3125rem;
     --vs-row-gap: 0.1875rem;
@@ -47,7 +52,7 @@
   }
   .vs-row-note {
     font-weight: 400;
-    color: var(--color-ink-4);
+    color: var(--color-ink-3);
   }
 
   /* Figure, joined bar, figure. */
@@ -59,8 +64,10 @@
     margin-top: var(--vs-row-gap);
   }
 
-  /* The leader's figure is in ink, the other one muted: weight, not hue. */
+  /* The leader's figure is in ink, the other one muted: weight, not hue.
+     The two states are the .fig-quiet and .fig roles (foundation). */
   .vs-fig {
+    font-family: var(--font-sans);
     font-size: var(--vs-fig-fs);
     line-height: 1.2;
     font-weight: 400;
@@ -117,7 +124,8 @@
 
   /* ---- Groups of rows --------------------------------------------------- */
 
-  /* The heading of a stat group: its icon and name, centred like the row labels. */
+  /* The heading of a stat group: its icon and name, centred like the row labels.
+     Type comes from .section-kicker on the same element. */
   .vs-group-title {
     display: flex;
     align-items: center;
@@ -125,13 +133,6 @@
     gap: 0.4375rem;
     margin: 0;
     padding-bottom: 0.25rem;
-    font-family: var(--font-sans);
-    font-size: 0.6875rem;
-    line-height: 1rem;
-    font-weight: 600;
-    letter-spacing: 0.09em;
-    text-transform: uppercase;
-    color: var(--color-ink-3);
   }
   .vs-group-title > svg {
     flex-shrink: 0;
@@ -154,21 +155,86 @@
 
   /* Factual caveats under a comparison: present, never loud. */
   .vs-caveats {
-    font-size: 0.75rem;
+    font-size: var(--text-meta);
     line-height: 1.5;
-    color: var(--color-ink-4);
+    color: var(--color-ink-3);
   }
 
   /* ---- The player picker ------------------------------------------------ */
 
-  /* A picker button that already shows a player: the photo sits close to the edge. */
-  .vs-pick-btn {
-    max-width: 100%;
-    padding-inline-start: calc(var(--btn-px) * 0.45);
+  /* The row over the cards: each player's key at its own outer corner, the competition beside
+     the right one. */
+  .vs-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: clamp(0.75rem, 0.6rem + 0.6vw, 1.25rem);
+  }
+  .vs-top-end {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: clamp(0.25rem, 0.15rem + 0.4vw, 0.625rem);
+    min-width: 0;
   }
 
-  /* The empty place where the second card will go. */
+  /* The competition menu, quiet: the shared select trigger with the ghost finish at the small
+     size. The trigger's own height and type are utilities (SelectMenu), hence !important. */
+  .vs-scope {
+    min-width: 0;
+  }
+  .vs-scope .select-trigger {
+    --btn-h: clamp(1.875rem, 1.8173rem + 0.2564vw, 2.125rem); /* .btn-sm */
+    --btn-bg: transparent;
+    --btn-bg-hover: var(--color-raised);
+    --btn-fg: var(--color-ink-2);
+    --btn-border: transparent;
+    --btn-hi: rgba(255, 255, 255, 0);
+    --btn-lo: rgba(0, 0, 0, 0);
+    --btn-edge: rgba(0, 0, 0, 0);
+    --btn-drop: rgba(0, 0, 0, 0);
+    height: var(--btn-h) !important;
+    padding-inline: 0.5rem 0.375rem !important;
+    gap: 0.375rem !important;
+    font-size: var(--text-meta) !important;
+  }
+  .vs-scope .select-trigger > span:first-child {
+    color: var(--color-ink-3);
+  }
+  @media (hover: hover) {
+    .vs-scope .select-trigger:hover {
+      --btn-fg: var(--color-ink);
+      --btn-border: var(--color-line);
+    }
+  }
+  .vs-scope .select-trigger[aria-expanded='true'] {
+    --btn-bg: var(--color-raised);
+    --btn-fg: var(--color-ink);
+    --btn-border: var(--color-line);
+    transform: none;
+  }
+
+  /* A card in the face-off, with a 2px line in its player's bar colour underneath. */
+  .vs-card {
+    min-width: 0;
+  }
+  .vs-card::after {
+    content: '';
+    display: block;
+    width: clamp(2rem, 22%, 4rem);
+    height: 2px;
+    margin: clamp(0.5rem, 0.4rem + 0.4vw, 0.875rem) auto 0;
+    border-radius: 9999px;
+    background-color: var(--color-signal);
+  }
+  .vs-card[data-side='B']::after {
+    background-color: var(--color-rival);
+  }
+
+  /* The empty place where the second card will go. Its menu hangs from its right edge. */
   .vs-empty-slot {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;

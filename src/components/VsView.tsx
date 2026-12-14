@@ -16,6 +16,7 @@ import {
   scoreMatchup,
   sharedScopeKinds,
   viewForKind,
+  type SeasonCard,
 } from '../services/playerRepository';
 import type { Player, ScopeKind, StatMode } from '../types/player';
 import { InfoPopover } from './InfoPopover';
@@ -28,7 +29,6 @@ import {
   AddPlayerIcon,
   BoltIcon,
   CheckIcon,
-  ChevronDownIcon,
   ClaimIcon,
   ProgressIcon,
   SearchIcon,
@@ -122,6 +122,12 @@ interface TugRowData {
   ariaLabel?: string;
 }
 
+/**
+ * A figure as the page prints it: a true minus (U+2212) for a hyphen and an en dash for a missing
+ * value, whichever formatter the text came from.
+ */
+const figText = (text: string) => (text === '—' ? '–' : text.replace(/^-(?=[\d.])/, '−'));
+
 /** One stat: its name in the centre, each player's figure at their end of the joined bar. */
 function TugRow({ label, a, b, textA, textB, lead, note, icon: RowIcon, max, ariaLabel }: TugRowData) {
   return (
@@ -138,11 +144,11 @@ function TugRow({ label, a, b, textA, textB, lead, note, icon: RowIcon, max, ari
       </div>
       <div className="vs-row-line">
         <span className="vs-fig" data-lead={lead === 'A'}>
-          {textA}
+          {figText(textA)}
         </span>
         <TugBar a={a} b={b} lead={lead} max={max} />
         <span className="vs-fig vs-fig-b" data-lead={lead === 'B'}>
-          {textB}
+          {figText(textB)}
         </span>
       </div>
     </li>
@@ -212,6 +218,30 @@ function basicTug(
     : null;
 }
 
+/**
+ * The view a card is built from. The raw all-competitions view has no ranking pool, so its card
+ * would have no face stats, skills or tier: use League + Champions League, else the league.
+ */
+function rankedViewOf(player: Player): Player {
+  if (player.comp !== 'all') return player;
+  return viewForKind(player, 'all') ?? viewForKind(player, 'league') ?? player;
+}
+
+/** One card: the full face at every width; it turns over from 640px, where the back is readable. */
+function VsCard({ card, which, animate = false }: { card: SeasonCard; which: 'A' | 'B'; animate?: boolean }) {
+  const from = which === 'A' ? 'left' : 'right';
+  return (
+    <div className="vs-card" data-side={which}>
+      <div className="sm:hidden">
+        <PlayerCard card={card} animate={animate} from={from} />
+      </div>
+      <div className="hidden sm:block">
+        <PlayerCard card={card} flippable animate={animate} from={from} />
+      </div>
+    </div>
+  );
+}
+
 function VsMatchupView({
   allPlayers,
   playerA,
@@ -221,7 +251,6 @@ function VsMatchupView({
   onSelectScope,
   onSelectPlayerA,
   onSelectPlayerB,
-  onOpenProfile,
   onExportCard,
 }: VsMatchupProps) {
   // All competitions is league and Champions League combined, which carries every stat. A player
@@ -234,8 +263,9 @@ function VsMatchupView({
   // The score and verdict are not shown on the page; the share card and the caveats still read them.
   const { result, pool } = useMemo(() => scoreMatchup(playerA, playerB), [playerA, playerB]);
   const { score, verdict } = result;
-  const cardA = useMemo(() => cardFor(playerA), [playerA]);
-  const cardB = useMemo(() => cardFor(playerB), [playerB]);
+  // The cards (drawn, listed under Card stats and sent to the share image) come from a ranked view.
+  const cardA = useMemo(() => cardFor(rankedViewOf(playerA)), [playerA]);
+  const cardB = useMemo(() => cardFor(rankedViewOf(playerB)), [playerB]);
 
   // A round neither player has a number for (FotMob publishes fewer Champions League stats,
   // or a sample is too small) is left out.
@@ -366,42 +396,15 @@ function VsMatchupView({
     },
   ];
 
-  const side = (player: Player, card: typeof cardA, which: 'A' | 'B') => (
-    <div className="min-w-0">
-      <div className={`mb-2.5 flex ${which === 'B' ? 'justify-end' : ''}`}>
-        <PlayerCombobox
-          ariaLabel={which === 'A' ? 'Select first player' : 'Select second player'}
-          selected={player}
-          players={compatiblePool}
-          allPlayers={allPlayers}
-          isGKMatchup={isGKMatchup}
-          onSelect={which === 'A' ? onSelectPlayerA : onSelectPlayerB}
-          align={which === 'A' ? 'left' : 'right'}
-        />
-      </div>
-      {/* Tiles on a phone, where two full cards do not fit side by side */}
-      <div className="sm:hidden">
-        <PlayerCard card={card} density="tile" animate from={which === 'A' ? 'left' : 'right'} />
-      </div>
-      <div className="hidden sm:block">
-        <PlayerCard card={card} flippable animate from={which === 'A' ? 'left' : 'right'} />
-      </div>
-      <div className={`mt-2 flex ${which === 'B' ? 'justify-end' : ''}`}>
-        <button
-          type="button"
-          onClick={() => onOpenProfile(player)}
-          aria-label={`Open ${player.name}'s profile`}
-          title={`Open ${player.name}'s profile`}
-          className={`btn btn-ghost btn-sm max-w-full ${which === 'B' ? 'flex-row-reverse' : ''}`}
-        >
-          <span
-            aria-hidden="true"
-            className={`size-2.5 shrink-0 rounded-full ${which === 'A' ? 'bg-signal' : 'bg-rival'}`}
-          />
-          <span className="truncate">{player.lastName}</span>
-        </button>
-      </div>
-    </div>
+  const picker = (player: Player, which: 'A' | 'B') => (
+    <PlayerCombobox
+      selected={player}
+      players={compatiblePool}
+      allPlayers={allPlayers}
+      isGKMatchup={isGKMatchup}
+      onSelect={which === 'A' ? onSelectPlayerA : onSelectPlayerB}
+      align={which === 'A' ? 'left' : 'right'}
+    />
   );
 
   const sections = scored ? groupedSections : basicSections;
@@ -435,27 +438,32 @@ function VsMatchupView({
     <section aria-label="VS Head-to-Head Comparison" className="space-y-4 sm:space-y-6 min-w-0">
       {/* The face-off: two season cards and the VS mark between them */}
       <div className="panel p-4 sm:p-6 lg:p-8 min-w-0">
-        <div className="grid grid-cols-2 lg:grid-cols-[minmax(0,300px)_minmax(0,1fr)_minmax(0,300px)] gap-x-4 sm:gap-x-6 lg:gap-x-8 gap-y-6 items-start lg:items-center">
-          {side(playerA, cardA, 'A')}
+        {/* Each player's key over their card; the competition, quiet, beside the right one */}
+        <div className="vs-top">
+          {picker(playerA, 'A')}
+          <div className="vs-top-end">
+            <SelectMenu
+              ariaLabel="Competition"
+              value={scope}
+              onChange={onSelectScope}
+              options={scopeOptions}
+              align="end"
+              className="vs-scope"
+            />
+            {picker(playerB, 'B')}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 lg:grid-cols-[minmax(0,300px)_minmax(0,1fr)_minmax(0,300px)] gap-x-4 sm:gap-x-6 lg:gap-x-8 gap-y-5 sm:gap-y-6 items-start lg:items-center">
+          <VsCard card={cardA} which="A" animate />
 
           {/* Under the cards on small screens, between them on wide ones */}
           <div className="order-last lg:order-none col-span-2 lg:col-span-1 min-w-0 text-center">
             <div className="flex justify-center">
-              <SelectMenu
-                ariaLabel="Competition"
-                value={scope}
-                onChange={onSelectScope}
-                options={scopeOptions}
-                align="center"
-                className="w-auto"
-              />
+              <VsEmblemIcon className="vs-beacon text-signal w-[clamp(6rem,17vw,11rem)] h-auto" />
             </div>
 
-            <div className="mt-6 flex justify-center">
-              <VsEmblemIcon className="vs-beacon text-signal w-[clamp(7rem,17vw,11rem)] h-auto" />
-            </div>
-
-            <div className="mt-6 flex items-center justify-center gap-2">
+            <div className="mt-4 sm:mt-6 flex items-center justify-center gap-2">
               {scored && (
                 <button
                   type="button"
@@ -472,7 +480,7 @@ function VsMatchupView({
             </div>
           </div>
 
-          {side(playerB, cardB, 'B')}
+          <VsCard card={cardB} which="B" animate />
         </div>
 
         {isGKMatchup && (
@@ -487,6 +495,7 @@ function VsMatchupView({
             <h2 className="section-title section-title-sm">Card stats</h2>
             <InfoPopover title="Card stats" align="right">
               <p>The six numbers printed on each card, 0 to 99, ranked among {cardA.facePeerLabel}.</p>
+              {scope === 'all' && <p>Card figures are from League + Champions League.</p>}
             </InfoPopover>
           </header>
           <ul className="vs-rows vs-rows-compact vs-card-stats">
@@ -540,7 +549,7 @@ function VsMatchupView({
             const SectionIcon = SECTION_ICONS[sec.id];
             return (
               <div key={sec.id} className="py-3.5 first:pt-4 last:pb-0">
-                <h3 className="vs-group-title">
+                <h3 className="section-kicker vs-group-title">
                   {SectionIcon && <SectionIcon size={14} />}
                   {sec.title}
                 </h3>
@@ -602,7 +611,6 @@ export function VsView(props: VsViewProps) {
         playerA={props.playerA}
         onSelectPlayerA={props.onSelectPlayerA}
         onSelectPlayerB={props.onSelectPlayerB}
-        onOpenProfile={props.onOpenProfile}
       />
     );
   }
@@ -619,13 +627,11 @@ function VsOpponentPicker({
   playerA,
   onSelectPlayerA,
   onSelectPlayerB,
-  onOpenProfile,
 }: {
   allPlayers: Player[];
   playerA: Player;
   onSelectPlayerA: (player: Player) => void;
   onSelectPlayerB: (player: Player) => void;
-  onOpenProfile: (player: Player) => void;
 }) {
   const isGK = playerA.roleGroup === 'GK';
   const compatiblePool = useMemo(
@@ -636,62 +642,38 @@ function VsOpponentPicker({
     () => compatiblePool.filter((p) => p.id !== playerA.id),
     [compatiblePool, playerA.id]
   );
-  const cardA = useMemo(() => cardFor(playerA), [playerA]);
+  const cardA = useMemo(() => cardFor(rankedViewOf(playerA)), [playerA]);
 
   return (
     <section aria-label="VS Head-to-Head Comparison" className="space-y-6 min-w-0">
       {/* A's card is on the table; B's place is an empty card */}
       <div className="panel p-4 sm:p-6 lg:p-8 min-w-0">
-        <div className="grid grid-cols-2 gap-x-4 sm:gap-x-10 max-w-[680px] mx-auto items-start">
-          <div className="min-w-0">
-            <div className="mb-2.5 flex">
+        <div className="max-w-[680px] mx-auto">
+          <div className="vs-top">
+            <PlayerCombobox
+              selected={playerA}
+              players={compatiblePool}
+              allPlayers={allPlayers}
+              isGKMatchup={isGK}
+              onSelect={onSelectPlayerA}
+              align="left"
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-x-4 sm:gap-x-10 items-start">
+            <VsCard card={cardA} which="A" />
+
+            {/* The picker's menu hangs from the slot's right edge, so it stays on a phone's screen */}
+            <div className="vs-empty-slot">
+              <p className="font-editorial text-figure sm:text-name text-ink-3 leading-none">Opponent</p>
               <PlayerCombobox
-                ariaLabel="Select first player"
-                selected={playerA}
-                players={compatiblePool}
+                selected={null}
+                players={opponentPool}
                 allPlayers={allPlayers}
                 isGKMatchup={isGK}
-                onSelect={onSelectPlayerA}
-                align="left"
+                onSelect={onSelectPlayerB}
+                align="right"
+                anchor="slot"
               />
-            </div>
-            <div className="sm:hidden">
-              <PlayerCard card={cardA} density="tile" />
-            </div>
-            <div className="hidden sm:block">
-              <PlayerCard card={cardA} flippable />
-            </div>
-            <div className="mt-2 flex">
-              <button
-                type="button"
-                onClick={() => onOpenProfile(playerA)}
-                aria-label={`Open ${playerA.name}'s profile`}
-                title={`Open ${playerA.name}'s profile`}
-                className="btn btn-ghost btn-sm max-w-full"
-              >
-                <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full bg-signal" />
-                <span className="truncate">{playerA.lastName}</span>
-              </button>
-            </div>
-          </div>
-
-          <div className="min-w-0">
-            {/* Keeps the empty card level with A's, whose picker button sits above it */}
-            <div className="btn btn-sm invisible mb-2.5" aria-hidden="true" />
-            <div className="vs-empty-slot">
-              <p className="font-editorial text-figure sm:text-name text-ink-4 leading-none">Opponent</p>
-              <div className="w-full max-w-[220px]">
-                <PlayerCombobox
-                  ariaLabel="Select second player"
-                  selected={null}
-                  placeholder="Select player"
-                  players={opponentPool}
-                  allPlayers={allPlayers}
-                  isGKMatchup={isGK}
-                  onSelect={onSelectPlayerB}
-                  align="right"
-                />
-              </div>
             </div>
           </div>
         </div>
@@ -705,30 +687,34 @@ function VsOpponentPicker({
 }
 
 interface PlayerComboboxProps {
-  ariaLabel: string;
+  /** The player in this place; null for the empty opponent slot. */
   selected: Player | null;
   players: Player[];
   allPlayers: Player[];
   isGKMatchup: boolean;
   onSelect: (player: Player) => void;
+  /** Which edge the menu hangs from. */
   align: 'left' | 'right';
-  placeholder?: string;
+  /** 'slot': the menu hangs from the nearest positioned ancestor instead of the key itself. */
+  anchor?: 'key' | 'slot';
 }
 
+/** The key over a card: a player with a plus. It opens the list of players for that place. */
 function PlayerCombobox({
-  ariaLabel,
   selected,
   players,
   allPlayers,
   isGKMatchup,
   onSelect,
   align,
-  placeholder = 'Select player',
+  anchor = 'key',
 }: PlayerComboboxProps) {
+  const label = selected ? `Change player: ${selected.name}` : 'Add an opponent';
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -779,22 +765,32 @@ function PlayerCombobox({
   }, [allPlayers, trimmedQuery, isGKMatchup]);
 
   return (
-    <div ref={containerRef} className="relative min-w-0">
+    <div
+      ref={containerRef}
+      className={anchor === 'key' ? 'relative shrink-0' : 'shrink-0'}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && open) {
+          e.stopPropagation();
+          setOpen(false);
+          triggerRef.current?.focus();
+        }
+      }}
+    >
       <button
+        ref={triggerRef}
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className={`btn btn-secondary btn-sm ${selected ? 'vs-pick-btn' : 'w-full'}`}
+        className={`btn btn-secondary btn-icon ${selected ? '' : 'btn-lg'}`}
         aria-expanded={open}
-        aria-label={ariaLabel}
+        aria-label={label}
+        title={label}
       >
-        {selected ? <PlayerAvatar player={selected} size={20} /> : <AddPlayerIcon />}
-        <span className="flex-1 truncate min-w-0 text-left">{selected ? 'Change player' : placeholder}</span>
-        <ChevronDownIcon className={`text-ink-3 transition-transform duration-150 ${open ? 'rotate-180' : ''}`} />
+        <AddPlayerIcon />
       </button>
 
       {open && (
         <div
-          className={`absolute z-40 mt-1.5 w-[min(300px,calc(100vw-4rem))] sm:w-full sm:min-w-[300px] panel-raised overflow-hidden text-left pt-2 ${
+          className={`absolute z-40 mt-1.5 w-[min(300px,calc(100vw-4rem))] panel-raised overflow-hidden text-left pt-2 ${
             align === 'right' ? 'right-0' : 'left-0'
           }`}
         >
@@ -830,8 +826,8 @@ function PlayerCombobox({
                   >
                     <PlayerAvatar player={p} size={28} />
                     <span className="min-w-0 flex-1">
-                      <span className="block text-body text-ink truncate">{p.name}</span>
-                      <span className="block text-meta text-ink-4 truncate">
+                      <span className="block text-body font-semibold text-ink truncate">{p.name}</span>
+                      <span className="block text-meta text-ink-3 truncate">
                         {formatShortClubName(p.squad)} · {p.roleGroup}
                       </span>
                     </span>
@@ -841,7 +837,7 @@ function PlayerCombobox({
                   </button>
                 ))}
                 {hiddenGKMatch && (
-                  <div className="mt-1 px-4 py-2 text-meta text-ink-4 border-t border-line">
+                  <div className="mt-1 px-4 py-2 text-meta text-ink-3 border-t border-line">
                     Goalkeepers are compared only with goalkeepers
                   </div>
                 )}
