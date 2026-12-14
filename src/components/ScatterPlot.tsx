@@ -3,7 +3,7 @@ import { formatShortClubName } from '../lib/clubs';
 import { GROUP_NAME, metricValue } from '../lib/metrics';
 import { metric, npGoals, npShots, npxg, per90, type PosGroup, type StatLine } from '../lib/stats';
 import type { Player } from '../types/player';
-import { PlayerAvatar } from './PlayerAvatar';
+import { PlayerPreview } from './PlayerPreview';
 import {
   AerialIcon,
   ArrowRightIcon,
@@ -20,7 +20,6 @@ import {
   SparkIcon,
   TackleIcon,
   TargetIcon,
-  VsEmblemIcon,
   WallIcon,
   rowIcons,
   type IconComponent,
@@ -821,12 +820,12 @@ export function ScatterPlot({
 
   const tooltipStyle = useMemo(() => {
     if (!hoveredPoint) return null;
-    const tooltipW = 228;
+    const tooltipW = 356;
     const preferLeft = hoveredPoint.cx > size.width - tooltipW - 24;
     const left = preferLeft
       ? Math.max(8, hoveredPoint.cx - tooltipW - 14)
       : Math.min(size.width - tooltipW - 8, hoveredPoint.cx + 14);
-    const top = Math.max(8, Math.min(size.height - 140, hoveredPoint.cy - 28));
+    const top = Math.max(8, Math.min(size.height - 248, hoveredPoint.cy - 28));
     return { left, top };
   }, [hoveredPoint, size.width, size.height]);
 
@@ -1154,55 +1153,21 @@ export function ScatterPlot({
           <div
             role="status"
             style={{ left: tooltipStyle.left, top: tooltipStyle.top }}
-            className="chart-tip hidden sm:block pointer-events-none absolute z-30 w-56"
+            className="chart-tip chart-tip-preview hidden sm:block pointer-events-none absolute z-30"
           >
-            <div className="flex items-center gap-2.5">
-              <PlayerAvatar player={hoveredPoint.player} size={40} ringColor={hoveredPoint.color} />
-              <div className="min-w-0 flex-1 pr-9">
-                <div className="text-body font-semibold text-ink truncate">
-                  {hoveredPoint.player.name}
-                </div>
-                <div className="text-meta text-ink-3 truncate">
-                  {formatShortClubName(hoveredPoint.player.squad)} · {hoveredPoint.player.roleGroup}
-                </div>
-              </div>
-            </div>
-
-            {(() => {
-              const third = config.thirdStat(hoveredPoint.player);
-              return (
-                <div className="mt-2 pt-2 border-t border-line grid grid-cols-3 gap-2 text-meta">
-                  <div>
-                    <div className="text-ink-3">{config.xShort}</div>
-                    <div className="fig">
-                      {formatStatVal(hoveredPoint.rawX, false, config.xDecimals)}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-ink-3">{config.yShort}</div>
-                    <div className="fig">
-                      {formatStatVal(hoveredPoint.rawY, config.yIsPercent, config.yDecimals)}
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <div className="text-ink-3">{third.label}</div>
-                    <div className="fig-quiet">{third.value}</div>
-                  </div>
-                </div>
-              );
-            })()}
-
-            {/* The VS mark: filled when the player is already in the VS picker */}
-            <span
-              aria-hidden="true"
-              className={`absolute top-2 right-2 inline-flex items-center justify-center h-6 px-1 rounded-md border ${
-                hoveredPoint.isSelected
-                  ? 'bg-signal border-signal text-signal-ink'
-                  : 'bg-surface border-line-strong text-signal'
-              }`}
-            >
-              <VsEmblemIcon width={24} height={14} />
-            </span>
+            <PlayerPreview
+              player={hoveredPoint.player}
+              stats={[
+                { label: config.xShort, value: formatStatVal(hoveredPoint.rawX, false, config.xDecimals), icon: XIcon },
+                {
+                  label: config.yShort,
+                  value: formatStatVal(hoveredPoint.rawY, config.yIsPercent, config.yDecimals),
+                  icon: YIcon,
+                },
+                config.thirdStat(hoveredPoint.player),
+                { label: 'Games', value: whole(hoveredPoint.player.matchesPlayed) },
+              ]}
+            />
           </div>
         )}
       </div>

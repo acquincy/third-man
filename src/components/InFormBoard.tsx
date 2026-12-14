@@ -7,6 +7,7 @@ import { ClubBadge, CREST } from './ClubBadge';
 import { ArrowRightIcon, BallIcon, CrosshairIcon, FlameIcon, TrendDownIcon, TrendUpIcon, statIcons, type IconComponent } from './icons';
 import { InfoPopover } from './InfoPopover';
 import { PlayerAvatar } from './PlayerAvatar';
+import { PlayerPreview } from './PlayerPreview';
 
 interface InFormBoardProps {
   board: InFormBoardData;
@@ -70,43 +71,7 @@ function useCardPosition(anchor: HTMLElement | null, x: number | null) {
   return { cardRef, pos };
 }
 
-function Stat({ icon: StatIcon, label, value }: { icon: IconComponent; label: string; value: string }) {
-  return (
-    <div className="inform-stat">
-      <dt>
-        <StatIcon size={13} />
-        {label}
-      </dt>
-      <dd className="fig">{value}</dd>
-    </div>
-  );
-}
-
-const WINDOW_COLS: Array<{ label: string; icon: IconComponent }> = [
-  { label: 'Games', icon: statIcons.games },
-  { label: 'Minutes', icon: statIcons.minutes },
-  { label: 'Goals', icon: statIcons.goals },
-  { label: 'Assists', icon: statIcons.assists },
-  { label: 'Average rating', icon: statIcons.rating },
-  { label: 'Goals and assists per 90', icon: statIcons.form },
-];
-
-function WindowRow({ label, line, tone }: { label: string; line: FormWindowLine; tone: 'now' | 'before' }) {
-  const per90 = line.minutes > 0 ? rate(((line.goals + line.assists) / line.minutes) * 90) : '–';
-  return (
-    <tr className={tone === 'now' ? 'inform-window-now' : undefined}>
-      <th scope="row">{label}</th>
-      <td>{line.matches}</td>
-      <td>{whole(line.minutes)}</td>
-      <td>{line.goals}</td>
-      <td>{line.assists}</td>
-      <td>{decimal(line.rating, 2)}</td>
-      <td>{per90}</td>
-    </tr>
-  );
-}
-
-/** The hover card: the player's season in their default competition, then the form windows. */
+/** The hover card: the player's season card, and their figures in the form window. */
 function FormCard({
   id,
   leader,
@@ -124,12 +89,11 @@ function FormCard({
   active: ActiveCard;
   onOpenProfile: (player: Player) => void;
 }) {
-  const { player, prev, change } = leader;
+  const { player, change } = leader;
   const flat = change !== null && isFlat(change);
   const rise = change !== null && !flat && change > 0;
   const dip = change !== null && !flat && change < 0;
   const { cardRef, pos } = useCardPosition(anchor, active.x);
-  const line = player.line;
 
   const style: CSSProperties = pos ? { left: pos.left, top: pos.top } : { left: 0, top: 0, visibility: 'hidden' };
 
@@ -143,72 +107,33 @@ function FormCard({
       className={`inform-card panel-raised ${active.touch ? 'inform-card-touch' : ''}`}
       style={style}
     >
-      <div className="inform-card-head">
-        <PlayerAvatar player={player} size={36} />
-        <div className="min-w-0">
-          <p className="inform-card-name">{player.name}</p>
-          <p className="inform-card-meta">
-            <ClubBadge squad={player.squad} size={CREST.inline} />
-            <span className="truncate">{formatShortClubName(player.squad)}</span>
-            {player.pos?.label && <span className="shrink-0">· {player.pos.label}</span>}
-          </p>
-        </div>
-      </div>
-
-      {line && (
-        <>
-          <p className="section-kicker inform-card-label">Season · {player.compLabel}</p>
-          <dl className="inform-stats">
-            <Stat icon={statIcons.games} label="Games" value={whole(line.apps)} />
-            <Stat icon={statIcons.minutes} label="Minutes" value={whole(line.minutes)} />
-            <Stat icon={statIcons.goals} label="Goals" value={whole(line.goals)} />
-            <Stat icon={statIcons.assists} label="Assists" value={whole(line.assists)} />
-            {line.xg !== null && <Stat icon={CrosshairIcon} label="xG" value={decimal(line.xg)} />}
-            {line.xa !== null && <Stat icon={statIcons.creation} label="xA" value={decimal(line.xa)} />}
-            {line.shots !== null && <Stat icon={statIcons.shots} label="Shots" value={whole(line.shots)} />}
-            {line.rating !== null && <Stat icon={statIcons.rating} label="Rating" value={decimal(line.rating, 2)} />}
-          </dl>
-        </>
-      )}
-
-      <p className="section-kicker inform-card-label">Form · club matches</p>
-      <table className="inform-window">
-        <thead>
-          <tr>
-            <td />
-            {WINDOW_COLS.map(({ label, icon: ColIcon }) => (
-              <th key={label} scope="col">
-                <ColIcon size={13} title={label} />
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          <WindowRow label={windowLabel} line={leader} tone="now" />
-          {prev && <WindowRow label={beforeLabel} line={prev} tone="before" />}
-        </tbody>
-        {change !== null && (
-          <tfoot>
-            <tr>
-              <th scope="row" colSpan={5}>
-                Change per 90
-              </th>
-              <td colSpan={2} className={rise ? 'inform-window-rise' : undefined}>
-                {rise && <TrendUpIcon size={13} />}
-                {dip && <TrendDownIcon size={13} />}
-                {flat ? '0.00' : signed(change)}
-              </td>
-            </tr>
-          </tfoot>
+      <PlayerPreview
+        player={player}
+        stats={[
+          { label: 'Goals', value: whole(leader.goals), icon: statIcons.goals },
+          { label: 'Assists', value: whole(leader.assists), icon: statIcons.assists },
+          { label: 'Minutes', value: whole(leader.minutes), icon: statIcons.minutes },
+          { label: 'Rating', value: decimal(leader.rating, 2), icon: statIcons.rating },
+          { label: 'G+A / 90', value: rate(leader.per90), icon: statIcons.form, tone: 'lead' },
+          ...(change !== null
+            ? [
+                {
+                  label: 'Change',
+                  value: flat ? '0.00' : signed(change),
+                  icon: dip ? TrendDownIcon : TrendUpIcon,
+                  tone: rise ? ('up' as const) : dip ? ('down' as const) : undefined,
+                },
+              ]
+            : []),
+        ]}
+      >
+        {active.touch && (
+          <button type="button" className="btn btn-secondary btn-sm inform-card-open" onClick={() => onOpenProfile(player)}>
+            Profile
+            <ArrowRightIcon />
+          </button>
         )}
-      </table>
-
-      {active.touch && (
-        <button type="button" className="btn btn-secondary btn-sm inform-card-open" onClick={() => onOpenProfile(player)}>
-          Profile
-          <ArrowRightIcon />
-        </button>
-      )}
+      </PlayerPreview>
     </div>,
     document.body
   );

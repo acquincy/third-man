@@ -17,6 +17,7 @@ import {
 } from './icons';
 import { InfoPopover } from './InfoPopover';
 import { PlayerAvatar } from './PlayerAvatar';
+import { PlayerPreview } from './PlayerPreview';
 
 export type RaceChartId = 'npg' | 'xa' | 'npxg' | 'prevented' | 'winners' | 'u21' | 'ga';
 export type HomeChartTab = RaceChartId | 'scatter';
@@ -486,28 +487,12 @@ export function RaceChart({ chart, players, onOpenProfile, loading = false }: Ra
         <div
           aria-hidden="true"
           style={{
-            left: hover.x > window.innerWidth - 260 ? hover.x - 238 : hover.x + 14,
-            top: Math.max(8, Math.min(window.innerHeight - 130, hover.y + 14)),
+            left: hover.x > window.innerWidth - 380 ? hover.x - 366 : hover.x + 14,
+            top: Math.max(8, Math.min(window.innerHeight - 252, hover.y + 14)),
           }}
-          className="chart-tip pointer-events-none fixed z-50 w-56"
+          className="chart-tip chart-tip-preview pointer-events-none fixed z-50"
         >
-          <div className="flex items-center gap-2.5">
-            <PlayerAvatar player={hoveredRow.player} size={40} />
-            <div className="min-w-0 flex-1">
-              <div className="text-body font-semibold text-ink truncate">{hoveredRow.player.name}</div>
-              <div className="text-meta text-ink-3 truncate">
-                {formatShortClubName(hoveredRow.player.squad)} · {hoveredRow.player.roleGroup}
-              </div>
-            </div>
-          </div>
-          <div className="mt-2 pt-2 border-t border-line grid grid-cols-3 gap-2 text-meta">
-            {hoveredRow.stats.map((stat, i) => (
-              <div key={stat.label} className={i === 2 ? 'text-right' : undefined}>
-                <div className="text-ink-3">{stat.label}</div>
-                <div className={i === 2 ? 'fig-quiet' : 'fig'}>{stat.value}</div>
-              </div>
-            ))}
-          </div>
+          <PlayerPreview player={hoveredRow.player} stats={hoveredRow.stats} />
         </div>
       )}
     </div>
