@@ -22,14 +22,15 @@ function TabIcon({ id, active }: { id: NavTabId; active: boolean }) {
 }
 
 /**
- * The main navigation on a desktop (1024px and up): named tabs in the header, between the brand
+ * The main navigation on a desktop (1024px and up): named tabs in one sunken track in the header, between the brand
  * mark and the search. Below that the bottom dock does the same job; the two are never shown
  * together (the caller hides this one with `hidden lg:flex`).
  */
 export function TopNav({ activeTab, onSelectTab, className = '' }: TopNavProps) {
   return (
     <nav aria-label="Primary navigation" className={`top-nav ${className}`}>
-      {TABS.map((tab) => {
+      <div className="tabs">
+        {TABS.map((tab) => {
         const isActive = activeTab === tab.id;
         return (
           <button
@@ -48,7 +49,8 @@ export function TopNav({ activeTab, onSelectTab, className = '' }: TopNavProps) 
             <span className={tab.id === 'vs' ? 'sr-only' : undefined}>{tab.label}</span>
           </button>
         );
-      })}
+        })}
+      </div>
     </nav>
   );
 }

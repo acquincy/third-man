@@ -37,14 +37,15 @@
   /* ---- Desktop tabs ----------------------------------------------------- */
 
   /* Bare tabs, spread along the bar: 8px apart at 1024px, 48px from 1664px. */
+  /* The site's tab bar: one sunken track, the current page a raised key in it. */
   .top-nav {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: clamp(0.5rem, -3.5rem + 6.25vw, 3rem);
   }
   .top-nav .tab {
-    --tab-px: clamp(0.875rem, 0.4rem + 0.75vw, 1.25rem);
+    --tab-px: clamp(1rem, 0.4rem + 0.9vw, 1.5rem);
+    min-width: 5.5rem;
   }
   .top-nav .tab[aria-current='page'] > svg {
     color: var(--color-signal);
@@ -52,7 +53,7 @@
   /* The VS emblem is a wide lockup, not a square glyph. */
   .top-nav .tab > svg.nav-vs-mark {
     width: auto;
-    height: 1rem;
+    height: 1.125rem;
   }
 
   /* ---- Search trigger --------------------------------------------------- */
