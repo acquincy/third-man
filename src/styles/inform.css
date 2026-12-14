@@ -124,11 +124,10 @@
     border-radius: 0.5rem;
   }
 
-  /* The bar: a raised, matte key. Leader in signal yellow; each row after it a step warmer
-     and a step darker, down to a burnt orange. */
+  /* The bar: a raised, matte key in form green. Leader in the brightest green; each row after
+     it a step deeper. */
   .inform-bar {
-    --bar-hue: color-mix(in oklab, var(--color-signal), var(--color-hot) calc(var(--step, 0) * 100%));
-    --bar: color-mix(in oklab, var(--bar-hue), var(--color-scrim) calc(var(--step, 0) * 16%));
+    --bar: color-mix(in oklab, var(--color-rise), var(--color-scrim) calc(var(--step, 0) * 30%));
     position: absolute;
     top: var(--inform-bar-gap);
     bottom: var(--inform-bar-gap);
