@@ -45,7 +45,7 @@ import { buildClaim } from '../lib/poster';
 import { ClubBadge } from './ClubBadge';
 import { FormStrip } from './FormStrip';
 import { InfoPopover } from './InfoPopover';
-import { PercentileBar, ordinal } from './PercentileBar';
+import { PercentileBar } from './PercentileBar';
 import { PlayerCard } from './PlayerCard';
 import { RadarPlot, type RadarAxisPoint } from './RadarPlot';
 import { CompIcon } from './CompIcon';
@@ -141,16 +141,13 @@ const SECTION_ICON: Record<string, IconComponent> = {
   distribution: statIcons.passing,
 };
 
-/** One ranked stat as a row: name, value, bar from the halfway line, percentile. */
+/** One ranked stat as a row: name, value, and a bar from the halfway line. */
 function StandingRow({ stat }: { stat: CardStat }) {
   return (
-    <li className="py-2">
+    <li className="pt-2.5 pb-3.5 first:pt-1 last:pb-1">
       <div className="flex items-baseline justify-between gap-3 text-body tabular-nums">
         <span className="min-w-0 truncate text-ink-2">{stat.label}</span>
-        <span className="shrink-0 text-ink-3">
-          {stat.value}
-          <span className="ml-2 pf-fig">{stat.pct !== null ? ordinal(stat.pct) : '–'}</span>
-        </span>
+        <span className="shrink-0 pf-fig">{stat.value}</span>
       </div>
       <PercentileBar pct={stat.pct} className="mt-2" />
     </li>
