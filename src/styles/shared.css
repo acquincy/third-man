@@ -1,0 +1,1 @@
+/* Shared components used on more than one page (dropdowns, modals, search, share dialog). Write rules inside @layer components { } so utilities still win; see docs/design-system.md. */

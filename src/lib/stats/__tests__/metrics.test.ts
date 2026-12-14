@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { HEADLINE_BY_GROUP, METRICS_BY_ID, RADAR_BY_GROUP, ROUNDS_BY_GROUP, metric } from '../catalog';
-import { attemptsFrom, npShots, npxg, npxgIsEstimated, per90, PENALTY_XG, rateWithMin } from '../derived';
+import {
+  attemptsFrom,
+  finishingPerShot,
+  npShots,
+  npxg,
+  npxgIsEstimated,
+  per90,
+  PENALTY_XG,
+  rateWithMin,
+  shotConversion,
+  shotsOnTargetPct,
+} from '../derived';
 import { possessionFactor, possessionShare, weightedPossession } from '../possession';
 import { POS_GROUPS } from '../types';
 import { makePlayer } from './helpers';
@@ -29,6 +40,29 @@ describe('derived numbers', () => {
     expect(attemptsFrom(0, 0)).toBe(0);
     expect(rateWithMin(60, 14, 15)).toBeNull();
     expect(rateWithMin(60, 15, 15)).toBe(60);
+  });
+
+  it('turns shots into accuracy rates, penalties left out, above a minimum', () => {
+    const { line } = makePlayer({ line: { goals: 6, penGoals: 2, penAtt: 3, shots: 23, sot: 10, npxg: 3 } });
+    // 4 non-penalty goals from 20 non-penalty shots.
+    expect(shotConversion(line, 10)).toBeCloseTo(20);
+    expect(finishingPerShot(line, 10)).toBeCloseTo(0.05);
+    // The two scored penalties leave both sides: 8 of 21.
+    expect(shotsOnTargetPct(line, 10)).toBeCloseTo((8 / 21) * 100);
+    expect(shotConversion(line, 21)).toBeNull();
+    expect(finishingPerShot(line, 21)).toBeNull();
+    expect(shotsOnTargetPct(line, 22)).toBeNull();
+  });
+
+  it('gives no accuracy rate without the numbers behind it', () => {
+    const { line: noShots } = makePlayer({ line: { goals: 0, shots: 0, sot: 0, npxg: 0 } });
+    expect(shotConversion(noShots, 0)).toBeNull();
+    expect(shotsOnTargetPct(noShots, 0)).toBeNull();
+    expect(finishingPerShot(noShots, 0)).toBeNull();
+    const { line: unpublished } = makePlayer({ line: { goals: 3, shots: 20, sot: null, npxg: null, xg: null } });
+    expect(shotConversion(unpublished, 10)).toBeCloseTo(15);
+    expect(shotsOnTargetPct(unpublished, 10)).toBeNull();
+    expect(finishingPerShot(unpublished, 10)).toBeNull();
   });
 });
 

@@ -1,0 +1,480 @@
+/* Foundation: buttons, tabs, panels, headings and chips. One owner; page-level rules go in the per-area files. */
+
+/* Everything here sits in the components layer, so any Tailwind utility on the
+   same element still wins (`class="btn btn-primary w-full"` works as expected).
+
+   The 3D language is matte: a control is a flat-coloured key with a faint
+   highlight along its top edge, a solid darker edge under it and a soft drop
+   shadow. Hover raises the key by a pixel, press pushes it down onto its edge.
+   No gradients, no gloss.
+
+   Sizes use clamp() between a 360px phone and a 1920px desktop, in rem + vw so
+   browser zoom still works. */
+
+@layer components {
+  /* ---- Buttons ---------------------------------------------------------- */
+
+  .btn {
+    /* Size: default. .btn-sm and .btn-lg only change these. */
+    --btn-h: clamp(2.375rem, 2.2885rem + 0.3846vw, 2.75rem); /* 38 → 44px */
+    --btn-px: clamp(0.875rem, 0.7885rem + 0.3846vw, 1.25rem); /* 14 → 20px */
+    --btn-fs: clamp(0.8125rem, 0.7837rem + 0.1282vw, 0.9375rem); /* 13 → 15px */
+    --btn-gap: clamp(0.375rem, 0.3462rem + 0.1282vw, 0.5rem); /* 6 → 8px */
+    --btn-icon: clamp(0.9375rem, 0.8942rem + 0.1923vw, 1.125rem); /* 15 → 18px */
+    --btn-radius: var(--radius-lg);
+
+    /* Finish: secondary by default. Variants only change these. */
+    --btn-bg: var(--color-raised);
+    --btn-bg-hover: var(--color-hover);
+    --btn-fg: var(--color-ink);
+    --btn-border: var(--color-line-strong);
+    --btn-hi: rgba(255, 255, 255, 0.07); /* top inner highlight */
+    --btn-lo: rgba(0, 0, 0, 0.35); /* bottom inner shade */
+    --btn-edge: #050505; /* the solid edge under the key */
+    --btn-depth: 2px; /* how far the key stands off the page */
+    --btn-drop: rgba(0, 0, 0, 0.6);
+
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--btn-gap);
+    flex-shrink: 0;
+    height: var(--btn-h);
+    padding-inline: var(--btn-px);
+    border: 1px solid var(--btn-border);
+    border-radius: var(--btn-radius);
+    background-color: var(--btn-bg);
+    color: var(--btn-fg);
+    font-family: var(--font-sans);
+    font-size: var(--btn-fs);
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: 0.005em;
+    white-space: nowrap;
+    text-decoration: none;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+    box-shadow:
+      inset 0 1px 0 var(--btn-hi),
+      inset 0 -1px 0 var(--btn-lo),
+      0 var(--btn-depth) 0 var(--btn-edge),
+      0 calc(var(--btn-depth) + 5px) 12px -5px var(--btn-drop);
+    transition:
+      transform 120ms cubic-bezier(0.2, 0.7, 0.2, 1),
+      box-shadow 120ms cubic-bezier(0.2, 0.7, 0.2, 1),
+      background-color 120ms ease,
+      border-color 120ms ease,
+      color 120ms ease;
+  }
+
+  .btn > svg {
+    width: var(--btn-icon);
+    height: var(--btn-icon);
+    flex-shrink: 0;
+  }
+
+  @media (hover: hover) {
+    .btn:hover:not(:disabled, [aria-disabled='true']) {
+      --btn-depth: 3px;
+      background-color: var(--btn-bg-hover);
+      transform: translateY(-1px);
+    }
+  }
+
+  /* Press: the key travels down its own depth and the drop shadow collapses. */
+  .btn:active:not(:disabled, [aria-disabled='true']),
+  .btn[aria-pressed='true']:not(:disabled, [aria-disabled='true']) {
+    --btn-depth: 0px;
+    --btn-drop: rgba(0, 0, 0, 0);
+    transform: translateY(2px);
+  }
+
+  .btn:focus-visible {
+    outline: 2px solid var(--color-signal);
+    outline-offset: 2px;
+  }
+
+  .btn:disabled,
+  .btn[aria-disabled='true'] {
+    --btn-depth: 1px;
+    --btn-drop: rgba(0, 0, 0, 0);
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  /* Touch screens: the key keeps its size, the hit area grows to 44px. */
+  @media (pointer: coarse) {
+    .btn::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: max(100%, 2.75rem);
+      height: max(100%, 2.75rem);
+      transform: translate(-50%, -50%);
+    }
+  }
+
+  /* Variants */
+
+  /* The main action: light ink on the dark page. */
+  .btn-primary {
+    --btn-bg: var(--color-ink);
+    --btn-bg-hover: #ffffff;
+    --btn-fg: var(--color-signal-ink);
+    --btn-border: transparent;
+    --btn-hi: rgba(255, 255, 255, 0.55);
+    --btn-lo: rgba(0, 0, 0, 0.12);
+    --btn-edge: #8f8d86;
+  }
+
+  /* The one bright action on a screen. */
+  .btn-signal {
+    --btn-bg: var(--color-signal);
+    --btn-bg-hover: var(--color-signal-hover);
+    --btn-fg: var(--color-signal-ink);
+    --btn-border: transparent;
+    --btn-hi: rgba(255, 255, 255, 0.35);
+    --btn-lo: rgba(0, 0, 0, 0.14);
+    --btn-edge: #8f7c00;
+  }
+
+  /* Dark and bordered: every other action. Same as a bare .btn. */
+  .btn-secondary {
+    --btn-bg: var(--color-raised);
+    --btn-bg-hover: var(--color-hover);
+    --btn-fg: var(--color-ink);
+    --btn-border: var(--color-line-strong);
+  }
+
+  /* Flat until touched: toolbars, close buttons, quiet links. */
+  .btn-ghost {
+    --btn-bg: transparent;
+    --btn-bg-hover: var(--color-raised);
+    --btn-fg: var(--color-ink-2);
+    --btn-border: transparent;
+    --btn-hi: rgba(255, 255, 255, 0);
+    --btn-lo: rgba(0, 0, 0, 0);
+    --btn-edge: rgba(0, 0, 0, 0);
+    --btn-drop: rgba(0, 0, 0, 0);
+  }
+  @media (hover: hover) {
+    .btn-ghost:hover:not(:disabled, [aria-disabled='true']) {
+      --btn-fg: var(--color-ink);
+      --btn-border: var(--color-line);
+      --btn-hi: rgba(255, 255, 255, 0.06);
+      --btn-edge: #050505;
+      --btn-depth: 2px;
+      --btn-drop: rgba(0, 0, 0, 0.5);
+    }
+  }
+  .btn-ghost:active:not(:disabled, [aria-disabled='true']),
+  .btn-ghost[aria-pressed='true']:not(:disabled, [aria-disabled='true']) {
+    --btn-fg: var(--color-ink);
+    --btn-bg: var(--color-sunken);
+    --btn-bg-hover: var(--color-sunken);
+    --btn-border: var(--color-line);
+    --btn-depth: 0px;
+    transform: translateY(1px);
+  }
+
+  /* Square, icon only. Combine with a variant and a size; give it an aria-label. */
+  .btn-icon {
+    width: var(--btn-h);
+    padding-inline: 0;
+    --btn-icon: clamp(1rem, 0.9423rem + 0.2564vw, 1.25rem); /* 16 → 20px */
+  }
+
+  /* Sizes */
+  .btn-sm {
+    --btn-h: clamp(1.875rem, 1.8173rem + 0.2564vw, 2.125rem); /* 30 → 34px */
+    --btn-px: clamp(0.625rem, 0.5673rem + 0.2564vw, 0.875rem); /* 10 → 14px */
+    --btn-fs: clamp(0.75rem, 0.7356rem + 0.0641vw, 0.8125rem); /* 12 → 13px */
+    --btn-gap: clamp(0.25rem, 0.2212rem + 0.1282vw, 0.375rem); /* 4 → 6px */
+    --btn-icon: clamp(0.8125rem, 0.7837rem + 0.1282vw, 0.9375rem); /* 13 → 15px */
+    --btn-radius: var(--radius-md);
+  }
+  .btn-sm.btn-icon {
+    --btn-icon: clamp(0.875rem, 0.8462rem + 0.1282vw, 1rem); /* 14 → 16px */
+  }
+  .btn-lg {
+    --btn-h: clamp(2.875rem, 2.7596rem + 0.5128vw, 3.375rem); /* 46 → 54px */
+    --btn-px: clamp(1.25rem, 1.1346rem + 0.5128vw, 1.75rem); /* 20 → 28px */
+    --btn-fs: clamp(0.9375rem, 0.9087rem + 0.1282vw, 1.0625rem); /* 15 → 17px */
+    --btn-gap: clamp(0.5rem, 0.4712rem + 0.1282vw, 0.625rem); /* 8 → 10px */
+    --btn-icon: clamp(1.125rem, 1.0817rem + 0.1923vw, 1.3125rem); /* 18 → 21px */
+    --btn-radius: var(--radius-xl);
+    --btn-depth: 3px;
+  }
+  @media (hover: hover) {
+    .btn-lg:hover:not(:disabled, [aria-disabled='true']) {
+      --btn-depth: 4px;
+    }
+  }
+  .btn-lg:active:not(:disabled, [aria-disabled='true']) {
+    --btn-depth: 0px;
+    transform: translateY(3px);
+  }
+  .btn-lg.btn-icon {
+    --btn-icon: clamp(1.25rem, 1.1923rem + 0.2564vw, 1.5rem); /* 20 → 24px */
+  }
+
+  /* ---- Tabs ------------------------------------------------------------- */
+
+  /* The track a group of tabs sits in: a shallow well. Optional; a row of
+     .tab works without it (the desktop top navigation uses bare tabs). */
+  .tabs {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    max-width: 100%;
+    padding: 3px;
+    border: 1px solid var(--color-line-soft);
+    border-radius: calc(var(--radius-lg) + 3px);
+    background-color: var(--color-sunken);
+    box-shadow:
+      inset 0 1px 2px rgba(0, 0, 0, 0.7),
+      0 1px 0 rgba(255, 255, 255, 0.03);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .tab {
+    --tab-h: clamp(2.125rem, 2.0385rem + 0.3846vw, 2.5rem); /* 34 → 40px */
+    --tab-px: clamp(0.75rem, 0.6635rem + 0.3846vw, 1.125rem); /* 12 → 18px */
+    --tab-fs: clamp(0.8125rem, 0.7981rem + 0.0641vw, 0.875rem); /* 13 → 14px */
+
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(0.375rem, 0.3462rem + 0.1282vw, 0.5rem);
+    flex-shrink: 0;
+    height: var(--tab-h);
+    padding-inline: var(--tab-px);
+    border: 1px solid transparent;
+    border-radius: var(--radius-lg);
+    background-color: transparent;
+    color: var(--color-ink-3);
+    font-family: var(--font-sans);
+    font-size: var(--tab-fs);
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    text-decoration: none;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+    transition:
+      transform 120ms cubic-bezier(0.2, 0.7, 0.2, 1),
+      box-shadow 120ms cubic-bezier(0.2, 0.7, 0.2, 1),
+      background-color 120ms ease,
+      border-color 120ms ease,
+      color 120ms ease;
+  }
+  .tab > svg {
+    width: clamp(0.9375rem, 0.9087rem + 0.1282vw, 1.0625rem);
+    height: clamp(0.9375rem, 0.9087rem + 0.1282vw, 1.0625rem);
+    flex-shrink: 0;
+  }
+
+  @media (hover: hover) {
+    .tab:hover:not(:disabled, [aria-disabled='true'], [aria-selected='true'], [aria-current='page'], .tab-active) {
+      color: var(--color-ink);
+      background-color: rgba(255, 255, 255, 0.04);
+    }
+  }
+  .tab:active:not(:disabled, [aria-disabled='true']) {
+    transform: translateY(1px);
+  }
+
+  /* The chosen tab is a raised key: lighter face, top highlight, dark edge. */
+  .tab[aria-selected='true'],
+  .tab[aria-current='page'],
+  .tab-active {
+    color: var(--color-ink);
+    background-color: var(--color-raised);
+    border-color: var(--color-line-strong);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.08),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.35),
+      0 2px 0 #050505,
+      0 6px 12px -6px rgba(0, 0, 0, 0.7);
+  }
+
+  .tab:focus-visible {
+    outline: 2px solid var(--color-signal);
+    outline-offset: 2px;
+  }
+  /* Inside the track the ring is drawn inward, or the track's overflow clips it. */
+  .tabs .tab:focus-visible {
+    outline-offset: -2px;
+  }
+
+  .tab:disabled,
+  .tab[aria-disabled='true'] {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  @media (pointer: coarse) {
+    .tab::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 100%;
+      height: max(100%, 2.75rem);
+      transform: translate(-50%, -50%);
+    }
+  }
+
+  /* ---- Panels ----------------------------------------------------------- */
+
+  /* The standard matte surface: one step lighter than the page, a hairline
+     round it, a faint highlight along the top and a soft shadow under it. */
+  .panel {
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-2xl);
+    background-color: var(--color-surface);
+    box-shadow: var(--shadow-panel);
+  }
+
+  /* A well cut into the page or into a panel: charts, inputs, quiet lists. */
+  .panel-sunken {
+    border: 1px solid var(--color-line-soft);
+    border-radius: var(--radius-2xl);
+    background-color: var(--color-sunken);
+    box-shadow:
+      inset 0 1px 3px rgba(0, 0, 0, 0.7),
+      0 1px 0 rgba(255, 255, 255, 0.03);
+  }
+
+  /* One step higher than .panel: popovers, menus, the dock. */
+  .panel-raised {
+    border: 1px solid var(--color-line-strong);
+    border-radius: var(--radius-2xl);
+    background-color: var(--color-raised);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.06),
+      var(--shadow-pop);
+  }
+
+  /* Standard inner spacing for any of the three; 14px on a phone, 24px on a desktop. */
+  .panel-pad {
+    padding: clamp(0.875rem, 0.7308rem + 0.641vw, 1.5rem);
+  }
+
+  /* ---- Headings --------------------------------------------------------- */
+
+  /* Title row of a section: heading on the left, controls on the right. */
+  .section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    margin-bottom: clamp(0.75rem, 0.6923rem + 0.2564vw, 1rem);
+  }
+
+  /* The small line above a title: what kind of section this is. */
+  .section-kicker {
+    display: block;
+    font-family: var(--font-sans);
+    font-size: clamp(0.6875rem, 0.6731rem + 0.0641vw, 0.75rem); /* 11 → 12px */
+    line-height: 1rem;
+    font-weight: 600;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--color-ink-3);
+  }
+
+  /* Every section heading on the site: display face, caps. */
+  .section-title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: clamp(1.25rem, 1.1346rem + 0.5128vw, 1.75rem); /* 20 → 28px */
+    line-height: 1.1;
+    font-weight: 800;
+    letter-spacing: 0.012em;
+    text-transform: uppercase;
+    font-variant-numeric: tabular-nums lining-nums;
+    color: var(--color-ink);
+    text-wrap: balance;
+  }
+  .section-kicker + .section-title {
+    margin-top: 0.125rem;
+  }
+
+  /* The heading of a tab panel, a chart or a card inside a section. */
+  .section-title-sm {
+    font-size: clamp(1rem, 0.9423rem + 0.2564vw, 1.25rem); /* 16 → 20px */
+    line-height: 1.15;
+  }
+
+  /* ---- Chips ------------------------------------------------------------ */
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3125rem;
+    flex-shrink: 0;
+    height: clamp(1.375rem, 1.3173rem + 0.2564vw, 1.625rem); /* 22 → 26px */
+    padding-inline: clamp(0.5rem, 0.4567rem + 0.1923vw, 0.6875rem); /* 8 → 11px */
+    border: 1px solid var(--color-line);
+    border-radius: 9999px;
+    background-color: var(--color-raised);
+    color: var(--color-ink-2);
+    font-family: var(--font-sans);
+    font-size: clamp(0.6875rem, 0.6731rem + 0.0641vw, 0.75rem); /* 11 → 12px */
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  }
+  .chip > svg {
+    width: 0.8125rem;
+    height: 0.8125rem;
+    flex-shrink: 0;
+  }
+  .chip-signal {
+    border-color: rgba(245, 213, 0, 0.35);
+    background-color: rgba(245, 213, 0, 0.1);
+    color: var(--color-signal);
+  }
+  .chip-rival {
+    border-color: rgba(90, 184, 255, 0.35);
+    background-color: rgba(90, 184, 255, 0.1);
+    color: var(--color-rival);
+  }
+  /* A chip that is a button or a link (a filter, a removable tag). */
+  button.chip,
+  a.chip {
+    cursor: pointer;
+    text-decoration: none;
+    transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, transform 120ms ease;
+  }
+  @media (hover: hover) {
+    button.chip:hover,
+    a.chip:hover {
+      border-color: var(--color-line-hover);
+      color: var(--color-ink);
+    }
+  }
+  button.chip:active,
+  a.chip:active {
+    transform: translateY(1px);
+  }
+  button.chip:focus-visible,
+  a.chip:focus-visible {
+    outline: 2px solid var(--color-signal);
+    outline-offset: 2px;
+  }
+}

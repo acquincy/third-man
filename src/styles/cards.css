@@ -1,0 +1,146 @@
+/* ---- Season cards (FC-style shield) ------------------------------------- */
+
+/* Each tier is a finish: the foil band around the shield, the card body, and
+   the ink that reads on it. Base is bronze, Rare silver, Elite gold, Icon a
+   pearl card with a moving holographic band. The share renderer
+   (src/lib/cardRenderer.ts, TIER) carries the same values. */
+:root {
+  --foil-icon: linear-gradient(
+    115deg,
+    #8ff0de 0%,
+    #8fb6ff 22%,
+    #d7a8ff 44%,
+    #ffd98a 66%,
+    #8ff0de 88%,
+    #8fb6ff 100%
+  );
+}
+
+/* A card sizes its type from its own width, so one component serves a 150px
+   rail tile and a 360px hero. */
+.season-card {
+  container-type: inline-size;
+  filter: drop-shadow(0 18px 22px rgba(0, 0, 0, 0.55));
+}
+
+.card-flip {
+  perspective: 1400px;
+}
+.card-flip-inner {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 560ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.card-flip-inner[data-flipped='true'] {
+  transform: rotateY(180deg);
+}
+.card-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.card-face-back {
+  transform: rotateY(180deg);
+}
+
+.fc-card {
+  --card-foil: linear-gradient(160deg, #e9bd92, #7a4a2c 40%, #d9a676 62%, #5e3720);
+  --card-body: linear-gradient(165deg, #dcab80 0%, #bb8459 38%, #a36f47 64%, #c9966a 100%);
+  --card-ink: #2b170a;
+  --card-ink-2: rgba(43, 23, 10, 0.72);
+  --card-line: rgba(43, 23, 10, 0.3);
+  --card-glow: rgba(255, 236, 214, 0.5);
+  /* The lighter panel behind the player, rating and signatures. */
+  --card-panel: rgba(255, 226, 196, 0.2);
+  color: var(--card-ink);
+}
+.fc-card[data-rarity='rare'] {
+  --card-foil: linear-gradient(160deg, #ffffff, #8e97a6 38%, #eef1f5 62%, #6f7887);
+  --card-body: linear-gradient(165deg, #f3f5f8 0%, #cfd5de 40%, #b7bec9 64%, #e2e6ec 100%);
+  --card-ink: #14171c;
+  --card-ink-2: rgba(20, 23, 28, 0.7);
+  --card-line: rgba(20, 23, 28, 0.26);
+  --card-glow: rgba(255, 255, 255, 0.7);
+  --card-panel: rgba(255, 255, 255, 0.3);
+}
+.fc-card[data-rarity='elite'] {
+  --card-foil: linear-gradient(160deg, #fff1b8, #b98a25 38%, #f7dc84 62%, #8f6514);
+  --card-body: linear-gradient(165deg, #f8e6a2 0%, #e3be5e 38%, #cfa441 64%, #f1d67f 100%);
+  --card-ink: #2a1d05;
+  --card-ink-2: rgba(42, 29, 5, 0.72);
+  --card-line: rgba(42, 29, 5, 0.3);
+  --card-glow: rgba(255, 249, 220, 0.7);
+  --card-panel: rgba(255, 246, 206, 0.32);
+}
+.fc-card[data-rarity='icon'] {
+  --card-foil: var(--foil-icon);
+  --card-body: linear-gradient(165deg, #fcf9f2 0%, #eee5d1 40%, #e3d7bc 64%, #f7f1e3 100%);
+  --card-ink: #2b2210;
+  --card-ink-2: rgba(43, 34, 16, 0.7);
+  --card-line: rgba(43, 34, 16, 0.26);
+  --card-glow: rgba(255, 255, 255, 0.8);
+  --card-panel: rgba(255, 253, 247, 0.45);
+}
+/* Under the minutes bar: the plain Base finish, a little duller. */
+.fc-card[data-early] .fc-body {
+  filter: saturate(0.6);
+}
+
+.fc-foil {
+  background: var(--card-foil);
+}
+.fc-card[data-rarity='icon'] .fc-foil {
+  background-size: 260% 260%;
+  animation: foil-shift 7s linear infinite;
+}
+/* Tiles hold still: a rail of moving foils is heavy and loud. Only full cards move. */
+.season-card[data-density='tile'] .fc-card[data-rarity='icon'] .fc-foil {
+  animation: none;
+}
+@keyframes foil-shift {
+  from { background-position: 0% 50%; }
+  to { background-position: 100% 50%; }
+}
+
+.fc-body {
+  background: var(--card-body);
+}
+/* A burst of light behind the player. */
+.fc-glow {
+  pointer-events: none;
+  background: radial-gradient(60% 42% at 60% 30%, var(--card-glow), transparent 70%);
+}
+
+.fc-portrait {
+  background: var(--card-panel);
+}
+
+/* Signature skills: a ring for 90+, a double ring for 97+. */
+.fc-signature {
+  border: max(1px, 0.35cqw) solid var(--card-line);
+  background: rgba(255, 255, 255, 0.18);
+}
+.fc-signature-plus {
+  border-color: var(--card-ink);
+  box-shadow: 0 0 0 max(1px, 0.45cqw) rgba(255, 255, 255, 0.35), 0 0 0 max(2px, 0.9cqw) var(--card-line);
+}
+
+/* Reduced motion: the foil holds still and the card swaps faces without turning. */
+@media (prefers-reduced-motion: reduce) {
+  .card-flip-inner,
+  .card-flip-inner[data-flipped='true'] {
+    transform: none;
+  }
+  .card-face-back {
+    transform: none;
+    visibility: hidden;
+  }
+  .card-flip-inner[data-flipped='true'] .card-face-back {
+    visibility: visible;
+  }
+  .card-flip-inner[data-flipped='true'] .card-face-front {
+    visibility: hidden;
+  }
+  .fc-card[data-rarity='icon'] .fc-foil {
+    animation: none;
+  }
+}

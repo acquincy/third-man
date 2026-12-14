@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
-import { Hand, Layers, Star, Target, Trophy } from 'lucide-react';
 import { RARITY_CUTS, RARITY_LABEL, type Rarity } from '../lib/stats';
 import { cardFor, roleScoreOf, viewIn, type SeasonCard } from '../services/playerRepository';
 import type { Player } from '../types/player';
+import { GloveIcon, LayersIcon, StarIcon, TargetIcon, TrophyIcon } from './icons';
+import { ICON_GALLERY } from './icons/gallery';
 import { InfoPopover } from './InfoPopover';
 import { PlayerCard } from './PlayerCard';
 import { Segmented } from './Segmented';
@@ -171,6 +172,34 @@ export default function StyleguideView({ players }: StyleguideViewProps) {
         </div>
       </Section>
 
+      <Section
+        title="Icons"
+        note="The site's own set, from src/components/icons: 24 × 24, one 1.75 stroke with butt caps and mitre joins, chamfers instead of rounded corners, currentColor. Each is shown at 16, 20 and 28px on the page background. The spec and how to add one are at the top of icons/index.ts."
+      >
+        <div className="space-y-6">
+          {ICON_GALLERY.map((group) => (
+            <div key={group.title}>
+              <h3 className="text-meta text-ink-3 uppercase tracking-wider">{group.title}</h3>
+              <ul className="mt-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
+                {group.icons.map(({ name, Icon, meaning }) => (
+                  <li key={name} className="min-w-0 rounded-lg border border-line bg-canvas p-3">
+                    <div className="flex items-end gap-3 h-7 text-ink">
+                      <Icon size={16} />
+                      <Icon size={20} />
+                      <Icon size={28} />
+                    </div>
+                    <div className="mt-2.5 text-meta text-ink truncate">{name}</div>
+                    <div className="text-meta text-ink-3 truncate" title={meaning}>
+                      {meaning}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </Section>
+
       <Section title="Controls">
         <div className="flex flex-wrap items-center gap-4">
           <Segmented
@@ -220,15 +249,15 @@ export default function StyleguideView({ players }: StyleguideViewProps) {
                 value: 'all',
                 label: 'All competitions',
                 description: 'League and Champions League combined',
-                icon: <Layers className="w-5 h-5" strokeWidth={1.75} />,
+                icon: <LayersIcon />,
               },
-              { value: 'league', label: 'League', icon: <Trophy className="w-5 h-5" strokeWidth={1.75} /> },
+              { value: 'league', label: 'League', icon: <TrophyIcon /> },
               {
                 value: 'ucl',
                 label: 'Champions League',
                 description: 'Disabled example',
                 disabled: true,
-                icon: <Star className="w-5 h-5" strokeWidth={1.75} />,
+                icon: <StarIcon />,
               },
             ]}
           />
@@ -248,8 +277,8 @@ export default function StyleguideView({ players }: StyleguideViewProps) {
             onChange={setChart}
             variant="title"
             options={[
-              { value: 'shots', label: 'Shot quality vs volume', icon: <Target className="w-5 h-5" strokeWidth={1.75} /> },
-              { value: 'keepers', label: 'Goalkeepers', icon: <Hand className="w-5 h-5" strokeWidth={1.75} /> },
+              { value: 'shots', label: 'Shot quality vs volume', icon: <TargetIcon /> },
+              { value: 'keepers', label: 'Goalkeepers', icon: <GloveIcon /> },
             ]}
           />
         </div>

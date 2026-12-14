@@ -74,3 +74,38 @@ export function rateWithMin(
   if (pct === null || attempts === null || attempts < minAttempts) return null;
   return pct;
 }
+
+/**
+ * Shot conversion: non-penalty goals as a percentage of non-penalty shots. Null under
+ * `minShots`, so one goal from one shot never reads as 100%.
+ */
+export function shotConversion(s: StatLine, minShots: number): number | null {
+  const goals = npGoals(s);
+  const shots = npShots(s);
+  if (goals === null || shots === null || shots <= 0 || shots < minShots) return null;
+  return Math.min(100, (goals / shots) * 100);
+}
+
+/**
+ * Shots on target as a percentage of shots. FotMob counts penalties in both; a scored penalty
+ * is on target by definition, so those are taken out of both sides. Null under `minShots`.
+ */
+export function shotsOnTargetPct(s: StatLine, minShots: number): number | null {
+  if (s.shots === null || s.sot === null) return null;
+  const pens = s.penGoals ?? 0;
+  const shots = s.shots - pens;
+  if (shots <= 0 || shots < minShots) return null;
+  return Math.max(0, Math.min(100, ((s.sot - pens) / shots) * 100));
+}
+
+/**
+ * Finishing per shot: (non-penalty goals − non-penalty xG) / non-penalty shots. Conversion with
+ * the difficulty of the chances taken out: positive means scoring more than the shots were worth.
+ * Null under `minShots`.
+ */
+export function finishingPerShot(s: StatLine, minShots: number): number | null {
+  const delta = finishingDelta(s);
+  const shots = npShots(s);
+  if (delta === null || shots === null || shots <= 0 || shots < minShots) return null;
+  return delta / shots;
+}
