@@ -711,9 +711,16 @@ function drawTape(
   });
 }
 
+/** The VS lockup (slanted V, bolt, chamfered S) in a 38 × 22 box, as in VsEmblemIcon. */
+const VS_EMBLEM_PATHS = [
+  'M2.2 4H5.2L7.5 13.5L10.4 4H13.4L8.8 18H5.8L2.2 4Z',
+  'M20.4 2L18.4 9.8H21.6L16 20L17.9 11.8H14.8L20.4 2Z',
+  'M26.6 4H34.5L35.6 5.3L35 8.3H32.2L32.5 6.6H27.7L27.2 9.4H33.2L34.4 10.7L33.4 16.5L31.8 18H24.3L23.2 16.7L23.8 13.6H26.6L26.3 15.4H31L31.5 12.1H25.5L24.3 10.8L25.2 5.5L26.6 4Z',
+];
+
 /**
- * Who is ahead as a symbol (">" left, "<" right, "=" level), then the verdict headline and
- * sentence, centred on `cx`. No points are printed. Returns the last baseline.
+ * The glowing VS mark, then the verdict headline and sentence, centred on `cx`. No points are
+ * printed. Returns the last baseline.
  */
 function drawScoreBlock(
   ctx: CanvasRenderingContext2D,
@@ -726,12 +733,19 @@ function drawScoreBlock(
   headMax: number
 ): number {
   const { verdict } = payload;
-  const symbol = verdict.winner === 'A' ? '>' : verdict.winner === 'B' ? '<' : '=';
-  ctx.font = `900 ${scoreSize}px ${DISPLAY}`;
+  // The mark fills the space the scoreline used to: `scoreSize` tall with its 38:22 shape.
+  const markH = scoreSize * 0.62;
+  const scale = markH / 22;
   const baseline = top + scoreSize * 0.73;
+  ctx.save();
+  ctx.translate(cx - (38 * scale) / 2, baseline - markH);
+  ctx.scale(scale, scale);
+  ctx.fillStyle = COLORS.signal;
+  ctx.shadowColor = 'rgba(245, 213, 0, 0.6)';
+  ctx.shadowBlur = scoreSize * 0.16;
+  for (const d of VS_EMBLEM_PATHS) ctx.fill(new Path2D(d));
+  ctx.restore();
   ctx.textAlign = 'center';
-  ctx.fillStyle = verdict.winner === 'A' ? COLORS.signal : verdict.winner === 'B' ? COLORS.rival : LOSER;
-  ctx.fillText(symbol, cx, baseline);
 
   let y = baseline;
 
@@ -783,7 +797,7 @@ function renderVsCard(
   let tapeBottom: number;
   let tapeRows: number;
   if (land) {
-    // Cards at the edges, the symbol between them, the tape underneath
+    // Cards at the edges, the VS mark between them, the tape underneath
     const cardW = 244;
     const cardY = barH + 12;
     drawSeasonCard(ctx, cardA, headshotA, pad, cardY, cardW, COLORS.bg);

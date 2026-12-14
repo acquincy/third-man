@@ -24,6 +24,7 @@ import { PlayerAvatar } from './PlayerAvatar';
 import { PlayerCard } from './PlayerCard';
 import { CopyLinkButton } from './Poster';
 import { Segmented } from './Segmented';
+import { VsEmblemIcon } from './VsEmblemIcon';
 import { CompIcon } from './CompIcon';
 import { SelectMenu } from './SelectMenu';
 
@@ -119,23 +120,6 @@ function TugRow({ label, a, b, textA, textB, note }: TugRowData) {
   );
 }
 
-/** Which way a comparison points: the left side ahead, the right side ahead, or level. */
-type Lead = 'A' | 'B' | null;
-
-const LEAD_SYMBOL = { A: '>', B: '<', level: '=' } as const;
-
-/** ">" when the left side is ahead, "<" when the right side is, "=" when nothing splits them. */
-function leadSymbol(lead: Lead): string {
-  return LEAD_SYMBOL[lead ?? 'level'];
-}
-
-/** The same thing in words, for screen readers. */
-function leadPhrase(lead: Lead, nameA: string, nameB: string): string {
-  if (lead === 'A') return `${nameA} is ahead of ${nameB}`;
-  if (lead === 'B') return `${nameB} is ahead of ${nameA}`;
-  return `${nameA} and ${nameB} are level`;
-}
-
 /** Bar amounts for two values: the bigger value gets the longer bar. */
 function tugAmounts(valA: number | null, valB: number | null): { a: number; b: number } | null {
   if (valA === null && valB === null) return null;
@@ -183,7 +167,7 @@ function VsMatchupView({
   // Figures as season totals or per 90; the bars follow the figures.
   const [mode, setMode] = useState<StatMode>('total');
 
-  // Who is ahead: stat by stat on per-90 / rate values. The page shows the direction, never a count.
+  // Who is ahead: stat by stat on per-90 / rate values. The page names the leader, never a count.
   const { result, pool } = useMemo(() => scoreMatchup(playerA, playerB), [playerA, playerB]);
   const { score, verdict } = result;
   const cardA = useMemo(() => cardFor(playerA), [playerA]);
@@ -376,17 +360,11 @@ function VsMatchupView({
 
             {scored ? (
               <>
-                {/* Who is ahead, as a symbol between the two cards: no points, no count */}
-                <div
-                  role="img"
-                  aria-label={leadPhrase(verdict.winner, playerA.lastName, playerB.lastName)}
-                  className={`mt-4 font-score leading-none select-none text-[clamp(5rem,14vw,9rem)] ${
-                    verdict.winner === 'A' ? 'text-signal' : verdict.winner === 'B' ? 'text-rival' : 'text-ink-3'
-                  }`}
-                >
-                  {leadSymbol(verdict.winner)}
+                {/* The VS mark between the two cards, blinking; the headline says who is ahead */}
+                <div className="mt-6 flex justify-center">
+                  <VsEmblemIcon className="vs-beacon text-signal w-[clamp(7rem,17vw,11rem)] h-auto" />
                 </div>
-                <p className="mt-3 font-editorial text-figure sm:text-name leading-[0.95] text-ink">
+                <p className="mt-5 font-editorial text-figure sm:text-name leading-[0.95] text-ink">
                   {verdict.headline}
                 </p>
                 <p className="mt-2 text-body text-ink-3 leading-snug max-w-[40ch] mx-auto">{verdict.line}</p>
@@ -433,15 +411,13 @@ function VsMatchupView({
                 The six stats printed on each card, ranked among {cardA.facePeerLabel}. They compare across
                 positions, the way a game card does.
               </p>
-              <p>The symbol points at the higher number.</p>
+              <p>The higher number of each pair is in bold.</p>
             </InfoPopover>
           </div>
           <ul className="mt-3 grid grid-cols-3 sm:grid-cols-6 gap-x-2 gap-y-3">
             {cardA.face.map((fa, i) => {
               const fb = cardB.face[i];
-              const lead: Lead =
-                fa.pct !== null && fb.pct !== null && fa.pct !== fb.pct ? (fa.pct > fb.pct ? 'A' : 'B') : null;
-              const known = fa.pct !== null && fb.pct !== null;
+              const lead = fa.pct !== null && fb.pct !== null && fa.pct !== fb.pct ? (fa.pct > fb.pct ? 'A' : 'B') : null;
               return (
                 <li
                   key={fa.id}
@@ -451,14 +427,7 @@ function VsMatchupView({
                   <div className="label-quiet text-ink-3">{fa.label}</div>
                   <div className="mt-1 flex items-baseline justify-center gap-1.5 tabular-nums text-lead">
                     <span className={lead === 'A' ? 'font-semibold text-ink' : 'text-ink-3'}>{fa.value}</span>
-                    <span
-                      aria-hidden="true"
-                      className={`text-body font-semibold ${
-                        lead === 'A' ? 'text-signal' : lead === 'B' ? 'text-rival' : 'text-ink-4'
-                      }`}
-                    >
-                      {known ? leadSymbol(lead) : '·'}
-                    </span>
+                    <span aria-hidden="true" className="text-ink-4 text-xs">–</span>
                     <span className={lead === 'B' ? 'font-semibold text-ink' : 'text-ink-3'}>{fb.value}</span>
                   </div>
                 </li>
@@ -495,7 +464,7 @@ function VsMatchupView({
                 </p>
                 <p>For stats marked fewer is better, the smaller number is the better one.</p>
                 <p>
-                  The symbol between the cards points at the player ahead on more of the stats their position is
+                  The headline between the cards names the player ahead on more of the stats their position is
                   judged on. That is always worked out per 90, so it does not move when you switch to Totals.
                 </p>
               </>

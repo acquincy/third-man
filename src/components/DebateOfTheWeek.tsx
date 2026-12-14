@@ -4,6 +4,7 @@ import type { Debate } from '../lib/debates';
 import { cardFor, resolveVsScope, scoreMatchup, viewForKind } from '../services/playerRepository';
 import type { Player } from '../types/player';
 import { PlayerCard } from './PlayerCard';
+import { VsEmblemIcon } from './VsEmblemIcon';
 
 interface DebateOfTheWeekProps {
   debate: Debate;
@@ -47,14 +48,6 @@ export function DebateOfTheWeek({ debate, onOpen, onOpenProfile }: DebateOfTheWe
     const { result } = scoreMatchup(a, b);
     return { playerA: a, playerB: b, verdict: result.verdict };
   }, [debate]);
-  // ">" when the left player is ahead, "<" when the right one is, "=" when nothing splits them.
-  const symbol = verdict.winner === 'A' ? '>' : verdict.winner === 'B' ? '<' : '=';
-  const symbolLabel =
-    verdict.winner === 'A'
-      ? `${playerA.lastName} is ahead of ${playerB.lastName}`
-      : verdict.winner === 'B'
-        ? `${playerB.lastName} is ahead of ${playerA.lastName}`
-        : `${playerA.lastName} and ${playerB.lastName} are level`;
 
   return (
     <section
@@ -79,16 +72,10 @@ export function DebateOfTheWeek({ debate, onOpen, onOpenProfile }: DebateOfTheWe
         <div className="col-span-2 lg:col-span-1 lg:order-2 min-w-0 text-center" aria-live="polite">
           {revealed ? (
             <>
-              <div
-                role="img"
-                aria-label={symbolLabel}
-                className={`font-score leading-none select-none text-[clamp(4rem,11vw,6.5rem)] ${
-                  verdict.winner === 'A' ? 'text-signal' : verdict.winner === 'B' ? 'text-rival' : 'text-ink-3'
-                }`}
-              >
-                {symbol}
+              <div className="flex justify-center">
+                <VsEmblemIcon className="vs-beacon text-signal w-[clamp(6rem,14vw,9rem)] h-auto" />
               </div>
-              <p className="mt-3 font-editorial text-figure leading-[0.95] text-ink">{verdict.headline}</p>
+              <p className="mt-5 font-editorial text-figure leading-[0.95] text-ink">{verdict.headline}</p>
               <p className="mt-2 text-body text-ink-2 leading-snug max-w-[40ch] mx-auto">{verdict.line}</p>
               <button
                 type="button"
@@ -101,13 +88,10 @@ export function DebateOfTheWeek({ debate, onOpen, onOpenProfile }: DebateOfTheWe
             </>
           ) : (
             <>
-              <div
-                aria-hidden="true"
-                className="font-score text-ink-4 leading-none select-none text-[clamp(4rem,11vw,6.5rem)]"
-              >
-                ?
+              <div className="flex justify-center">
+                <VsEmblemIcon className="vs-beacon text-signal w-[clamp(6rem,14vw,9rem)] h-auto" />
               </div>
-              <p className="mt-2 text-body text-ink-3 leading-snug max-w-[34ch] mx-auto">
+              <p className="mt-5 text-body text-ink-3 leading-snug max-w-[34ch] mx-auto">
                 Pick your side first, then see who this season&apos;s numbers put ahead.
               </p>
               <button
