@@ -8,15 +8,16 @@
   }
 
   /* ---- The chart ---------------------------------------------------------
-     Every row and the axis under them use the same columns, so the bars start
-     and end together. On a phone the bar drops under the name and runs to the
-     right edge; from 640px it sits between the name and the figure. */
+     One bar diagram. Every row is two columns, label and track, on one line at
+     every width; the axis under them uses the same columns. The rows touch, so
+     the tracks join into one sunken channel and the bars read as one block. */
 
   .inform {
-    --inform-rank: 1.125rem;
-    --inform-avatar: 2rem;
-    --inform-gap: 0.625rem;
-    --inform-cols: var(--inform-rank) var(--inform-avatar) minmax(0, 1fr) auto;
+    --inform-label: clamp(7.5rem, 38vw, 9.5rem);
+    --inform-gap: 0.5rem;
+    --inform-row: 2rem;
+    --inform-bar-gap: 1px;
+    --inform-avatar: 1.375rem;
     min-width: 0;
   }
 
@@ -26,49 +27,49 @@
     list-style: none;
   }
 
-  .inform-chart > li + li {
-    border-top: 1px solid var(--color-line-soft);
-  }
-
   .inform-row,
   .inform-axis {
     display: grid;
-    grid-template-columns: var(--inform-cols);
-    grid-template-areas:
-      'rank avatar who figure'
-      'rank avatar bar bar';
+    grid-template-columns: var(--inform-label) minmax(0, 1fr);
     column-gap: var(--inform-gap);
-    align-items: center;
+    align-items: stretch;
     width: 100%;
-    padding-inline: 0.375rem;
   }
 
   .inform-row {
-    row-gap: 0.4375rem;
-    padding-block: 0.625rem;
-    border-radius: var(--radius-lg, 0.5rem);
-    color: var(--color-ink);
+    height: var(--inform-row);
+    color: var(--color-ink-2);
     text-align: left;
     cursor: pointer;
-    transition: background-color 150ms;
-  }
-
-  .inform-row:hover,
-  .inform-row[data-active] {
-    background-color: var(--color-raised);
   }
 
   .inform-row:focus {
     outline: none;
   }
 
+  .inform-row:hover,
+  .inform-row[data-active],
   .inform-row:focus-visible {
+    color: var(--color-ink);
+  }
+
+  .inform-label {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-width: 0;
+    padding-inline: 0.25rem 0.125rem;
+    border-radius: var(--radius-md, 0.375rem);
+  }
+
+  .inform-row:focus-visible .inform-label {
     box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--color-signal) 60%, transparent);
   }
 
   .inform-rank {
-    grid-area: rank;
-    font-size: var(--text-meta);
+    flex: none;
+    width: 1rem;
+    font-size: 0.6875rem;
     line-height: 1;
     font-variant-numeric: tabular-nums;
     color: var(--color-ink-4);
@@ -76,159 +77,205 @@
   }
 
   .inform-avatar {
-    grid-area: avatar;
-  }
-
-  .inform-who {
-    grid-area: who;
-    min-width: 0;
+    flex: none;
+    width: var(--inform-avatar) !important;
+    height: var(--inform-avatar) !important;
   }
 
   .inform-name {
-    display: flex;
-    align-items: center;
-    gap: 0.375rem;
     min-width: 0;
-    font-size: 0.875rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.8125rem;
     line-height: 1.25rem;
     font-weight: 600;
+    transition: color 150ms;
   }
 
-  /* Phone: the crest sits beside the name and the club's name is dropped. */
-  .inform-club {
-    display: none;
-    align-items: center;
-    gap: 0.25rem;
-    min-width: 0;
-    font-size: var(--text-meta);
-    line-height: 1rem;
-    color: var(--color-ink-4);
-  }
+  /* ---- The track and the bar ---------------------------------------------
+     --now and --prev are percentages of the shared scale; --inform-scale is the
+     scale's end in goals + assists per 90, for the whole-number rules; --step
+     runs 0 (the leader) to 1 (the last row) and sets the bar's colour. */
 
-  .inform-rating {
-    display: none;
-    grid-area: rating;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 0.25rem;
-    font-size: var(--text-meta);
-    line-height: 1;
-    font-variant-numeric: tabular-nums;
-    color: var(--color-ink-3);
-  }
-
-  .inform-figure {
-    grid-area: figure;
-    display: flex;
-    align-items: baseline;
-    justify-content: flex-end;
-    gap: 0.5rem;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-  }
-
-  .inform-value {
-    font-family: var(--font-display);
-    font-size: 1.25rem;
-    line-height: 1;
-    font-weight: 800;
-    letter-spacing: 0.012em;
-    color: var(--color-hot);
-  }
-
-  .inform-change {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.1875rem;
-    font-size: var(--text-meta);
-    line-height: 1;
-    color: var(--color-ink-3);
-  }
-
-  .inform-change > svg {
-    align-self: center;
-  }
-
-  .inform-change-rise {
-    color: var(--color-rise);
-  }
-
-  /* ---- The bar -----------------------------------------------------------
-     --now and --prev are percentages of the shared scale; --inform-scale is
-     the scale's end in goals + assists per 90, for the whole-number rules. */
-
-  .inform-bar {
-    grid-area: bar;
+  .inform-track {
     position: relative;
     display: block;
-    height: 0.5rem;
-    border-radius: 2px;
+    min-width: 0;
     background-color: var(--color-sunken);
     background-image: linear-gradient(to right, var(--color-line) 1px, transparent 1px);
     background-size: calc(100% / var(--inform-scale, 1)) 100%;
-    box-shadow: inset 0 0 0 1px var(--color-line-soft);
+    box-shadow:
+      inset 1px 0 0 color-mix(in srgb, var(--color-scrim) 90%, transparent),
+      inset -1px 0 0 var(--color-line-soft);
   }
 
-  .inform-bar-now,
-  .inform-bar-gap,
-  .inform-bar-prev {
+  .inform-chart > li:first-child .inform-track {
+    border-radius: 0.5rem 0.5rem 0 0;
+    box-shadow:
+      inset 1px 0 0 color-mix(in srgb, var(--color-scrim) 90%, transparent),
+      inset -1px 0 0 var(--color-line-soft),
+      inset 0 2px 3px color-mix(in srgb, var(--color-scrim) 90%, transparent);
+  }
+
+  .inform-chart > li:last-child .inform-track {
+    border-radius: 0 0 0.5rem 0.5rem;
+    box-shadow:
+      inset 1px 0 0 color-mix(in srgb, var(--color-scrim) 90%, transparent),
+      inset -1px 0 0 var(--color-line-soft),
+      inset 0 -1px 0 var(--color-line);
+  }
+
+  .inform-chart > li:only-child .inform-track {
+    border-radius: 0.5rem;
+  }
+
+  /* The bar: a raised, matte key. Leader in signal yellow; each row after it a step warmer
+     and a step darker, down to a burnt orange. */
+  .inform-bar {
+    --bar-hue: color-mix(in oklab, var(--color-signal), var(--color-hot) calc(var(--step, 0) * 100%));
+    --bar: color-mix(in oklab, var(--bar-hue), var(--color-scrim) calc(var(--step, 0) * 16%));
+    position: absolute;
+    top: var(--inform-bar-gap);
+    bottom: var(--inform-bar-gap);
+    left: 0;
+    width: var(--now);
+    min-width: 4px;
+    border-radius: 2px 5px 5px 2px;
+    background-color: var(--bar);
+    background-image: linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--color-ink) 26%, transparent) 0,
+      transparent 46%,
+      color-mix(in srgb, var(--color-scrim) 26%, transparent) 100%
+    );
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--color-ink) 42%, transparent),
+      inset 0 -2px 0 color-mix(in srgb, var(--color-scrim) 34%, transparent),
+      inset -1px 0 0 color-mix(in srgb, var(--color-scrim) 22%, transparent),
+      0 1px 0 color-mix(in srgb, var(--color-scrim) 80%, transparent),
+      2px 2px 5px color-mix(in srgb, var(--color-scrim) 70%, transparent);
+    transform-origin: left center;
+    transition:
+      transform 160ms ease,
+      box-shadow 160ms ease,
+      filter 160ms ease;
+  }
+
+  .inform-row:hover .inform-bar,
+  .inform-row[data-active] .inform-bar,
+  .inform-row:focus-visible .inform-bar {
+    transform: translateY(-1px);
+    filter: brightness(1.07);
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--color-ink) 50%, transparent),
+      inset 0 -2px 0 color-mix(in srgb, var(--color-scrim) 34%, transparent),
+      inset -1px 0 0 color-mix(in srgb, var(--color-scrim) 22%, transparent),
+      0 2px 0 color-mix(in srgb, var(--color-scrim) 85%, transparent),
+      3px 5px 9px color-mix(in srgb, var(--color-scrim) 85%, transparent);
+  }
+
+  /* The figure, printed in the bar's end, or just past it when the bar is short. */
+  .inform-value {
     position: absolute;
     top: 0;
     bottom: 0;
-    display: block;
-  }
-
-  .inform-bar-now {
-    left: 0;
-    width: var(--now);
-    min-width: 2px;
-    border-radius: 2px;
-    background-color: var(--color-hot);
-  }
-
-  /* A dip: the ground lost since the window before, from the bar's end to the marker. */
-  .inform-bar-gap {
     left: var(--now);
-    width: calc(var(--prev) - var(--now));
-    background-image: repeating-linear-gradient(
-      135deg,
-      color-mix(in srgb, var(--color-ink) 26%, transparent) 0 1px,
-      transparent 1px 4px
-    );
+    display: flex;
+    align-items: center;
+    padding-inline: 0.4375rem;
+    font-size: 0.8125rem;
+    line-height: 1;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-ink);
+    white-space: nowrap;
+    pointer-events: none;
+    transition: transform 160ms ease;
   }
 
-  /* Where the player stood in the window before. Outlined in the panel colour so it reads
-     both inside the bar (a rise) and past its end (a dip). */
-  .inform-bar-prev {
-    top: -0.25rem;
-    bottom: -0.25rem;
+  .inform-value[data-inside] {
+    left: auto;
+    right: calc(100% - var(--now));
+    color: var(--color-signal-ink);
+  }
+
+  .inform-row:hover .inform-value[data-inside],
+  .inform-row[data-active] .inform-value[data-inside],
+  .inform-row:focus-visible .inform-value[data-inside] {
+    transform: translateY(-1px);
+  }
+
+  /* Where the player stood in the window before: a slim notch at the top and bottom edge,
+     so it never sits under the figure (a rise); past the bar's end it is a full line in the channel (a dip). */
+  .inform-notch {
+    position: absolute;
+    top: var(--inform-bar-gap);
+    bottom: var(--inform-bar-gap);
     left: clamp(1px, var(--prev), calc(100% - 1px));
     width: 2px;
     margin-left: -1px;
-    background-color: var(--color-ink);
-    box-shadow: 0 0 0 1.5px var(--color-surface);
+    background-image: linear-gradient(
+      to bottom,
+      var(--notch) 0 5px,
+      transparent 5px calc(100% - 5px),
+      var(--notch) calc(100% - 5px)
+    );
+    pointer-events: none;
   }
 
-  .inform-row:hover .inform-bar-prev,
-  .inform-row[data-active] .inform-bar-prev {
-    box-shadow: 0 0 0 1.5px var(--color-raised);
+  .inform-notch[data-side='in'] {
+    --notch: color-mix(in srgb, var(--color-signal-ink) 78%, transparent);
   }
 
-  /* ---- Axis and key ------------------------------------------------------ */
+  .inform-notch[data-side='out'] {
+    background: var(--color-ink-4);
+  }
+
+  /* Bars grow in from the left once; the figures follow. */
+  @media (prefers-reduced-motion: no-preference) {
+    .inform-bar {
+      animation: inform-grow 520ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+      animation-delay: calc(var(--i, 0) * 35ms);
+    }
+
+    .inform-value,
+    .inform-notch {
+      animation: inform-fade 260ms ease-out backwards;
+      animation-delay: calc(var(--i, 0) * 35ms + 380ms);
+    }
+  }
+
+  @keyframes inform-grow {
+    from {
+      transform: scaleX(0);
+    }
+  }
+
+  @keyframes inform-fade {
+    from {
+      opacity: 0;
+    }
+  }
+
+  /* ---- Axis --------------------------------------------------------------- */
 
   .inform-axis {
-    grid-template-areas: 'rank avatar bar bar';
     margin-top: 0.375rem;
+    font-size: 0.6875rem;
+    line-height: 0.875rem;
+    color: var(--color-ink-4);
+  }
+
+  .inform-unit {
+    padding-left: 0.25rem;
+    white-space: nowrap;
   }
 
   .inform-axis-scale {
-    grid-area: bar;
     position: relative;
     height: 0.875rem;
-    font-size: 0.6875rem;
-    line-height: 0.875rem;
     font-variant-numeric: tabular-nums;
-    color: var(--color-ink-4);
   }
 
   .inform-axis-scale > span {
@@ -245,104 +292,32 @@
     transform: translateX(-100%);
   }
 
-  .inform-legend {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.25rem 1rem;
-    margin-top: 0.5rem;
-    padding-inline: 0.375rem;
-    font-size: 0.6875rem;
-    line-height: 1rem;
-    color: var(--color-ink-4);
-  }
-
-  .inform-legend-keys,
-  .inform-legend-keys > span {
-    display: inline-flex;
-    align-items: center;
-  }
-
-  .inform-legend-keys {
-    gap: 0.875rem;
-  }
-
-  .inform-legend-keys > span {
-    gap: 0.375rem;
-  }
-
-  .inform-key-now {
-    width: 0.875rem;
-    height: 0.375rem;
-    border-radius: 1px;
-    background-color: var(--color-hot);
-  }
-
-  .inform-key-prev {
-    width: 2px;
-    height: 0.75rem;
-    background-color: var(--color-ink);
-  }
-
   /* ---- Wider screens ----------------------------------------------------- */
 
   @media (min-width: 640px) {
     .inform {
-      --inform-rank: 1.25rem;
-      --inform-avatar: 2.25rem;
-      --inform-gap: 0.875rem;
-      --inform-cols: var(--inform-rank) var(--inform-avatar) clamp(9rem, 22vw, 15rem) minmax(0, 1fr) 7rem;
+      --inform-label: clamp(11rem, 24vw, 15rem);
+      --inform-gap: 0.75rem;
+      --inform-row: 2.375rem;
+      --inform-avatar: 1.75rem;
     }
 
-    .inform-row,
-    .inform-axis {
-      grid-template-areas: 'rank avatar who bar figure';
-      padding-inline: 0.625rem;
+    .inform-label {
+      gap: 0.5rem;
     }
 
-    .inform-row {
-      padding-block: 0.5rem;
+    .inform-rank {
+      width: 1.125rem;
+      font-size: var(--text-meta);
     }
 
-    .inform-avatar {
-      width: 2.25rem !important;
-      height: 2.25rem !important;
-    }
-
-    .inform-badge-inline {
-      display: none;
-    }
-
-    .inform-club {
-      display: flex;
-    }
-
-    .inform-bar {
-      height: 0.625rem;
+    .inform-name {
+      font-size: 0.875rem;
     }
 
     .inform-value {
-      font-size: 1.375rem;
-    }
-
-    .inform-legend {
-      padding-inline: 0.625rem;
-    }
-  }
-
-  @media (min-width: 900px) {
-    .inform {
-      --inform-cols: var(--inform-rank) var(--inform-avatar) clamp(9rem, 22vw, 15rem) minmax(0, 1fr) 3.25rem 7rem;
-    }
-
-    .inform-row,
-    .inform-axis {
-      grid-template-areas: 'rank avatar who bar rating figure';
-    }
-
-    .inform-rating {
-      display: flex;
+      padding-inline: 0.5625rem;
+      font-size: 0.875rem;
     }
   }
 
@@ -464,6 +439,32 @@
 
   .inform-window-now td:last-child {
     color: var(--color-hot);
+  }
+
+  .inform-window tfoot th,
+  .inform-window tfoot td {
+    border-top: 1px solid var(--color-line-soft);
+  }
+
+  .inform-window tfoot th {
+    text-align: left;
+    color: var(--color-ink-4);
+  }
+
+  .inform-window tfoot td {
+    color: var(--color-ink);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .inform-window tfoot svg {
+    display: inline-block;
+    margin-right: 0.1875rem;
+    vertical-align: -0.125em;
+  }
+
+  .inform-window tfoot .inform-window-rise {
+    color: var(--color-rise);
   }
 
   .inform-card-open {

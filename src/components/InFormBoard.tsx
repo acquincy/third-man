@@ -31,6 +31,8 @@ const isFlat = (n: number) => Math.abs(n) < 0.005;
 const pct = (value: number, max: number) => `${Math.min(100, Math.max(0, (value / max) * 100))}%`;
 
 const GAP = 8;
+/** A bar at least this share of the scale carries its figure inside its end; a shorter one, just past it. */
+const VALUE_INSIDE = 0.4;
 
 /**
  * Where the hover card goes: under its row (above when there is no room below), kept inside the
@@ -122,7 +124,10 @@ function FormCard({
   active: ActiveCard;
   onOpenProfile: (player: Player) => void;
 }) {
-  const { player, prev } = leader;
+  const { player, prev, change } = leader;
+  const flat = change !== null && isFlat(change);
+  const rise = change !== null && !flat && change > 0;
+  const dip = change !== null && !flat && change < 0;
   const { cardRef, pos } = useCardPosition(anchor, active.x);
   const line = player.line;
 
@@ -182,6 +187,20 @@ function FormCard({
           <WindowRow label={windowLabel} line={leader} tone="now" />
           {prev && <WindowRow label={beforeLabel} line={prev} tone="before" />}
         </tbody>
+        {change !== null && (
+          <tfoot>
+            <tr>
+              <th scope="row" colSpan={5}>
+                Change per 90
+              </th>
+              <td colSpan={2} className={rise ? 'inform-window-rise' : undefined}>
+                {rise && <TrendUpIcon size={13} />}
+                {dip && <TrendDownIcon size={13} />}
+                {flat ? '0.00' : signed(change)}
+              </td>
+            </tr>
+          </tfoot>
+        )}
       </table>
 
       {active.touch && (
@@ -196,8 +215,9 @@ function FormCard({
 }
 
 /**
- * Who is on hot form, as one bar chart: a row per player, the bar their goals + assists per 90
- * in the window, the marker where they stood in the window before, all on one scale.
+ * Who is on hot form, as one bar chart: a row per player, name and bar on one line, the bar
+ * their goals + assists per 90 in the window with the figure printed on it, a notch where they
+ * stood in the window before, all on one scale and stacked as one block.
  * Hovering, focusing or tapping a row opens a card with the player's season; clicking or Enter
  * opens the profile (on touch the first tap opens the card, the second the profile).
  */
@@ -248,14 +268,15 @@ export function InFormBoard({ board, onOpenProfile }: InFormBoardProps) {
         </div>
         <InfoPopover title="In form" align="right">
           <p>
-            The bar is goals + assists per 90 minutes in {days30 ? 'the last 30 days' : 'the last five games'}, club
-            matches in every competition. All bars share one scale.
+            Each bar is goals + assists per 90 minutes in {days30 ? 'the last 30 days' : 'the last five games'}, club
+            matches in every competition. The figure is printed on the bar. All bars share one scale, and the
+            brightest bar is the leader.
           </p>
           {days30 ? (
             <>
               <p>
-                The marker is the same figure for the 30 days before. A marker inside the bar is a rise; a marker
-                beyond the end of the bar is a dip. No marker: under {HOT_FORM.minPrevMinutes} minutes in that window.
+                The thin notch is the same figure for the 30 days before: on the bar is a rise, past its end is a
+                dip. No notch: under {HOT_FORM.minPrevMinutes} minutes in that window.
               </p>
               <p>
                 On the chart: big-five outfield players with at least {HOT_FORM.minMatches} games and{' '}
@@ -272,24 +293,29 @@ export function InFormBoard({ board, onOpenProfile }: InFormBoardProps) {
               within three weeks). The top {HOT_FORM.limit} are shown. This data has no earlier window to compare with.
             </p>
           )}
+          <p>Point at a row, focus it or tap it for the club, rating, season figures and the change.</p>
         </InfoPopover>
       </header>
 
       <div className="panel panel-pad inform" style={{ '--inform-scale': scaleMax } as CSSProperties}>
         <ol className="inform-chart">
           {leaders.map((leader, index) => {
-            const { player, per90, prevPer90, change, goals, assists, rating } = leader;
+            const { player, per90, prevPer90, change, goals, assists } = leader;
             const club = formatShortClubName(player.squad);
             const flat = change !== null && isFlat(change);
             const rise = change !== null && !flat && change > 0;
-            const dip = change !== null && !flat && change < 0;
             const isActive = active?.id === player.id;
             const changeWords =
               change === null || flat
                 ? ''
                 : `, ${rise ? 'up' : 'down'} ${rate(Math.abs(change))} on the 30 days before`;
-            const barStyle = {
+            const share = scaleMax > 0 ? per90 / scaleMax : 0;
+            const prevShare = prevPer90 !== null && scaleMax > 0 ? prevPer90 / scaleMax : null;
+            const notch = prevShare !== null && prevShare > 0.01 ? (prevShare <= share ? 'in' : 'out') : null;
+            const rowStyle = {
               '--now': pct(per90, scaleMax),
+              '--step': leaders.length > 1 ? index / (leaders.length - 1) : 0,
+              '--i': index,
               ...(prevPer90 !== null ? { '--prev': pct(prevPer90, scaleMax) } : null),
             } as CSSProperties;
 
@@ -304,6 +330,7 @@ export function InFormBoard({ board, onOpenProfile }: InFormBoardProps) {
                   data-form-row="true"
                   data-active={isActive || undefined}
                   className="inform-row"
+                  style={rowStyle}
                   aria-label={`${index + 1}. ${player.name}, ${club}. ${rate(per90)} goals and assists per 90 in ${windowWords}: ${count(
                     goals,
                     'goal'
@@ -335,43 +362,18 @@ export function InFormBoard({ board, onOpenProfile }: InFormBoardProps) {
                     onOpenProfile(player);
                   }}
                 >
-                  <span className="inform-rank">{index + 1}</span>
-                  <PlayerAvatar player={player} size={32} className="inform-avatar" />
-                  <span className="inform-who" data-form-who="true">
-                    <span className="inform-name">
-                      <span className="truncate">{player.name}</span>
-                      <ClubBadge squad={player.squad} size={14} className="inform-badge-inline" />
+                  <span className="inform-label" data-form-who="true">
+                    <span className="inform-rank">{index + 1}</span>
+                    <PlayerAvatar player={player} size={24} className="inform-avatar" />
+                    <span className="inform-name">{player.name}</span>
+                  </span>
+
+                  <span className="inform-track">
+                    <span className="inform-bar" />
+                    {notch && <span className="inform-notch" data-side={notch} />}
+                    <span className="inform-value" data-inside={share >= VALUE_INSIDE || undefined}>
+                      {rate(per90)}
                     </span>
-                    <span className="inform-club">
-                      <ClubBadge squad={player.squad} size={12} />
-                      <span className="truncate">{club}</span>
-                    </span>
-                  </span>
-
-                  <span className="inform-bar" style={barStyle} data-trend={rise ? 'rise' : dip ? 'dip' : undefined}>
-                    {dip && <span className="inform-bar-gap" />}
-                    <span className="inform-bar-now" />
-                    {prevPer90 !== null && <span className="inform-bar-prev" />}
-                  </span>
-
-                  <span className="inform-rating">
-                    {rating !== null && (
-                      <>
-                        <statIcons.rating size={12} />
-                        {rating.toFixed(2)}
-                      </>
-                    )}
-                  </span>
-
-                  <span className="inform-figure">
-                    {change !== null && (
-                      <span className={`inform-change ${rise ? 'inform-change-rise' : ''}`}>
-                        {rise && <TrendUpIcon size={13} />}
-                        {dip && <TrendDownIcon size={13} />}
-                        {flat ? '0.00' : signed(change)}
-                      </span>
-                    )}
-                    <span className="inform-value">{rate(per90)}</span>
                   </span>
                 </button>
               </li>
@@ -380,6 +382,7 @@ export function InFormBoard({ board, onOpenProfile }: InFormBoardProps) {
         </ol>
 
         <div className="inform-axis" aria-hidden="true">
+          <span className="inform-unit">G+A per 90</span>
           <div className="inform-axis-scale">
             {ticks.map((t) => (
               <span
@@ -391,22 +394,6 @@ export function InFormBoard({ board, onOpenProfile }: InFormBoardProps) {
               </span>
             ))}
           </div>
-        </div>
-
-        <div className="inform-legend" aria-hidden="true">
-          <span>G+A per 90</span>
-          {days30 && (
-            <span className="inform-legend-keys">
-              <span>
-                <i className="inform-key-now" />
-                Now
-              </span>
-              <span>
-                <i className="inform-key-prev" />
-                30 days before
-              </span>
-            </span>
-          )}
         </div>
       </div>
 

@@ -1,32 +1,61 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { HALFWAY_STROKE, median } from '../lib/halfway';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { formatShortClubName } from '../lib/clubs';
-import { npGoals, npShots, npxg } from '../lib/stats';
+import { metricValue } from '../lib/metrics';
+import { metric, npGoals, npShots, npxg, per90, type PosGroup, type StatLine } from '../lib/stats';
 import type { Player } from '../types/player';
 import { PlayerAvatar } from './PlayerAvatar';
-import { CloseIcon, CrosshairIcon, GloveIcon, ScatterChartIcon, SearchIcon, TargetIcon, VsEmblemIcon } from './icons';
+import {
+  AerialIcon,
+  CloseIcon,
+  CrosshairIcon,
+  DuelIcon,
+  GloveIcon,
+  PassIcon,
+  PressIcon,
+  ScatterChartIcon,
+  SearchIcon,
+  ShieldIcon,
+  SparkIcon,
+  TackleIcon,
+  TargetIcon,
+  VsEmblemIcon,
+  WallIcon,
+} from './icons';
 import { InfoPopover } from './InfoPopover';
 import { SelectMenu, type SelectOption } from './SelectMenu';
 
-export type ScatterPresetId = 'xg_xa' | 'shot_quality' | 'gk_prevented';
+export type ScatterPresetId =
+  | 'xg_xa'
+  | 'shot_quality'
+  | 'mid_pass_dribble'
+  | 'mid_create_accuracy'
+  | 'mid_win_pass'
+  | 'mid_recover_lose'
+  | 'def_tackle_intercept'
+  | 'def_aerial'
+  | 'def_clear_block'
+  | 'def_beaten_duels'
+  | 'gk_prevented';
 
-type QuadrantKey = 'topLeft' | 'topRight' | 'bottomLeft' | 'bottomRight';
-
-interface QuadrantLabels {
-  topLeft: string;
-  topRight: string;
-  bottomLeft: string;
-  bottomRight: string;
-}
+type PresetGroup = 'Attack' | 'Midfield' | 'Defence' | 'Goalkeepers';
 
 interface ScatterPresetConfig {
   id: ScatterPresetId;
+  /** The section of the picker the chart belongs to. */
+  group: PresetGroup;
+  /** Name in the picker: what goes across, then what goes up. */
   label: string;
+  /** Position groups plotted. */
+  positions: readonly PosGroup[];
+  /** Who is plotted, for the "?". */
+  who: string;
+  /** What the plotted players are ranked by when there are more than `limit`. */
   rankLabel: string;
-  isGK: boolean;
   limit: number;
+  /** Axis titles. */
   xLabel: string;
   yLabel: string;
+  /** Column heads in a dot's card. */
   xShort: string;
   yShort: string;
   /** Decimal places for the x and y figures; whole numbers when omitted. */
@@ -37,31 +66,55 @@ interface ScatterPresetConfig {
   zoomAxes?: boolean;
   /** The same for the x axis, which may then run below zero. */
   zoomX?: boolean;
-  /** Spread for whole-number axes, where many players share a spot. Off for measured values. */
-  jitter?: number;
+  /** A lower figure is the better one on that axis; only the default ranking reads these. */
+  xLowerBetter?: boolean;
+  yLowerBetter?: boolean;
+  /** One more fact for the "?", where an axis needs it. */
+  note?: string;
   getX: (p: Player) => number | null;
   getY: (p: Player) => number | null;
-  getRankScore: (p: Player, x: number, y: number) => number;
+  /** Ranking score; when omitted, the two measures on a common scale, added. */
+  getRankScore?: (p: Player, x: number, y: number) => number;
   /** The third figure in a dot's card. */
   thirdStat: (p: Player) => { label: string; value: string };
-  hasReferenceLine?: boolean;
-  quadrants?: QuadrantLabels;
 }
 
 /** A player needs this many non-penalty shots before their average chance means anything. */
 const MIN_SHOTS_FOR_QUALITY = 15;
 
+/** The position charts plot more of their group than the attack charts: the highest this many. */
+const FIELD_LIMIT = 150;
+
+const OUTFIELD: readonly PosGroup[] = ['CB', 'FB', 'CM', 'AM', 'W', 'ST'];
+const MIDFIELD: readonly PosGroup[] = ['CM', 'AM'];
+const DEFENCE: readonly PosGroup[] = ['CB', 'FB'];
+
 const whole = (n: number | null) => (n === null ? '–' : Math.round(n).toLocaleString('en-US'));
+const minutesStat = (p: Player) => ({ label: 'Min', value: whole(p.minutes) });
+
+/** A catalog metric per 90 (or its rate), for players over the minutes bar. */
+const fromCatalog = (id: string) => {
+  const def = metric(id);
+  return (p: Player) => (p.qualified ? metricValue(p, def, 'per90') : null);
+};
+/** A plain count per 90, for players over the minutes bar. */
+const countPer90 = (pick: (line: StatLine) => number | null) => (p: Player) =>
+  p.qualified ? per90(pick(p.line), p.minutes) : null;
+
+const MIDFIELD_WHO = 'Central and attacking midfielders over the minutes bar.';
+const DEFENCE_WHO = 'Centre-backs and full-backs over the minutes bar.';
 
 export const SCATTER_PRESETS: Record<ScatterPresetId, ScatterPresetConfig> = {
   xg_xa: {
     id: 'xg_xa',
-    label: 'Chances had vs chances made',
-    rankLabel: 'npxG + xA',
-    isGK: false,
+    group: 'Attack',
+    label: 'Expected goals vs expected assists',
+    positions: OUTFIELD,
+    who: 'Outfield players.',
+    rankLabel: 'expected goals plus expected assists',
     limit: 100,
-    xLabel: 'Non-penalty expected goals (npxG)',
-    yLabel: 'Expected assists (xA)',
+    xLabel: 'Expected goals, no penalties',
+    yLabel: 'Expected assists',
     xShort: 'npxG',
     yShort: 'xA',
     xDecimals: 1,
@@ -73,21 +126,17 @@ export const SCATTER_PRESETS: Record<ScatterPresetId, ScatterPresetConfig> = {
       label: 'G+A',
       value: whole((npGoals(p.line) ?? p.line.goals) + p.line.assists),
     }),
-    quadrants: {
-      topLeft: 'Creators',
-      topRight: 'Do both',
-      bottomLeft: 'Supporting cast',
-      bottomRight: 'Chance-getters',
-    },
   },
   shot_quality: {
     id: 'shot_quality',
-    label: 'Shot quality vs shot volume',
-    rankLabel: 'npxG',
-    isGK: false,
+    group: 'Attack',
+    label: 'Shots vs chance per shot',
+    positions: OUTFIELD,
+    who: `Outfield players with at least ${MIN_SHOTS_FOR_QUALITY} shots, penalties left out.`,
+    rankLabel: 'expected goals',
     limit: 100,
-    xLabel: 'Shots (no penalties)',
-    yLabel: 'Average chance per shot (npxG per shot)',
+    xLabel: 'Shots, no penalties',
+    yLabel: 'Chance of scoring per shot',
     xShort: 'Shots',
     yShort: 'xG/shot',
     yIsPercent: true,
@@ -106,66 +155,210 @@ export const SCATTER_PRESETS: Record<ScatterPresetId, ScatterPresetConfig> = {
       const x = npxg(p.line);
       return { label: 'npxG', value: x === null ? '–' : x.toFixed(1) };
     },
-    quadrants: {
-      topLeft: 'Picky shooters',
-      topRight: 'Volume and quality',
-      bottomLeft: 'Few shots, poor ones',
-      bottomRight: 'Shoot on sight',
-    },
+  },
+  mid_pass_dribble: {
+    id: 'mid_pass_dribble',
+    group: 'Midfield',
+    label: 'Line-breaking passes vs dribbles',
+    positions: MIDFIELD,
+    who: MIDFIELD_WHO,
+    rankLabel: 'both measures together',
+    limit: FIELD_LIMIT,
+    xLabel: 'Line-breaking passes per 90',
+    yLabel: 'Dribbles completed per 90',
+    xShort: 'Passes',
+    yShort: 'Dribbles',
+    xDecimals: 2,
+    yDecimals: 2,
+    getX: fromCatalog('lbp'),
+    getY: fromCatalog('dribbles'),
+    thirdStat: minutesStat,
+  },
+  mid_create_accuracy: {
+    id: 'mid_create_accuracy',
+    group: 'Midfield',
+    label: 'Chances created vs pass accuracy',
+    positions: MIDFIELD,
+    who: `${MIDFIELD_WHO} Pass accuracy needs 300 passes.`,
+    rankLabel: 'both measures together',
+    limit: FIELD_LIMIT,
+    xLabel: 'Chances created per 90',
+    yLabel: 'Pass accuracy',
+    xShort: 'Chances',
+    yShort: 'Pass%',
+    xDecimals: 2,
+    yIsPercent: true,
+    zoomAxes: true,
+    getX: fromCatalog('chancesCreated'),
+    getY: fromCatalog('passPct'),
+    thirdStat: minutesStat,
+  },
+  mid_win_pass: {
+    id: 'mid_win_pass',
+    group: 'Midfield',
+    label: 'Ball-winning vs line-breaking passes',
+    positions: MIDFIELD,
+    who: MIDFIELD_WHO,
+    rankLabel: 'both measures together',
+    limit: FIELD_LIMIT,
+    xLabel: 'Tackles + interceptions per 90',
+    yLabel: 'Line-breaking passes per 90',
+    xShort: 'Tkl+Int',
+    yShort: 'Passes',
+    xDecimals: 2,
+    yDecimals: 2,
+    note: 'Tackles and interceptions are adjusted for how much of the ball the team has.',
+    getX: fromCatalog('tklIntPadj'),
+    getY: fromCatalog('lbp'),
+    thirdStat: minutesStat,
+  },
+  mid_recover_lose: {
+    id: 'mid_recover_lose',
+    group: 'Midfield',
+    label: 'Recoveries vs times dispossessed',
+    positions: MIDFIELD,
+    who: `${MIDFIELD_WHO} Dispossessed needs 300 touches.`,
+    rankLabel: 'both measures together',
+    limit: FIELD_LIMIT,
+    xLabel: 'Recoveries per 90',
+    yLabel: 'Dispossessed per 100 touches',
+    xShort: 'Recov.',
+    yShort: 'Disp.',
+    xDecimals: 2,
+    yDecimals: 2,
+    yLowerBetter: true,
+    note: 'Recoveries are adjusted for how much of the ball the team has. Lower is better for dispossessed.',
+    getX: fromCatalog('recoveriesPadj'),
+    getY: fromCatalog('dispPer100'),
+    thirdStat: minutesStat,
+  },
+  def_tackle_intercept: {
+    id: 'def_tackle_intercept',
+    group: 'Defence',
+    label: 'Tackles vs interceptions',
+    positions: DEFENCE,
+    who: DEFENCE_WHO,
+    rankLabel: 'both measures together',
+    limit: FIELD_LIMIT,
+    xLabel: 'Tackles per 90',
+    yLabel: 'Interceptions per 90',
+    xShort: 'Tackles',
+    yShort: 'Int.',
+    xDecimals: 2,
+    yDecimals: 2,
+    getX: countPer90((s) => s.tackles),
+    getY: countPer90((s) => s.interceptions),
+    thirdStat: minutesStat,
+  },
+  def_aerial: {
+    id: 'def_aerial',
+    group: 'Defence',
+    label: 'Aerial duels won vs aerial win rate',
+    positions: DEFENCE,
+    who: `${DEFENCE_WHO} The win rate needs 15 aerial duels.`,
+    rankLabel: 'both measures together',
+    limit: FIELD_LIMIT,
+    xLabel: 'Aerial duels won per 90',
+    yLabel: 'Aerial duels won, %',
+    xShort: 'Won',
+    yShort: 'Won %',
+    xDecimals: 2,
+    yIsPercent: true,
+    zoomAxes: true,
+    getX: fromCatalog('aerialsWon'),
+    getY: fromCatalog('aerialPct'),
+    thirdStat: minutesStat,
+  },
+  def_clear_block: {
+    id: 'def_clear_block',
+    group: 'Defence',
+    label: 'Clearances vs shots blocked',
+    positions: DEFENCE,
+    who: DEFENCE_WHO,
+    rankLabel: 'both measures together',
+    limit: FIELD_LIMIT,
+    xLabel: 'Clearances per 90',
+    yLabel: 'Shots blocked per 90',
+    xShort: 'Clear.',
+    yShort: 'Blocks',
+    xDecimals: 2,
+    yDecimals: 2,
+    note: 'Both are adjusted for how much of the ball the team has.',
+    getX: fromCatalog('clearancesPadj'),
+    getY: fromCatalog('blocksPadj'),
+    thirdStat: minutesStat,
+  },
+  def_beaten_duels: {
+    id: 'def_beaten_duels',
+    group: 'Defence',
+    label: 'Times dribbled past vs duels won',
+    positions: DEFENCE,
+    who: `${DEFENCE_WHO} Duels won needs 30 duels.`,
+    rankLabel: 'both measures together',
+    limit: FIELD_LIMIT,
+    xLabel: 'Times dribbled past per 90',
+    yLabel: 'Duels won, %',
+    xShort: 'Beaten',
+    yShort: 'Duel%',
+    xDecimals: 2,
+    yIsPercent: true,
+    zoomAxes: true,
+    xLowerBetter: true,
+    note: 'Lower is better for times dribbled past.',
+    getX: fromCatalog('dribbledPast'),
+    getY: fromCatalog('duelPct'),
+    thirdStat: minutesStat,
   },
   gk_prevented: {
     id: 'gk_prevented',
-    label: 'Goalkeepers: goals prevented vs save %',
+    group: 'Goalkeepers',
+    label: 'Goals prevented vs save rate',
+    positions: ['GK'],
+    who: 'Goalkeepers over the minutes bar.',
     rankLabel: 'shots on target faced',
-    isGK: true,
     limit: 40,
     xLabel: 'Goals prevented',
-    yLabel: 'Save %',
+    yLabel: 'Shots saved, %',
     xShort: 'Prevented',
     yShort: 'Save%',
     xDecimals: 1,
     yIsPercent: true,
     zoomAxes: true,
     zoomX: true,
+    note: 'Goals prevented: the quality of the shots on target faced, minus goals let in.',
     getX: (p) => (p.qualified ? p.line.goalsPrevented : null),
     getY: (p) => (p.qualified ? p.line.savePct : null),
     getRankScore: (p) => (p.line.saves ?? 0) + (p.line.goalsConceded ?? 0),
     thirdStat: (p) => ({ label: 'Saves', value: whole(p.line.saves) }),
-    quadrants: {
-      topLeft: 'Saving the easy ones',
-      topRight: 'Shot-stoppers',
-      bottomLeft: 'Struggling',
-      bottomRight: 'Beaten only by the best',
-    },
   },
 };
 
-const PRESET_OPTIONS: SelectOption<ScatterPresetId>[] = [
-  {
-    value: 'xg_xa',
-    label: 'Chances had vs made',
-    icon: <CrosshairIcon />,
-    description: 'npxG vs expected assists',
-  },
-  {
-    value: 'shot_quality',
-    label: 'Shot quality vs volume',
-    icon: <TargetIcon />,
-    description: 'npxG per shot vs shots',
-  },
-  {
-    value: 'gk_prevented',
-    label: 'Goalkeepers',
-    icon: <GloveIcon />,
-    description: 'Goals prevented vs save %',
-  },
+/** One glyph per chart, in picker order: attack, midfield, defence, goalkeepers. */
+const PRESET_ICONS: Array<[ScatterPresetId, ReactNode]> = [
+  ['xg_xa', <CrosshairIcon />],
+  ['shot_quality', <TargetIcon />],
+  ['mid_pass_dribble', <PassIcon />],
+  ['mid_create_accuracy', <SparkIcon />],
+  ['mid_win_pass', <PressIcon />],
+  ['mid_recover_lose', <ShieldIcon />],
+  ['def_tackle_intercept', <TackleIcon />],
+  ['def_aerial', <AerialIcon />],
+  ['def_clear_block', <WallIcon />],
+  ['def_beaten_duels', <DuelIcon />],
+  ['gk_prevented', <GloveIcon />],
 ];
+
+/** The picker has no group headings, so each row carries its group under the name. */
+const PRESET_OPTIONS: SelectOption<ScatterPresetId>[] = PRESET_ICONS.map(([id, icon]) => ({
+  value: id,
+  label: SCATTER_PRESETS[id].label,
+  icon,
+  description: SCATTER_PRESETS[id].group,
+}));
 
 const DOT_YELLOW = 'var(--color-signal)';
 /** Ring colour for the avatar in a dot's card, which needs a plain colour value. */
 const DOT_RING = '#F5D500';
-
-const QUADRANT_ORDER: QuadrantKey[] = ['topLeft', 'topRight', 'bottomLeft', 'bottomRight'];
 
 interface PlotPoint {
   player: Player;
@@ -203,28 +396,16 @@ interface ScatterPlotProps {
 }
 
 /**
- * Uncorrelated deterministic seeded PRNG (FNV-1a seed + SplitMix32 avalanche)
- * producing independent uniform floats in [0, 1) without diagonal correlation.
+ * Round-number ticks from `minVal` up to `maxVal`. Whole numbers unless `fine`, which lets
+ * the step go below one for per-90 figures.
  */
-function seededUnitPair(id: string): [number, number] {
-  let h = 2166136261;
-  for (let i = 0; i < id.length; i++) {
-    h ^= id.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-
-  const mix = (s: number) => {
-    let z = (s + 0x9e3779b9) | 0;
-    z = Math.imul(z ^ (z >>> 16), 0x85ebca6b);
-    z = Math.imul(z ^ (z >>> 13), 0xc2b2ae35);
-    return ((z ^ (z >>> 16)) >>> 0) / 4294967296;
-  };
-
-  return [mix(h), mix(h ^ 0x517cc1b7)];
-}
-
-function computeNiceTicks(minVal: number, maxVal: number, targetCount = 5): number[] {
-  const span = Math.max(1, maxVal - minVal);
+function computeNiceTicks(
+  minVal: number,
+  maxVal: number,
+  targetCount: number,
+  fine: boolean
+): { ticks: number[]; step: number } {
+  const span = maxVal - minVal > 0 ? maxVal - minVal : 1;
   const roughStep = span / targetCount;
   const pow10 = Math.pow(10, Math.floor(Math.log10(roughStep)));
   const fraction = roughStep / pow10;
@@ -234,20 +415,21 @@ function computeNiceTicks(minVal: number, maxVal: number, targetCount = 5): numb
   else if (fraction <= 5) step = 5 * pow10;
   else step = 10 * pow10;
 
-  if (step < 1) step = 1;
+  if (!fine && step < 1) step = 1;
 
   const start = Math.floor(minVal / step) * step;
   const ticks: number[] = [];
-  for (let v = start; v <= maxVal + step * 0.001; v += step) {
-    ticks.push(Math.round(v));
+  for (let i = 0; start + i * step <= maxVal + step * 0.001; i++) {
+    ticks.push(Number((start + i * step).toFixed(6)));
   }
-  if (ticks[ticks.length - 1] < maxVal) {
-    ticks.push(ticks[ticks.length - 1] + Math.round(step));
-  }
-  if (ticks.length < 2) {
-    ticks.push(ticks[0] + Math.round(step));
-  }
-  return ticks;
+  if (ticks.length < 2) ticks.push(Number((start + step).toFixed(6)));
+  return { ticks, step };
+}
+
+/** A tick's label: as many decimals as its step needs. */
+function formatTick(tick: number, step: number): string {
+  if (step >= 1) return tick.toLocaleString('en-US');
+  return tick.toFixed(step >= 0.1 ? 1 : 2);
 }
 
 export function ScatterPlot({
@@ -262,7 +444,6 @@ export function ScatterPlot({
   loading = false,
 }: ScatterPlotProps) {
   const uid = useId().replace(/:/g, '');
-  const plotClipId = `scatter-clip-${uid}`;
   const containerRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<{ width: number; height: number }>({
     width: 960,
@@ -322,31 +503,43 @@ export function ScatterPlot({
     xDomainMax,
     yDomainMin,
     yDomainMax,
-    conversionSlope,
+    xStep,
+    yStep,
   } = useMemo(() => {
-    // Exclude GK from outfield presets; restrict to GK for GK presets
-    const scopedPool = config.isGK
-      ? players.filter((p) => p.roleGroup === 'GK')
-      : players.filter((p) => p.roleGroup !== 'GK');
+    // Each chart plots its own position groups
+    const scopedPool = players.filter((p) => config.positions.includes(p.roleGroup));
 
-    const ranked = scopedPool
+    const measured = scopedPool
       .map((player) => {
         const rx = config.getX(player);
         const ry = config.getY(player);
         if (rx === null || ry === null || !Number.isFinite(rx) || !Number.isFinite(ry)) {
           return null;
         }
-        return {
-          player,
-          rawX: rx,
-          rawY: ry,
-          rankScore: config.getRankScore(player, rx, ry),
-        };
+        return { player, rawX: rx, rawY: ry };
       })
-      .filter(
-        (item): item is { player: Player; rawX: number; rawY: number; rankScore: number } =>
-          item !== null
-      )
+      .filter((item): item is { player: Player; rawX: number; rawY: number } => item !== null);
+
+    // Without a ranking of its own, a chart ranks on both measures: each put on a 0 to 1
+    // scale across the group (turned over where lower is better), then added.
+    const scale = (values: number[], lowerBetter?: boolean) => {
+      const lo = Math.min(...values);
+      const span = Math.max(...values) - lo;
+      return (v: number) => {
+        const unit = span > 0 ? (v - lo) / span : 0;
+        return lowerBetter ? 1 - unit : unit;
+      };
+    };
+    const unitX = scale(measured.map((m) => m.rawX), config.xLowerBetter);
+    const unitY = scale(measured.map((m) => m.rawY), config.yLowerBetter);
+
+    const ranked = measured
+      .map((item) => ({
+        ...item,
+        rankScore: config.getRankScore
+          ? config.getRankScore(item.player, item.rawX, item.rawY)
+          : unitX(item.rawX) + unitY(item.rawY),
+      }))
       .sort((a, b) => {
         if (b.rankScore !== a.rankScore) return b.rankScore - a.rankScore;
         if (b.rawX !== a.rawX) return b.rawX - a.rawX;
@@ -358,16 +551,12 @@ export function ScatterPlot({
     let maxX = 0;
     let minY = Infinity;
     let maxY = 0;
-    let sumX = 0;
-    let sumY = 0;
 
     for (const item of ranked) {
       if (item.rawX < minX) minX = item.rawX;
       if (item.rawX > maxX) maxX = item.rawX;
       if (item.rawY < minY) minY = item.rawY;
       if (item.rawY > maxY) maxY = item.rawY;
-      sumX += item.rawX;
-      sumY += item.rawY;
     }
 
     if (ranked.length === 0) {
@@ -380,42 +569,41 @@ export function ScatterPlot({
     const useZoomX = Boolean(config.zoomX && ranked.length > 1);
     const useZoomY = Boolean(config.zoomAxes && ranked.length > 1);
 
+    // Small per-90 figures get an axis with steps below one; everything else keeps whole numbers.
+    const fineX = (config.xDecimals ?? 0) > 0 && maxX - (useZoomX ? minX : 0) < 6;
+    const fineY = !config.yIsPercent && (config.yDecimals ?? 0) > 0 && maxY < 6;
+
     // A zoomed x axis starts just under the lowest value, below zero when the measure goes there.
-    const xLo = useZoomX ? Math.floor(minX - 1) : 0;
-    const xHi = Math.max(xLo + 4, Math.ceil(maxX * (useZoomX ? 1.04 : 1.08)));
+    const xLo = useZoomX ? (fineX ? minX - (maxX - minX) * 0.06 : Math.floor(minX - 1)) : 0;
+    const xHi = fineX
+      ? Math.max(xLo + 0.4, xLo + (maxX - xLo) * 1.08)
+      : Math.max(xLo + 4, Math.ceil(maxX * (useZoomX ? 1.04 : 1.08)));
 
     const yLo = useZoomY ? Math.max(0, Math.floor(minY - 3)) : 0;
     const yHi = config.yIsPercent
       ? Math.min(100, Math.max(yLo + 10, Math.ceil(maxY + 2)))
-      : Math.max(yLo + 4, Math.ceil(maxY * 1.1));
+      : fineY
+        ? Math.max(yLo + 0.4, yLo + (maxY - yLo) * 1.1)
+        : Math.max(yLo + 4, Math.ceil(maxY * 1.1));
 
     // Ticks stay on round numbers, but the axis ends just past the data
     // instead of running on to the next round tick and leaving dead space.
     // Few ticks: enough to read the scale, no more.
-    const xtAll = computeNiceTicks(xLo, xHi, isMobile ? 3 : 4);
-    const ytAll = computeNiceTicks(yLo, yHi, 3);
-    const xDomMin = xtAll[0] ?? 0;
-    const yDomMin = ytAll[0] ?? 0;
-    const xDomMax = Math.max(xHi, xDomMin + 1);
-    const yDomMax = Math.max(yHi, yDomMin + 1);
-    const xt = xtAll.filter((t) => t <= xDomMax);
-    const yt = ytAll.filter((t) => t <= yDomMax);
+    const xNice = computeNiceTicks(xLo, xHi, isMobile ? 3 : 4, fineX);
+    const yNice = computeNiceTicks(yLo, yHi, 3, fineY);
+    const xDomMin = xNice.ticks[0] ?? 0;
+    const yDomMin = yNice.ticks[0] ?? 0;
+    const xDomMax = Math.max(xHi, xDomMin + xNice.step);
+    const yDomMax = Math.max(yHi, yDomMin + yNice.step);
+    const xt = xNice.ticks.filter((t) => t <= xDomMax);
+    const yt = yNice.ticks.filter((t) => t <= yDomMax);
 
-    const xSpan = Math.max(1, xDomMax - xDomMin);
-    const ySpan = Math.max(1, yDomMax - yDomMin);
+    const xSpan = xDomMax - xDomMin;
+    const ySpan = yDomMax - yDomMin;
 
     const pts: PlotPoint[] = ranked.map(({ player, rawX, rawY, rankScore }) => {
-      // Independent uncorrelated jitter on both axes, seeded per player; none for measured values
-      const [u1, u2] = seededUnitPair(player.id);
-      const spread = config.jitter ?? 0;
-      const jx = (u1 * 2 - 1) * spread;
-      const jy = (u2 * 2 - 1) * spread;
-
-      const plotX = Math.max(xDomMin, Math.min(xDomMax, rawX + jx));
-      const plotY = Math.max(
-        yDomMin,
-        Math.min(config.yIsPercent ? Math.min(100, yDomMax) : yDomMax, rawY + jy)
-      );
+      const plotX = Math.max(xDomMin, Math.min(xDomMax, rawX));
+      const plotY = Math.max(yDomMin, Math.min(yDomMax, rawY));
 
       const cx = margin.left + ((plotX - xDomMin) / xSpan) * plotW;
       const cy = margin.top + plotH - ((plotY - yDomMin) / ySpan) * plotH;
@@ -450,13 +638,6 @@ export function ScatterPlot({
       return a.rankScore - b.rankScore;
     });
 
-    const slope =
-      config.hasReferenceLine && sumX > 0 && sumY > 0
-        ? sumY / sumX
-        : config.hasReferenceLine
-          ? 0.12
-          : null;
-
     return {
       points: pts,
       xTicks: xt,
@@ -465,12 +646,12 @@ export function ScatterPlot({
       xDomainMax: xDomMax,
       yDomainMin: yDomMin,
       yDomainMax: yDomMax,
-      conversionSlope: slope,
+      xStep: xNice.step,
+      yStep: yNice.step,
     };
   }, [
     players,
     config,
-    preset,
     isMobile,
     margin.left,
     margin.top,
@@ -505,19 +686,6 @@ export function ScatterPlot({
     let searchLabelCount = 0;
     const boxes: Array<{ left: number; right: number; top: number; bottom: number }> = [];
     const results: PlacedLabel[] = [];
-
-    // Reserve the four corner captions so player names never land on them.
-    if (config.quadrants && !isMobile) {
-      const capW = (text: string) => text.length * 6.6 + 10;
-      const right = margin.left + plotW;
-      const bottom = margin.top + plotH;
-      boxes.push(
-        { left: margin.left, right: margin.left + 12 + capW(config.quadrants.topLeft), top: margin.top, bottom: margin.top + 24 },
-        { left: right - 12 - capW(config.quadrants.topRight), right, top: margin.top, bottom: margin.top + 24 },
-        { left: margin.left, right: margin.left + 12 + capW(config.quadrants.bottomLeft), top: bottom - 26, bottom: bottom - 4 },
-        { left: right - 12 - capW(config.quadrants.bottomRight), right, top: bottom - 26, bottom: bottom - 4 }
-      );
-    }
 
     // A name must not sit on top of another named player's dot.
     for (const pt of candidates) {
@@ -610,47 +778,12 @@ export function ScatterPlot({
     }
 
     return results;
-  }, [points, maxAutoLabels, isMobile, margin.left, margin.right, margin.top, plotW, plotH, size.width, config.quadrants]);
+  }, [points, maxAutoLabels, isMobile, margin.left, margin.right, margin.top, plotW, plotH, size.width]);
 
   const hoveredPoint = useMemo(
     () => (!suppressTooltip && hoveredId ? points.find((p) => p.player.id === hoveredId) ?? null : null),
     [suppressTooltip, hoveredId, points]
   );
-
-  const refLine = useMemo(() => {
-    if (conversionSlope === null || conversionSlope <= 0) return null;
-    const xAtMaxY = yDomainMax / conversionSlope;
-    const endXData = Math.min(xDomainMax, xAtMaxY);
-    const endYData = endXData * conversionSlope;
-
-    const xSpan = Math.max(1, xDomainMax - xDomainMin);
-    const ySpan = Math.max(1, yDomainMax - yDomainMin);
-
-    const x1 = margin.left;
-    const y1 = margin.top + plotH;
-    const x2 = margin.left + ((endXData - xDomainMin) / xSpan) * plotW;
-    const y2 = margin.top + plotH - ((endYData - yDomainMin) / ySpan) * plotH;
-
-    const pctLabel = `${(conversionSlope * 100).toFixed(1)}% conv.`;
-    return { x1, y1, x2, y2, pctLabel };
-  }, [conversionSlope, xDomainMin, xDomainMax, yDomainMin, yDomainMax, margin.left, margin.top, plotW, plotH]);
-
-  // Quadrants split at the plotted group's medians (the halfway lines), so
-  // "top right" means the better half on both measures.
-  const { midX, midY } = useMemo(() => {
-    if (points.length === 0) {
-      return { midX: margin.left + plotW / 2, midY: margin.top + plotH / 2 };
-    }
-    const medX = median(points.map((p) => p.rawX));
-    const medY = median(points.map((p) => p.rawY));
-    const sx = Math.max(1, xDomainMax - xDomainMin);
-    const sy = Math.max(1, yDomainMax - yDomainMin);
-    const clamp = (v: number) => Math.max(0.08, Math.min(0.92, v));
-    return {
-      midX: margin.left + clamp((medX - xDomainMin) / sx) * plotW,
-      midY: margin.top + plotH - clamp((medY - yDomainMin) / sy) * plotH,
-    };
-  }, [points, xDomainMin, xDomainMax, yDomainMin, yDomainMax, margin.left, margin.top, plotW, plotH]);
 
   const labelledIds = useMemo(() => new Set(placedLabels.map((l) => l.playerId)), [placedLabels]);
 
@@ -676,13 +809,14 @@ export function ScatterPlot({
         ? val.toFixed(decimals)
         : Math.round(val).toLocaleString('en-US');
 
-  const scopeLabel =
+  const shownLine =
     points.length >= config.limit
-      ? `Top ${config.limit} · by ${config.rankLabel}`
-      : `Top ${points.length} of ${config.limit} · by ${config.rankLabel}`;
+      ? `The top ${config.limit} by ${config.rankLabel} are shown.`
+      : `All ${points.length} who qualify are shown.`;
 
-  const xSpan = Math.max(1, xDomainMax - xDomainMin);
-  const ySpan = Math.max(1, yDomainMax - yDomainMin);
+  const xSpan = xDomainMax - xDomainMin || 1;
+  const ySpan = yDomainMax - yDomainMin || 1;
+  const shadeId = `scatter-shade-${uid}`;
 
   return (
     <div className="panel min-w-0">
@@ -698,19 +832,10 @@ export function ScatterPlot({
               Each dot is one player. Across: {config.xLabel}. Up: {config.yLabel}.
             </p>
             <p>
-              The dashed lines mark the median on each measure. The shaded corner holds the players
-              above the median on both.
+              {config.who} {shownLine} The {maxAutoLabels} highest are named.
             </p>
-            {config.quadrants && (
-              <p>
-                Corners: top left, {config.quadrants.topLeft}; top right, {config.quadrants.topRight};
-                bottom left, {config.quadrants.bottomLeft}; bottom right, {config.quadrants.bottomRight}.
-              </p>
-            )}
-            <p>
-              Showing the {scopeLabel.replace(' · ', ', ranked ')}. The {maxAutoLabels} highest are
-              named. The competition, league and club filters narrow who is included.
-            </p>
+            {config.note && <p>{config.note}</p>}
+            <p>The competition, league and club filters narrow who is included.</p>
             <p>
               Select a dot to put the player in the VS picker; pick a second and press VS to compare
               them. The search box highlights a player by name.
@@ -760,7 +885,8 @@ export function ScatterPlot({
         </div>
       </div>
 
-      {/* Responsive Interactive SVG Canvas */}
+      {/* The plot, in a well cut into the panel */}
+      <div className="panel-sunken scatter-well">
       <div ref={containerRef} className="relative w-full select-none">
         {loading ? (
           <div className="h-[360px] sm:h-[460px] flex items-center justify-center text-meta text-ink-4">
@@ -781,20 +907,14 @@ export function ScatterPlot({
             onMouseLeave={() => setHoveredId(null)}
           >
             <defs>
-              <clipPath id={plotClipId}>
-                <rect x={margin.left} y={margin.top} width={plotW} height={plotH} />
-              </clipPath>
+              {/* Light from the top left, shade at the lower edge: a dot reads as a matte ball */}
+              <radialGradient id={shadeId} cx="0.34" cy="0.3" r="0.8">
+                <stop offset="0" stopColor="var(--color-ink)" stopOpacity={0.5} />
+                <stop offset="0.42" stopColor="var(--color-ink)" stopOpacity={0} />
+                <stop offset="0.62" stopColor="var(--color-scrim)" stopOpacity={0} />
+                <stop offset="1" stopColor="var(--color-scrim)" stopOpacity={0.55} />
+              </radialGradient>
             </defs>
-
-            {/* Above the median on both measures */}
-            <rect
-              x={midX}
-              y={margin.top}
-              width={Math.max(0, margin.left + plotW - midX)}
-              height={Math.max(0, midY - margin.top)}
-              fill="var(--color-ink)"
-              fillOpacity={0.03}
-            />
 
             {/* Horizontal gridlines & Y ticks */}
             {yTicks.map((tick) => {
@@ -813,7 +933,7 @@ export function ScatterPlot({
                     />
                   )}
                   <text x={margin.left - 8} y={y + 4} textAnchor="end" className="scatter-text">
-                    {config.yIsPercent ? `${tick}%` : tick.toLocaleString('en-US')}
+                    {config.yIsPercent ? `${tick}%` : formatTick(tick, yStep)}
                   </text>
                 </g>
               );
@@ -830,7 +950,7 @@ export function ScatterPlot({
                   textAnchor="middle"
                   className="scatter-text"
                 >
-                  {tick.toLocaleString('en-US')}
+                  {formatTick(tick, xStep)}
                 </text>
               );
             })}
@@ -843,47 +963,6 @@ export function ScatterPlot({
               strokeWidth={1}
             />
 
-            {/* Halfway lines */}
-            <g className="pointer-events-none" aria-hidden="true">
-              <line
-                x1={midX}
-                y1={margin.top}
-                x2={midX}
-                y2={margin.top + plotH}
-                {...HALFWAY_STROKE}
-              />
-              <line
-                x1={margin.left}
-                y1={midY}
-                x2={margin.left + plotW}
-                y2={midY}
-                {...HALFWAY_STROKE}
-              />
-            </g>
-
-            {/* Corner names, where there is room for them; a phone reads them in the "?" */}
-            {config.quadrants && !isMobile && (
-              <g className="pointer-events-none select-none" aria-hidden="true">
-                {QUADRANT_ORDER.map((key) => {
-                  const isRight = key === 'topRight' || key === 'bottomRight';
-                  const isBottom = key === 'bottomLeft' || key === 'bottomRight';
-                  return (
-                    <text
-                      key={key}
-                      x={isRight ? margin.left + plotW - 10 : margin.left + 10}
-                      y={isBottom ? margin.top + plotH - 10 : margin.top + 16}
-                      textAnchor={isRight ? 'end' : 'start'}
-                      className="scatter-text"
-                      style={key === 'topRight' ? { fill: 'var(--color-signal)' } : undefined}
-                      fillOpacity={key === 'topRight' ? 0.85 : 0.75}
-                    >
-                      {config.quadrants?.[key]}
-                    </text>
-                  );
-                })}
-              </g>
-            )}
-
             {/* Axis titles: short, with direction arrows */}
             <text
               x={margin.left + plotW}
@@ -892,35 +971,11 @@ export function ScatterPlot({
               className="scatter-text"
               aria-hidden="true"
             >
-              {config.xShort} →
+              {config.xLabel} →
             </text>
             <text x={isMobile ? 4 : 10} y={margin.top - 14} className="scatter-text" aria-hidden="true">
-              ↑ {config.yShort}
+              ↑ {config.yLabel}
             </text>
-
-            {/* Diagonal Conversion Reference Line (Shooting preset) */}
-            {refLine && (
-              <g className="pointer-events-none" aria-hidden="true">
-                <line
-                  x1={refLine.x1}
-                  y1={refLine.y1}
-                  x2={refLine.x2}
-                  y2={refLine.y2}
-                  stroke="var(--color-ink)"
-                  strokeOpacity={0.35}
-                  strokeWidth={1.25}
-                  strokeDasharray="5 4"
-                />
-                <text
-                  x={Math.max(margin.left + 60, refLine.x2 - 6)}
-                  y={Math.max(margin.top + 30, refLine.y2 - 6)}
-                  textAnchor="end"
-                  className="scatter-text"
-                >
-                  {refLine.pctLabel}
-                </text>
-              </g>
-            )}
 
             {/* Player dots: one flat colour; the named and the chosen are larger and solid */}
             {points.map((pt) => {
@@ -941,11 +996,8 @@ export function ScatterPlot({
                       : 4;
 
               // Named players carry the story; the rest of the field recedes.
-              const fillOpacity = dimmed
-                ? 0.12
-                : pt.isSelected || pt.isSearchMatch || isHovered || isNamed
-                  ? 1
-                  : 0.38;
+              const strong = !dimmed && (pt.isSelected || pt.isSearchMatch || isHovered || isNamed);
+              const fillOpacity = dimmed ? 0.12 : strong ? 1 : 0.38;
 
               return (
                 <g
@@ -988,14 +1040,32 @@ export function ScatterPlot({
                     />
                   )}
 
+                  {/* The shadow a raised dot throws on the well */}
+                  {strong && (
+                    <circle
+                      cx={pt.cx}
+                      cy={pt.cy + 1.75}
+                      r={radius + 0.75}
+                      fill="var(--color-scrim)"
+                      fillOpacity={0.7}
+                    />
+                  )}
+
                   <circle
                     cx={pt.cx}
                     cy={pt.cy}
                     r={radius}
                     fill={DOT_YELLOW}
                     fillOpacity={fillOpacity}
-                    stroke="var(--color-surface)"
+                    stroke="var(--color-sunken)"
                     strokeWidth={isNamed ? 1.5 : 0.75}
+                  />
+                  <circle
+                    cx={pt.cx}
+                    cy={pt.cy}
+                    r={radius}
+                    fill={`url(#${shadeId})`}
+                    fillOpacity={strong ? 1 : dimmed ? 0.15 : 0.5}
                   />
                 </g>
               );
@@ -1074,6 +1144,7 @@ export function ScatterPlot({
             </span>
           </div>
         )}
+      </div>
       </div>
     </div>
   );

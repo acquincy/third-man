@@ -285,9 +285,7 @@ export function IndexView({
             <RaceChart
               chart={activeTab}
               players={boardPlayers}
-              compareTray={compareTray}
               onOpenProfile={onOpenProfile}
-              onToggleCompare={onToggleCompare}
             />
           )}
         </div>

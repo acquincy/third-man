@@ -1,5 +1,4 @@
 import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { median } from '../lib/halfway';
 import { formatShortClubName } from '../lib/clubs';
 import { metricValue } from '../lib/metrics';
 import { metric, npGoals, npShots, npxg } from '../lib/stats';
@@ -8,10 +7,8 @@ import { ClubBadge } from './ClubBadge';
 import {
   BallIcon,
   BootIcon,
-  CheckIcon,
   CrosshairIcon,
   GloveIcon,
-  PlusIcon,
   ScatterChartIcon,
   SparkIcon,
   StarIcon,
@@ -30,6 +27,7 @@ interface RaceRow {
   total: number;
   /** One or two stacked parts that sum to `total`. */
   parts: number[];
+  /** The figure at the end of the bar, to the board's own number of decimals. */
   valueText: string;
   detail: string;
   /** Shown in the card that appears when the row is hovered. */
@@ -257,7 +255,7 @@ export const RACE_CHARTS: Record<RaceChartId, RaceChartDef> = {
     id: 'u21',
     tab: 'Wonderkids',
     icon: StarIcon,
-    title: '21 and under',
+    title: 'Goals + assists, 21 and under',
     about:
       'Goals plus assists for players aged 21 or younger. Penalties are left out of the goals where the competition records them.',
     legend: ['Goals', 'Assists'],
@@ -361,16 +359,13 @@ export function ChartTabBar({
   );
 }
 
-// Parts of one bar share a colour and differ by strength, so hue stays
-// free to mean one thing: yellow is the leading row.
-const PART_OPACITY = [1, 0.45];
+/** The two parts of a stacked bar; the key in the board's header uses the same classes. */
+const PART_CLASS = ['race-part-a', 'race-part-b'];
 
 interface RaceChartProps {
   chart: RaceChartId;
   players: Player[];
-  compareTray: Player[];
   onOpenProfile: (player: Player) => void;
-  onToggleCompare: (player: Player) => void;
   loading?: boolean;
 }
 
@@ -378,29 +373,18 @@ interface RaceChartProps {
  * A ranked top-10 bar chart: rank, player, one bar, one number. The longest bar is always the
  * best, and stacked charts show how the total is made up.
  */
-export function RaceChart({
-  chart,
-  players,
-  compareTray,
-  onOpenProfile,
-  onToggleCompare,
-  loading = false,
-}: RaceChartProps) {
+export function RaceChart({ chart, players, onOpenProfile, loading = false }: RaceChartProps) {
   const def = RACE_CHARTS[chart];
   const field = useMemo(() => def.build(players), [def, players]);
   const rows = useMemo(() => field.slice(0, TOP_N), [field]);
   const max = rows.length > 0 ? Math.max(...rows.map((r) => r.total)) : 1;
-  // Halfway line: the median of everyone who qualifies, not just the ten shown.
-  const fieldMedianPct =
-    field.length > TOP_N ? (median(field.map((r) => r.total)) / max) * 100 : null;
-  const selected = useMemo(() => new Set(compareTray.map((p) => p.id)), [compareTray]);
   // The stats card trails the cursor, as it does on the scatter's dots.
   const [hover, setHover] = useState<{ id: string; x: number; y: number } | null>(null);
   const hoveredRow = hover ? rows.find((r) => r.player.id === hover.id) ?? null : null;
   const Icon = def.icon;
 
   return (
-    <div className="panel race-chart min-w-0">
+    <div className={`panel race-chart min-w-0 ${def.legend ? 'race-chart-split' : ''}`}>
       <div className="race-head">
         <div className="flex items-center gap-1.5 min-w-0">
           <h3 className="section-title section-title-sm flex items-center gap-2 min-w-0">
@@ -412,9 +396,7 @@ export function RaceChart({
             <p>
               The ten highest are shown, best first.
               {def.legend &&
-                ` The solid part of a bar is ${def.legend[0].toLowerCase()}, the faint part ${def.legend[1].toLowerCase()}.`}
-              {fieldMedianPct !== null &&
-                ' The dashed line is the median of every player who qualifies, not only these ten.'}
+                ` Each bar is split into ${def.legend[0].toLowerCase()}, then ${def.legend[1].toLowerCase()}.`}
             </p>
           </InfoPopover>
         </div>
@@ -423,7 +405,7 @@ export function RaceChart({
           <div className="race-legend" aria-hidden="true">
             {def.legend.map((name, i) => (
               <span key={name} className="inline-flex items-center gap-1.5">
-                <span className="race-legend-key" style={{ opacity: PART_OPACITY[i] }} />
+                <span className={`race-legend-key ${PART_CLASS[i]}`} />
                 {name}
               </span>
             ))}
@@ -440,10 +422,10 @@ export function RaceChart({
       ) : (
         <ol className="race-rows">
           {rows.map((row, index) => {
-            const isSelected = selected.has(row.player.id);
             const widthPct = Math.max(3, (row.total / max) * 100);
-            // A unit ("54 min") is set small beside the figure so it never wraps.
-            const unit = row.valueText.match(/^(\S+) (\D+)$/);
+            // A leading sign is set apart from its figure, so the digits stay in one column.
+            const sign = /^[+\-−]/.test(row.valueText) ? row.valueText[0] : '';
+            const figure = sign ? row.valueText.slice(1) : row.valueText;
             return (
               <li
                 key={row.player.id}
@@ -475,47 +457,27 @@ export function RaceChart({
                 </button>
 
                 <div aria-hidden="true" className="race-track">
-                  <div className="race-bar" style={{ transform: `scaleX(${widthPct / 100})` }}>
+                  <div className="race-bar" style={{ width: `${widthPct}%` }}>
                     {row.parts.map((part, i) =>
                       part > 0 ? (
                         <span
                           key={i}
-                          className="h-full bg-current"
-                          style={{ flexGrow: part, flexBasis: 0, opacity: PART_OPACITY[i] }}
+                          className={`race-part ${def.legend ? PART_CLASS[i] : ''}`}
+                          style={{ flexGrow: part }}
                         />
                       ) : null
                     )}
                   </div>
-                  {fieldMedianPct !== null && (
-                    <span className="halfway-line race-median" style={{ left: `${fieldMedianPct}%` }} />
-                  )}
                 </div>
 
                 <span className="race-value">
-                  {unit ? (
-                    <>
-                      {unit[1]}
-                      <span className="font-sans text-meta font-medium text-ink-4 ml-1">{unit[2]}</span>
-                    </>
-                  ) : (
-                    row.valueText
+                  {sign && (
+                    <span className={`race-sign ${sign === '+' ? 'race-sign-up' : 'race-sign-down'}`}>
+                      {sign}
+                    </span>
                   )}
+                  {figure}
                 </span>
-
-                <button
-                  type="button"
-                  onClick={() => onToggleCompare(row.player)}
-                  aria-pressed={isSelected}
-                  aria-label={
-                    isSelected
-                      ? `Remove ${row.player.name} from comparison`
-                      : `Add ${row.player.name} to comparison`
-                  }
-                  title={isSelected ? 'Remove from comparison' : 'Add to comparison'}
-                  className={`btn btn-ghost btn-icon btn-sm ${isSelected ? 'text-signal' : ''}`}
-                >
-                  {isSelected ? <CheckIcon /> : <PlusIcon />}
-                </button>
               </li>
             );
           })}
