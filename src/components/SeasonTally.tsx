@@ -28,6 +28,7 @@ interface CompRow {
 }
 
 const n = (v: number) => v.toLocaleString('en-US');
+const SEASON = '2026/27';
 
 /** A league, the Champions League, or a cup (everything from the match log outside those two). */
 function iconOf(row: CompRow): IconComponent {
@@ -37,9 +38,10 @@ function iconOf(row: CompRow): IconComponent {
 }
 
 /**
- * The season at a glance: games, goals, assists and minutes across every club competition, with
- * a toggle that opens the same numbers per competition (the league, the Champions League, then
- * the cups and the rest). Picking the league or the Champions League switches the stats below.
+ * The season at a glance: games, goals, assists and minutes across every club competition. The
+ * Expand button under it opens the same numbers per competition (the league, the Champions League,
+ * then the cups and the rest), each with its mark; the columns are icons on a phone and icons with
+ * names from 640px. Picking the league or the Champions League switches the stats below.
  */
 export function SeasonTally({ player, comp, onSelectComp, accent }: SeasonTallyProps) {
   const [open, setOpen] = useState(false);
@@ -119,43 +121,38 @@ export function SeasonTally({ player, comp, onSelectComp, accent }: SeasonTallyP
     { label: total.apps === 1 ? 'Game' : 'Games', value: total.apps, Icon: statIcons.games },
     { label: total.goals === 1 ? 'Goal' : 'Goals', value: total.goals, Icon: statIcons.goals },
     { label: total.assists === 1 ? 'Assist' : 'Assists', value: total.assists, Icon: statIcons.assists },
-    { label: 'Minutes', value: total.minutes, Icon: statIcons.minutes },
+    { label: 'Mins', value: total.minutes, Icon: statIcons.minutes },
+  ];
+  /** The columns of the breakdown: an icon on a phone, the icon and its name from 640px. */
+  const columns = [
+    { label: 'Games', Icon: statIcons.games },
+    { label: 'Goals', Icon: statIcons.goals },
+    { label: 'Assists', Icon: statIcons.assists },
+    { label: 'Min', Icon: statIcons.minutes },
   ];
 
   return (
-    <div className="panel-sunken min-w-0 overflow-hidden">
-      <div className="px-3 sm:px-4 pt-3 sm:pt-3.5 pb-4">
+    <section aria-label={`${SEASON} season`} className="panel season min-w-0 overflow-hidden">
+      <div className="season-top">
         <div className="pf-head">
-          <h2 className="section-kicker whitespace-nowrap">Season tally</h2>
-          <div className="pf-head-tools">
-            {rows.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setOpen((v) => !v)}
-                aria-expanded={open}
-                aria-controls="tally-by-competition"
-                className="btn btn-ghost btn-sm"
-              >
-                By competition
-                <span className="hidden sm:inline tabular-nums text-ink-3">{rows.length}</span>
-                {open ? <ChevronUpIcon /> : <ChevronDownIcon />}
-              </button>
-            )}
-            <InfoPopover title="Season tally">
-              <p>Club matches in every competition this season: league, Europe and the cups.</p>
-              <p>
-                By competition splits the same numbers. Choosing a league or the Champions League shows
-                its stats on the rest of the page.
-              </p>
-            </InfoPopover>
-          </div>
+          <h2 className="season-title">
+            <span className="season-year">{SEASON}</span>
+            <span className="section-kicker">Season</span>
+          </h2>
+          <InfoPopover title={`${SEASON} season`}>
+            <p>Club matches in every competition this season: league, Europe and the cups.</p>
+            <p>
+              Expand splits the same numbers by competition. Choosing a league or the Champions League shows
+              its stats on the rest of the page.
+            </p>
+          </InfoPopover>
         </div>
-        <dl className="mt-3 grid grid-cols-4 gap-2">
+        <dl className="season-totals">
           {figures.map(({ label, value, Icon }) => (
-            <div key={label} className="min-w-0 flex flex-col-reverse">
-              <dt className="section-kicker pf-label mt-1.5">
-                <Icon className="hidden sm:block" />
-                <span className="truncate">{label}</span>
+            <div key={label} className="season-total">
+              <dt>
+                <Icon aria-hidden="true" />
+                <span>{label}</span>
               </dt>
               <dd className="pf-total">{n(value)}</dd>
             </div>
@@ -164,16 +161,15 @@ export function SeasonTally({ player, comp, onSelectComp, accent }: SeasonTallyP
       </div>
 
       {rows.length > 0 && open && (
-        <div id="tally-by-competition" className="border-t border-line-soft pb-1.5">
-          <div
-            aria-hidden="true"
-            className="grid pf-tally-grid section-kicker pt-2.5 pb-1"
-          >
-            <span>Competition</span>
-            <span className="text-right">Games</span>
-            <span className="text-right">G</span>
-            <span className="text-right">A</span>
-            <span className="text-right">Min</span>
+        <div id="tally-by-competition" className="season-comps">
+          <div aria-hidden="true" className="pf-tally-grid season-cols">
+            <span className="section-kicker">Competition</span>
+            {columns.map(({ label, Icon }) => (
+              <span key={label} className="season-col" title={label}>
+                <Icon />
+                <span className="hidden sm:inline">{label}</span>
+              </span>
+            ))}
           </div>
           <ul>
             {rows.map((row) => {
@@ -181,9 +177,11 @@ export function SeasonTally({ player, comp, onSelectComp, accent }: SeasonTallyP
               const Icon = iconOf(row);
               const cells = (
                 <>
-                  <span className="min-w-0 flex items-center gap-2">
-                    <Icon size={15} className="shrink-0 text-ink-3" />
-                    <span className="truncate text-ink">{row.name}</span>
+                  <span className="min-w-0 flex items-center gap-2.5">
+                    <span className="season-crest" data-shown={shown || undefined} aria-hidden="true">
+                      <Icon />
+                    </span>
+                    <span className="truncate text-ink font-semibold">{row.name}</span>
                     {shown && (
                       <span
                         className="chip"
@@ -195,18 +193,19 @@ export function SeasonTally({ player, comp, onSelectComp, accent }: SeasonTallyP
                       >
                         <CheckIcon />
                         <span className="sr-only">Stats below</span>
-                        <span aria-hidden="true">Shown</span>
+                        <span aria-hidden="true" className="hidden sm:inline">
+                          Shown
+                        </span>
                       </span>
                     )}
                   </span>
-                  <span className="text-right">{row.apps}</span>
+                  <span className="text-right pf-fig">{row.apps}</span>
                   <span className="text-right pf-fig">{row.goals}</span>
                   <span className="text-right pf-fig">{row.assists}</span>
                   <span className="text-right">{n(row.minutes)}</span>
                 </>
               );
-              const grid =
-                'pf-tally-grid w-full py-2 text-body text-ink-3 tabular-nums text-left';
+              const grid = 'pf-tally-grid w-full py-2 text-body text-ink-3 tabular-nums text-left';
               return (
                 <li key={row.id}>
                   {row.comp ? (
@@ -214,13 +213,14 @@ export function SeasonTally({ player, comp, onSelectComp, accent }: SeasonTallyP
                       type="button"
                       onClick={() => onSelectComp(row.comp!)}
                       aria-pressed={shown}
+                      aria-label={`${row.name}: ${row.apps} games, ${row.goals} goals, ${row.assists} assists, ${n(row.minutes)} minutes${shown ? '' : '. Show these stats'}`}
                       title={shown ? undefined : `Show ${row.name} stats`}
-                      className={`${grid} pf-row-btn min-h-[44px] sm:min-h-9`}
+                      className={`${grid} pf-row-btn min-h-[48px] sm:min-h-11`}
                     >
                       {cells}
                     </button>
                   ) : (
-                    <div className={`${grid} sm:min-h-9`}>{cells}</div>
+                    <div className={`${grid} min-h-[48px] sm:min-h-11`}>{cells}</div>
                   )}
                 </li>
               );
@@ -228,6 +228,19 @@ export function SeasonTally({ player, comp, onSelectComp, accent }: SeasonTallyP
           </ul>
         </div>
       )}
-    </div>
+
+      {rows.length > 0 && (
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          aria-controls="tally-by-competition"
+          className="season-expand"
+        >
+          {open ? 'Collapse' : 'Expand'}
+          {open ? <ChevronUpIcon /> : <ChevronDownIcon />}
+        </button>
+      )}
+    </section>
   );
 }

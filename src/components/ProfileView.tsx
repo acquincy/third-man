@@ -455,58 +455,6 @@ export function ProfileView({
                   )}
                 </div>
               )}
-
-              {/* The sample behind every number on the page */}
-              <div className="pf-sample mt-5">
-                <div className="pf-sample-head">
-                  <span className="pf-sample-label">
-                    <span className="section-kicker truncate">{player.compLabel}</span>
-                    {ranked && (
-                      <InfoPopover title="The minutes bar" align="left">
-                        <p>
-                          Minutes played out of the minutes {formatShortClubName(player.squad)} have played in
-                          this competition.
-                        </p>
-                        <p>
-                          A ranking needs {num(player.minMinutes)} {minutesWord} minutes
-                          {barTick !== null && ', the upright mark on the bar'}. Below it the numbers are shown
-                          from a small sample and the card stays Base.
-                        </p>
-                      </InfoPopover>
-                    )}
-                  </span>
-                  <span className="pf-sample-figs">
-                    <span>
-                      <span className="pf-fig">{num(player.minutes)}</span>
-                      {ranked && (
-                        <>
-                          <span className="pf-sep"> / </span>
-                          <span className="pf-fig">{num(minutes.totalPossible)}</span>
-                        </>
-                      )}{' '}
-                      min
-                    </span>
-                    <span aria-hidden="true" className="pf-sep">·</span>
-                    <span>
-                      <span className="pf-fig">{player.matchesPlayed}</span>{' '}
-                      {player.matchesPlayed === 1 ? 'game' : 'games'}
-                    </span>
-                  </span>
-                </div>
-                {/* The club's possible minutes are only known per competition */}
-                {ranked && (
-                  <div
-                    role="img"
-                    aria-label={`${num(player.minutes)} of ${num(minutes.totalPossible)} possible minutes; rankings start at ${num(player.minMinutes)}`}
-                    className="pf-minutes"
-                  >
-                    <div className="pf-minutes-bed">
-                      <div className="pf-minutes-bar" style={{ width: `${minutes.fillPct}%` }} />
-                      {barTick !== null && <span className="pf-minutes-tick" style={{ left: `${barTick}%` }} />}
-                    </div>
-                  </div>
-                )}
-              </div>
             </div>
 
             {/* The three headline stats */}

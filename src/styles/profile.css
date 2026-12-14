@@ -329,14 +329,14 @@
   /* The season tally by competition: name, games, goals, assists, minutes. Head and rows share it. */
   .pf-tally-grid {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 3rem 1.25rem 1.25rem 2.75rem;
+    grid-template-columns: minmax(0, 1fr) 2rem 1.75rem 1.75rem 2.75rem;
     align-items: center;
     gap: 0.5rem;
     padding-inline: 0.75rem;
   }
   @media (min-width: 640px) {
     .pf-tally-grid {
-      grid-template-columns: minmax(0, 1fr) 3.25rem 2rem 2rem 3.25rem;
+      grid-template-columns: minmax(0, 1fr) 4.25rem 4rem 4.75rem 3.75rem;
       padding-inline: 1rem;
     }
   }
@@ -373,5 +373,182 @@
   .pf-card-btn:focus-visible {
     outline: 2px solid var(--color-signal);
     outline-offset: 2px;
+  }
+
+  /* ---- The season panel -------------------------------------------------- */
+
+  /* The season's totals on a raised panel with a faint light from the top; the Expand bar under
+     it opens the split by competition. */
+  .season {
+    background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.035), transparent 5rem);
+  }
+  .season-top {
+    padding: 0.875rem 0.875rem 1rem;
+  }
+  .season-title {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+  .season-year {
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: var(--text-lead, 1.125rem);
+    line-height: 1;
+    letter-spacing: 0.02em;
+    color: var(--color-signal);
+  }
+
+  .season-totals {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    margin: 0.875rem 0 0;
+  }
+  .season-total {
+    display: flex;
+    flex-direction: column-reverse;
+    min-width: 0;
+    padding-inline: 0.5rem;
+    border-left: 1px solid var(--color-line-soft);
+  }
+  .season-total:first-child {
+    padding-left: 0;
+    border-left: 0;
+  }
+  .season-total > dt {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-width: 0;
+    margin-top: 0.5rem;
+    font-size: 0.6875rem;
+    line-height: 1;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--color-ink-3);
+  }
+  .season-total > dt > svg {
+    width: 0.875rem;
+    height: 0.875rem;
+    flex-shrink: 0;
+    color: var(--color-signal);
+  }
+  .season-total > dt > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .season-total > dd {
+    margin: 0;
+  }
+
+  /* The split by competition. */
+  .season-comps {
+    border-top: 1px solid var(--color-line-soft);
+    background-color: var(--color-sunken);
+    box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.55);
+    animation: season-open 240ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  @keyframes season-open {
+    from {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+  }
+  .season-cols {
+    padding-block: 0.625rem 0.25rem;
+  }
+  .season-col {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.3125rem;
+    font-size: 0.6875rem;
+    line-height: 1;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--color-ink-3);
+  }
+  .season-col > svg {
+    width: 0.875rem;
+    height: 0.875rem;
+    flex-shrink: 0;
+    color: var(--color-ink-2);
+  }
+  .season-comps li + li {
+    border-top: 1px solid var(--color-line-soft);
+  }
+  /* A competition's mark on a round plate; the one whose stats are on the page is lit. */
+  .season-crest {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 1.75rem;
+    height: 1.75rem;
+    border: 1px solid var(--color-line);
+    border-radius: 9999px;
+    background-color: var(--color-raised);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    color: var(--color-ink-2);
+  }
+  .season-crest > svg {
+    width: 0.9375rem;
+    height: 0.9375rem;
+  }
+  .season-crest[data-shown] {
+    border-color: color-mix(in srgb, var(--color-signal) 55%, transparent);
+    color: var(--color-signal);
+  }
+
+  /* The bar under the panel that opens and closes the split. */
+  .season-expand {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    width: 100%;
+    height: 2.5rem;
+    border-top: 1px solid var(--color-line-soft);
+    background-color: rgba(255, 255, 255, 0.02);
+    color: var(--color-ink-2);
+    font-size: var(--text-meta);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background-color 120ms ease, color 120ms ease;
+  }
+  .season-expand > svg {
+    width: 0.875rem;
+    height: 0.875rem;
+    color: var(--color-signal);
+  }
+  @media (hover: hover) {
+    .season-expand:hover {
+      background-color: rgba(255, 255, 255, 0.05);
+      color: var(--color-ink);
+    }
+  }
+  .season-expand:focus-visible {
+    outline: 2px solid var(--color-signal);
+    outline-offset: -2px;
+  }
+  @media (min-width: 640px) {
+    .season-top {
+      padding: 1rem 1.125rem 1.125rem;
+    }
+    .season-total {
+      padding-inline: 0.875rem;
+    }
+    .season-total > dt {
+      letter-spacing: 0.08em;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .season-comps {
+      animation: none;
+    }
   }
 }
