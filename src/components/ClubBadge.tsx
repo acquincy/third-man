@@ -14,7 +14,7 @@ interface ClubBadgeProps {
 }
 
 /** The crest sizes the site uses. */
-export const CREST = { inline: 24, control: 26, row: 34 } as const;
+export const CREST = { inline: 22, control: 24, row: 26 } as const;
 
 const SHIELD_PATH = 'M10 1 18.5 3.6V11c0 5.4-3.7 9.7-8.5 12-4.8-2.3-8.5-6.6-8.5-12V3.6L10 1Z';
 
