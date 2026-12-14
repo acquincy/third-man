@@ -833,53 +833,15 @@ function drawTopBar(
   if (tag) drawChip(ctx, w - pad, barH / 2, tag, k);
 }
 
-/** The head-to-head's invitation, right-aligned in the top bar: the season in yellow, then the line. */
-function drawSeasonLine(ctx: CanvasRenderingContext2D, right: number, cy: number, k: number) {
-  const line = 'Who is having the better season?';
+/** The season, alone at the right of the top bar, in signal yellow. */
+function drawSeasonMark(ctx: CanvasRenderingContext2D, right: number, cy: number, k: number) {
   ctx.save();
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'right';
-  ctx.font = `500 ${13 * k}px ${SANS}`;
-  ctx.fillStyle = SOFT;
-  ctx.fillText(line, right, cy + k);
-  const lw = ctx.measureText(line).width;
-  ctx.font = `800 ${19 * k}px ${DISPLAY}`;
+  ctx.font = `800 ${24 * k}px ${DISPLAY}`;
   ctx.fillStyle = COLORS.signal;
-  ctx.fillText(SEASON, right - lw - 9 * k, cy + k);
+  ctx.fillText(SEASON, right, cy + k);
   ctx.restore();
-}
-
-/** The foot of every image: the page address on the left, what the figures rest on on the right. */
-function drawFooter(
-  ctx: CanvasRenderingContext2D,
-  w: number,
-  h: number,
-  pad: number,
-  footH: number,
-  k: number,
-  link: string | undefined,
-  note: string
-) {
-  const top = h - footH;
-  ctx.fillStyle = COLORS.hairline;
-  ctx.fillRect(pad, Math.round(top), w - pad * 2, 1);
-  const base = top + footH / 2 + 5 * k;
-  const full = w - pad * 2;
-  let linkW = 0;
-  ctx.textBaseline = 'alphabetic';
-  if (link) {
-    ctx.textAlign = 'left';
-    fitText(ctx, link, full * (note ? 0.5 : 1), (sz) => `600 ${sz}px ${SANS}`, Math.round(14 * k), 9);
-    linkW = ctx.measureText(link).width;
-    ctx.fillStyle = SOFT;
-    ctx.fillText(link, pad, base);
-  }
-  if (note) {
-    ctx.textAlign = 'right';
-    fitText(ctx, note, full - linkW - (link ? 28 * k : 0), (sz) => `500 ${sz}px ${SANS}`, Math.round(12 * k), 8);
-    ctx.fillStyle = COLORS.muted;
-    ctx.fillText(note, w - pad, base);
-  }
 }
 
 /** A matte panel, as `.panel` on the site: one step above the page, a hairline, a faint top light. */
@@ -943,10 +905,14 @@ function layoutRows(
   };
 }
 
+/** The stat icons of the rows about to be drawn, by metric id, in the poster's soft ink. */
+const cardRowIcons = new Map<string, HTMLImageElement>();
+
 /**
- * The stat rows of the VS page in a panel: the stat's name centred over one bar that meets in
- * the middle, yellow for the left card and blue for the right, a figure at each end. The leader's
- * figure is in ink and its bar at full strength; the other figure is muted and its bar dimmed.
+ * The stat rows of the VS page in a panel. Each row: the stat's icon and name centred over one bar
+ * that meets in the middle, yellow for the left card and blue for the right, a figure at each end.
+ * The leader's figure is larger and in ink with its bar at full strength; the other is muted and
+ * its bar dimmed. The head carries what the figures are and an invitation to the full page.
  */
 function drawTapePanel(
   ctx: CanvasRenderingContext2D,
@@ -960,19 +926,28 @@ function drawTapePanel(
 ) {
   if (rows.length === 0) return;
   drawPanel(ctx, x, y, w, L.panelH, 14 * k);
-  drawKicker(ctx, kicker, x + w / 2, y + L.headH * 0.5 + 6.5 * k, 11.5 * k, 'center', w - 40 * k);
 
   const s = L.scale;
-  const inX = x + 20 * k;
-  const inW = w - 40 * k;
-  const labelSize = 13 * s;
-  let figSize = 17 * s;
+  const inX = x + 24 * k;
+  const inW = w - 48 * k;
+  const headBase = y + L.headH * 0.5 + 6.5 * k;
+  drawKicker(ctx, kicker, inX, headBase, 11.5 * k, 'left', inW * 0.4);
+  ctx.save();
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'alphabetic';
+  ctx.font = `600 ${12.5 * k}px ${SANS}`;
+  ctx.fillStyle = COLORS.signal;
+  ctx.fillText('Full head to head at the link  \u2192', inX + inW, headBase);
+  ctx.restore();
+
+  const labelSize = 13.5 * s;
+  let figSize = 20 * s;
   const barH = Math.max(8, 10 * s);
-  const lineH = Math.max(barH, figSize * 1.1);
-  const blockH = labelSize * 1.2 + 6 * s + lineH;
+  const lineH = Math.max(barH, figSize * 1.05);
+  const blockH = labelSize * 1.2 + 7 * s + lineH;
   // The figure columns are as wide as the widest figure, so long ones never run into the bar.
   const widest = () => {
-    ctx.font = `600 ${figSize}px ${SANS}`;
+    ctx.font = `700 ${figSize}px ${SANS}`;
     return Math.max(...rows.flatMap((r) => [ctx.measureText(r.formattedA).width, ctx.measureText(r.formattedB).width]));
   };
   let textW = widest();
@@ -982,34 +957,46 @@ function drawTapePanel(
     textW = widest();
   }
   const figW = Math.max(34 * s, textW);
-  const colGap = 12 * s;
+  const colGap = 14 * s;
   const barX = inX + figW + colGap;
   const barW = inW - (figW + colGap) * 2;
   const cx = barX + barW / 2;
   const inset = Math.max(1.5, barH * 0.16);
   const fh = barH - inset * 2;
   const half = barW / 2 - inset - 1;
+  const iconSize = labelSize * 1.35;
+  const iconGap = 8 * s;
 
   ctx.save();
   rows.forEach((row, i) => {
-    const top = y + L.headH + i * L.rowH + (L.rowH - blockH) / 2;
-    const lineMid = top + labelSize * 1.2 + 6 * s + lineH / 2;
+    const rowTop = y + L.headH + i * L.rowH;
+    const top = rowTop + (L.rowH - blockH) / 2;
+    const lineMid = top + labelSize * 1.2 + 7 * s + lineH / 2;
     const aLeads = row.winner === 'A';
     const bLeads = row.winner === 'B';
 
+    // A hairline between rows keeps each stat to its own lane.
+    ctx.fillStyle = COLORS.lineSoft;
+    ctx.fillRect(inX, Math.round(rowTop), inW, 1);
+
+    // The stat: its icon, then its name, the pair centred over the bar.
+    const icon = cardRowIcons.get(row.metric.id);
+    const lead = icon ? iconSize + iconGap : 0;
     ctx.textBaseline = 'alphabetic';
-    ctx.textAlign = 'center';
-    fitText(ctx, row.plainLabel, inW, (sz) => `500 ${sz}px ${SANS}`, labelSize, 9);
-    ctx.fillStyle = SOFT;
-    ctx.fillText(row.plainLabel, cx, top + labelSize * 0.95);
+    ctx.textAlign = 'left';
+    fitText(ctx, row.plainLabel, barW - lead, (sz) => `600 ${sz}px ${SANS}`, labelSize, 9);
+    const groupX = cx - (ctx.measureText(row.plainLabel).width + lead) / 2;
+    if (icon) ctx.drawImage(icon, groupX, top + labelSize * 0.6 - iconSize / 2, iconSize, iconSize);
+    ctx.fillStyle = COLORS.ink;
+    ctx.fillText(row.plainLabel, groupX + lead, top + labelSize * 0.95);
 
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
-    ctx.font = `${aLeads ? 600 : 400} ${figSize}px ${SANS}`;
+    ctx.font = `${aLeads ? 700 : 400} ${aLeads ? figSize : figSize * 0.86}px ${SANS}`;
     ctx.fillStyle = aLeads ? COLORS.ink : COLORS.muted;
     ctx.fillText(row.formattedA, inX, lineMid + figSize * 0.06);
     ctx.textAlign = 'right';
-    ctx.font = `${bLeads ? 600 : 400} ${figSize}px ${SANS}`;
+    ctx.font = `${bLeads ? 700 : 400} ${bLeads ? figSize : figSize * 0.86}px ${SANS}`;
     ctx.fillStyle = bLeads ? COLORS.ink : COLORS.muted;
     ctx.fillText(row.formattedB, inX + inW, lineMid + figSize * 0.06);
 
@@ -1073,7 +1060,7 @@ function renderVsCard(
   headshotA: HTMLImageElement | null,
   headshotB: HTMLImageElement | null
 ) {
-  const { playerA, playerB, rows, mode, linkText } = payload;
+  const { playerA, playerB, rows, mode } = payload;
   const cardA = payload.cardA ?? cardFor(playerA);
   const cardB = payload.cardB ?? cardFor(playerB);
   const land = format === 'land';
@@ -1081,15 +1068,15 @@ function renderVsCard(
   const k = land ? 1 : 1.3;
   const pad = land ? 40 : 56;
   const barH = land ? 64 : 96;
-  const footH = land ? 52 : 80;
+  // Nothing is printed under the content: this is only the bottom margin.
+  const footH = land ? 8 : 16;
   // What the figures in the rows are, and how much football they come from.
   const kicker = mode === 'total' ? 'Season totals' : 'Per 90';
-  const minutes = (p: Player) => `${posterSurname(p)} ${p.minutes.toLocaleString('en-US')} min`;
 
   ctx.fillStyle = COLORS.bg;
   ctx.fillRect(0, 0, w, h);
   drawTopBar(ctx, w, pad, barH, k, '');
-  drawSeasonLine(ctx, w - pad, barH / 2, k);
+  drawSeasonMark(ctx, w - pad, barH / 2, k);
 
   const usable = rows.filter((r) => r.valA !== null || r.valB !== null).length;
   if (land) {
@@ -1140,7 +1127,6 @@ function renderVsCard(
     drawVsMark(ctx, w / 2, cardY + cardH * 0.46, story ? 50 : 54);
   }
 
-  drawFooter(ctx, w, h, pad, footH, k, linkText, `${minutes(playerA)}  ·  ${minutes(playerB)}`);
 }
 
 /** Strength rows: stat, raised bar from the halfway line, per-90 value, percentile. */
@@ -1194,7 +1180,7 @@ function renderProfileCard(
   payload: ProfileCardPayload,
   headshot: HTMLImageElement | null
 ) {
-  const { profile, headlineStats, linkText } = payload;
+  const { profile, headlineStats } = payload;
   const { player, peerLabel } = profile;
   const card = payload.card ?? cardFor(player);
   const land = format === 'land';
@@ -1202,23 +1188,15 @@ function renderProfileCard(
   const k = land ? 1 : 1.3;
   const pad = land ? 40 : 56;
   const barH = land ? 64 : 96;
-  const footH = land ? 52 : 80;
+  // Nothing is printed under the content: this is only the bottom margin.
+  const footH = land ? 8 : 16;
   const tiles = (headlineStats ?? []).slice(0, 3);
   const peers = card.peerLabel || peerLabel;
-  const sample = `${player.minutes.toLocaleString('en-US')} min`;
-  const note = card.strengths.length > 0 && peers ? `Percentiles among ${peers}, per 90  ·  ${sample}` : sample;
 
   ctx.fillStyle = COLORS.bg;
   ctx.fillRect(0, 0, w, h);
-  const compText =
-    player.comp === 'ucl'
-      ? 'Champions League'
-      : player.comp === 'combined'
-        ? `${player.league} + Champions League`
-        : player.comp === 'all'
-          ? 'All competitions'
-          : player.league;
-  drawTopBar(ctx, w, pad, barH, k, [compText, SEASON].filter(Boolean).join('  ·  '));
+  drawTopBar(ctx, w, pad, barH, k, '');
+  drawSeasonMark(ctx, w - pad, barH / 2, k);
 
   /** The headline figures in a panel: a kicker over each figure, up to three. */
   const drawTiles = (x: number, top: number, width: number, height: number, figSize: number) => {
@@ -1329,8 +1307,6 @@ function renderProfileCard(
     drawStrengths(pad, y, width, L);
     drawSeasonCard(ctx, card, headshot, (w - cardW) / 2, cardY, cardW, COLORS.bg);
   }
-
-  drawFooter(ctx, w, h, pad, footH, k, linkText, note);
 }
 
 /**
@@ -1365,10 +1341,37 @@ async function loadSkillIcons(cards: SeasonCard[]): Promise<void> {
   }
 }
 
+/** The icon of each head-to-head row, by metric id: the site's own row icons in the poster's soft ink. */
+async function loadRowIcons(rows: VsComparisonRow[]): Promise<void> {
+  cardRowIcons.clear();
+  if (rows.length === 0 || typeof document === 'undefined') return;
+  try {
+    const [{ createElement }, { renderToStaticMarkup }, { rowIcons }] = await Promise.all([
+      import('react'),
+      import('react-dom/server'),
+      import('../components/icons/maps'),
+    ]);
+    await Promise.all(
+      rows.map(async (row) => {
+        const id = row.metric.id;
+        const Icon = rowIcons[id];
+        if (!Icon || cardRowIcons.has(id)) return;
+        const svg = renderToStaticMarkup(createElement(Icon, { size: 96, strokeWidth: 2 })).replace(/currentColor/g, SOFT);
+        const img = new Image();
+        img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+        await img.decode();
+        if (img.naturalWidth > 0) cardRowIcons.set(id, img);
+      })
+    );
+  } catch {
+    // The rows are drawn without their icons.
+  }
+}
+
 export async function renderCardToCanvas(
   canvas: HTMLCanvasElement,
   payload: ExportCardPayload,
-  aspect: CardAspectRatio
+  aspect: CardAspectRatio = '9:16'
 ): Promise<void> {
   if (typeof document !== 'undefined' && document.fonts?.load) {
     // Canvas text silently falls back if a face was never used in the DOM,
@@ -1417,6 +1420,8 @@ export async function renderCardToCanvas(
       ? [payload.card ?? cardFor(payload.profile.player)]
       : [payload.cardA ?? cardFor(payload.playerA), payload.cardB ?? cardFor(payload.playerB)]
   );
+
+  await loadRowIcons(payload.kind === 'vs' ? payload.rows : []);
 
   const headshots = await Promise.all(
     payload.kind === 'profile'

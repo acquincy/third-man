@@ -56,10 +56,8 @@ import { ShotMap } from './ShotMap';
 import { VsEmblemIcon } from './VsEmblemIcon';
 import {
   CardIcon,
-  CheckIcon,
   ChevronDownIcon,
   ChevronUpIcon,
-  LinkIcon,
   RadarChartIcon,
   RankChartIcon,
   ShareIcon,
@@ -151,34 +149,6 @@ function StandingRow({ stat }: { stat: CardStat }) {
       </div>
       <PercentileBar pct={stat.pct} className="mt-2" />
     </li>
-  );
-}
-
-/** Copies the page address, which always names the player on screen. */
-function CopyLink() {
-  const [copied, setCopied] = useState(false);
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(window.location.href);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      window.prompt('Copy this link', window.location.href);
-    }
-  };
-  return (
-    <button
-      type="button"
-      onClick={copy}
-      aria-label="Copy link"
-      title={copied ? 'Link copied' : 'Copy link'}
-      className="btn btn-secondary btn-lg btn-icon"
-    >
-      {copied ? <CheckIcon className="text-signal" /> : <LinkIcon />}
-      <span aria-live="polite" className="sr-only">
-        {copied ? 'Link copied' : ''}
-      </span>
-    </button>
   );
 }
 
@@ -381,7 +351,6 @@ export function ProfileView({
         </span>
       </button>
 
-      <CopyLink />
     </>
   );
 

@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { CheckIcon, LinkIcon } from './icons';
 import { getClubLogoUrl } from '../lib/clubLogos';
 import { loadCrestBounds, type CrestBounds } from '../lib/crestBounds';
 import type { Player } from '../types/player';
@@ -138,35 +137,4 @@ export function useCountUp(value: number, resetKey: string): number {
   }, [resetKey]);
 
   return shown;
-}
-
-interface CopyLinkButtonProps {
-  className?: string;
-  label?: string;
-}
-
-/** Copies the current address, which always names the player or matchup on screen. */
-export function CopyLinkButton({ className = '', label = 'Copy link' }: CopyLinkButtonProps) {
-  const [copied, setCopied] = useState(false);
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(window.location.href);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      window.prompt('Copy this link', window.location.href);
-    }
-  };
-  return (
-    <button
-      type="button"
-      onClick={copy}
-      aria-label={label}
-      title={copied ? 'Link copied' : label}
-      className={`btn btn-secondary btn-icon ${className}`}
-    >
-      {copied ? <CheckIcon className="text-signal" /> : <LinkIcon />}
-      <span aria-live="polite" className="sr-only">{copied ? 'Link copied' : ''}</span>
-    </button>
-  );
 }

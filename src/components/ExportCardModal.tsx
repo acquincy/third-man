@@ -1,11 +1,7 @@
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent, type ReactNode } from 'react';
-import { CheckIcon, CloseIcon, CopyIcon, DownloadIcon, LinkIcon, MoreIcon } from './icons';
-import {
-  renderCardToCanvas,
-  type CardAspectRatio,
-  type ExportCardPayload,
-} from '../lib/cardRenderer';
-import { absoluteUrl, displayUrl } from '../lib/playerLinks';
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { CheckIcon, CloseIcon, DownloadIcon, ShareIcon } from './icons';
+import { renderCardToCanvas, type ExportCardPayload } from '../lib/cardRenderer';
+import { absoluteUrl } from '../lib/playerLinks';
 import { posterSurname } from '../lib/poster';
 
 interface ExportCardModalProps {
@@ -15,12 +11,6 @@ interface ExportCardModalProps {
   /** Path that opens exactly this player or matchup, e.g. /vs/a-vs-b. */
   sharePath: string;
 }
-
-const FORMATS: Array<{ id: CardAspectRatio; label: string }> = [
-  { id: '16:9', label: 'Wide' },
-  { id: '4:5', label: 'Feed' },
-  { id: '9:16', label: 'Story' },
-];
 
 const SEASON = '2026/27';
 
@@ -68,8 +58,6 @@ const SOCIAL_TARGETS: SocialTarget[] = [
   },
 ];
 
-const GITHUB_REPO = 'https://github.com/acquincy/third-man';
-
 interface DeviceCaps {
   /** Phone or tablet: the system share sheet is how images reach other apps. */
   shareSheet: boolean;
@@ -101,16 +89,12 @@ function detectCaps(): DeviceCaps {
 
 export function ExportCardModal({ isOpen, onClose, payload, sharePath }: ExportCardModalProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  // Phones post upright; desktops mostly post wide.
-  const [aspect, setAspect] = useState<CardAspectRatio>(() =>
-    typeof window !== 'undefined' && window.innerWidth < 640 ? '4:5' : '16:9'
-  );
   const [caps] = useState<DeviceCaps>(detectCaps);
   // The finished PNG is kept ready so every tap can act inside the user's
   // gesture; iOS blocks app links and the share sheet after an async wait.
   const [image, setImage] = useState<{ file: File; url: string } | null>(null);
   const [rendering, setRendering] = useState(false);
-  const [done, setDone] = useState<'link' | 'image' | 'saved' | null>(null);
+  const [done, setDone] = useState<'saved' | null>(null);
   const [note, setNote] = useState<string | null>(null);
   // Set when the browser blocked the compose tab; the next tap opens it plainly.
   // Holds the card whose compose tab was blocked; only that card skips the copy next tap.
@@ -129,7 +113,7 @@ export function ExportCardModal({ isOpen, onClose, payload, sharePath }: ExportC
       payload.kind === 'profile'
         ? `third-man-${slug(payload.profile.player.lastName)}`
         : `third-man-${slug(payload.playerA.lastName)}-vs-${slug(payload.playerB.lastName)}`;
-    return `${base}-${aspect === '16:9' ? 'wide' : aspect === '4:5' ? 'feed' : 'story'}.png`;
+    return `${base}.png`;
   })();
 
   useEffect(() => {
@@ -138,7 +122,8 @@ export function ExportCardModal({ isOpen, onClose, payload, sharePath }: ExportC
     let cancelled = false;
     setRendering(true);
 
-    renderCardToCanvas(canvas, { ...payload, linkText: displayUrl(sharePath) }, aspect)
+    // One format: the upright story, which is how phones post.
+    renderCardToCanvas(canvas, payload, '9:16')
       .then(
         () =>
           new Promise<Blob | null>((resolve) => canvas.toBlob((b) => resolve(b), 'image/png', 1.0))
@@ -161,9 +146,9 @@ export function ExportCardModal({ isOpen, onClose, payload, sharePath }: ExportC
     return () => {
       cancelled = true;
     };
-    // fileName follows payload + aspect
+    // fileName follows payload
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, payload, aspect, sharePath]);
+  }, [isOpen, payload]);
 
   // Release the PNG when the dialog closes.
   useEffect(() => {
@@ -236,17 +221,6 @@ export function ExportCardModal({ isOpen, onClose, payload, sharePath }: ExportC
       () => false // closed without picking
     );
 
-  const handleCopyLink = () => {
-    navigator.clipboard
-      ?.writeText(shareUrl)
-      .then(() => setDone('link'))
-      .catch(() => setNote(shareUrl));
-  };
-
-  const handleCopyImage = () => {
-    copyImage().then((ok) => (ok ? setDone('image') : setNote('Copy blocked')));
-  };
-
   /** iPhone: the sheet's "Save Image" puts it in Photos. Elsewhere: a normal download. */
   const handleSave = () => {
     if (!image) return;
@@ -258,7 +232,8 @@ export function ExportCardModal({ isOpen, onClose, payload, sharePath }: ExportC
     setDone('saved');
   };
 
-  const handleMore = () => {
+  /** The system share sheet with the picture, the line and the link: any app on the phone. */
+  const handleShare = () => {
     if (!image) return;
     openSheet({ files: [image.file], text: `${caption} ${shareUrl}` });
   };
@@ -312,17 +287,6 @@ export function ExportCardModal({ isOpen, onClose, payload, sharePath }: ExportC
 
   const ready = image !== null;
 
-  /** Arrow keys move along the format tabs, as a tab list should. */
-  const handleTabKey = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
-    if (!step) return;
-    event.preventDefault();
-    const at = FORMATS.findIndex((f) => f.id === aspect);
-    const next = FORMATS[(at + step + FORMATS.length) % FORMATS.length];
-    setAspect(next.id);
-    event.currentTarget.querySelector<HTMLButtonElement>(`[data-format="${next.id}"]`)?.focus();
-  };
-
   return (
     <div
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-6 bg-scrim/70"
@@ -348,15 +312,11 @@ export function ExportCardModal({ isOpen, onClose, payload, sharePath }: ExportC
           {/* Preview */}
           <div
             id="share-preview"
-            role="tabpanel"
-            aria-label={FORMATS.find((f) => f.id === aspect)?.label}
             className="lg:col-span-8 p-3 sm:p-6 bg-sunken flex items-center justify-center border-b lg:border-b-0 lg:border-r border-line sm:min-h-[360px]"
           >
             <div
-              style={{ aspectRatio: aspect === '16:9' ? '16 / 9' : aspect === '4:5' ? '4 / 5' : '9 / 16' }}
-              className={`relative max-w-full ${
-                aspect === '16:9' ? 'w-full max-w-[660px]' : 'h-[min(36dvh,300px)] sm:h-[520px]'
-              }`}
+              style={{ aspectRatio: '9 / 16' }}
+              className="relative max-w-full h-[min(46dvh,420px)] sm:h-[560px]"
             >
               {/* Drawn off-screen; the preview is a real image so press-and-hold saves it too. */}
               <canvas ref={canvasRef} className="hidden" aria-hidden="true" />
@@ -375,26 +335,15 @@ export function ExportCardModal({ isOpen, onClose, payload, sharePath }: ExportC
           </div>
 
           {/* Controls */}
-          <div className="lg:col-span-4 p-4 sm:p-6 pb-[max(1rem,env(safe-area-inset-bottom))] flex flex-col justify-center gap-5 sm:gap-6">
-            <div role="tablist" aria-label="Format" className="tabs flex w-full" onKeyDown={handleTabKey}>
-              {FORMATS.map((f) => (
-                <button
-                  key={f.id}
-                  type="button"
-                  role="tab"
-                  data-format={f.id}
-                  aria-selected={aspect === f.id}
-                  aria-controls="share-preview"
-                  tabIndex={aspect === f.id ? 0 : -1}
-                  onClick={() => setAspect(f.id)}
-                  className="tab flex-1"
-                >
-                  {f.label}
-                </button>
-              ))}
-            </div>
+          <div className="lg:col-span-4 p-4 sm:p-6 pb-[max(1rem,env(safe-area-inset-bottom))] flex flex-col justify-center gap-4 sm:gap-5">
+            {caps.fileShare && (
+              <button type="button" disabled={!ready} onClick={handleShare} className="btn btn-signal btn-lg w-full">
+                <ShareIcon />
+                Share
+              </button>
+            )}
 
-            <div className="flex flex-wrap items-center justify-center gap-3">
+            <div className="flex items-center justify-center gap-3">
               {SOCIAL_TARGETS.map((target) => (
                 <a
                   key={target.id}
@@ -409,60 +358,20 @@ export function ExportCardModal({ isOpen, onClose, payload, sharePath }: ExportC
                   {target.glyph}
                 </a>
               ))}
-              <a
-                href={GITHUB_REPO}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="Third Man on GitHub"
-                title="GitHub"
-                className="btn btn-secondary btn-icon btn-lg"
-              >
-                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" />
-                </svg>
-              </a>
-              {caps.fileShare && (
-                <button
-                  type="button"
-                  disabled={!ready}
-                  onClick={handleMore}
-                  aria-label="More sharing options"
-                  title="More"
-                  className="btn btn-secondary btn-icon btn-lg"
-                >
-                  <MoreIcon />
-                </button>
-              )}
             </div>
 
             <div>
-              <div className="flex items-center gap-2">
-                <button type="button" disabled={!ready} onClick={handleSave} className="btn btn-primary flex-1 min-w-0">
-                  {done === 'saved' ? <CheckIcon /> : <DownloadIcon />}
-                  {done === 'saved' ? 'Saved' : caps.ios ? 'Save to Photos' : 'Save image'}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleCopyLink}
-                  aria-label="Copy link"
-                  title={done === 'link' ? 'Link copied' : `Copy link · ${displayUrl(sharePath)}`}
-                  className="btn btn-secondary btn-icon"
-                >
-                  {done === 'link' ? <CheckIcon className="text-signal" /> : <LinkIcon />}
-                </button>
-                <button
-                  type="button"
-                  disabled={!ready}
-                  onClick={handleCopyImage}
-                  aria-label="Copy image"
-                  title={done === 'image' ? 'Image copied' : 'Copy image'}
-                  className="btn btn-secondary btn-icon"
-                >
-                  {done === 'image' ? <CheckIcon className="text-signal" /> : <CopyIcon />}
-                </button>
-              </div>
+              <button
+                type="button"
+                disabled={!ready}
+                onClick={handleSave}
+                className={`btn btn-lg w-full ${caps.fileShare ? 'btn-secondary' : 'btn-primary'}`}
+              >
+                {done === 'saved' ? <CheckIcon /> : <DownloadIcon />}
+                {done === 'saved' ? 'Saved' : caps.ios ? 'Save to Photos' : 'Save image'}
+              </button>
               <p role="status" aria-live="polite" className="text-meta text-ink-3 mt-3 text-center empty:hidden">
-                {note ?? (done === 'link' ? 'Link copied' : done === 'image' ? 'Image copied' : null)}
+                {note}
               </p>
             </div>
           </div>

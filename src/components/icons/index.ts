@@ -39,7 +39,7 @@ export * from './ui';
 export * from './football';
 export * from './charts';
 export * from './brand';
-export { competitionIcons, skillIcons, statIcons, type StatFamily } from './maps';
+export { competitionIcons, rowIcons, skillIcons, statIcons, type StatFamily } from './maps';
 
 /** Other names for the same drawings, for call sites that read better with them. */
 export { CompareIcon as ScalesIcon } from './ui';

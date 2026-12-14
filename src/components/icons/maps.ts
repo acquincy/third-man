@@ -19,6 +19,7 @@ import {
   MedalIcon,
   PassIcon,
   PenaltyIcon,
+  PitchIcon,
   PressIcon,
   ProgressIcon,
   RedCardIcon,
@@ -32,7 +33,7 @@ import {
   WhistleIcon,
   YellowCardIcon,
 } from './football';
-import { CalendarIcon, ClockIcon, LockIcon } from './ui';
+import { CalendarIcon, ClockIcon, CloseIcon, LockIcon, ResetIcon } from './ui';
 
 /** One glyph per skill a card is judged on (the Skill ids of lib/stats/catalog.ts). */
 export const skillIcons: Record<Skill, IconComponent> = {
@@ -121,3 +122,76 @@ export const competitionIcons = {
   ucl: StarIcon,
   cup: CupIcon,
 } satisfies Record<string, IconComponent>;
+
+/**
+ * The icon beside each stat's name in a head-to-head, by metric id (and the ids of the
+ * all-competitions rows). The VS page and the share poster both read it.
+ */
+export const rowIcons: Record<string, IconComponent> = {
+  // Scoring
+  goals: statIcons.goals,
+  npg: statIcons.goals,
+  goalContrib: statIcons.goals,
+  npxg: statIcons.accuracy,
+  finishing: statIcons.conceded,
+  npxgPerShot: statIcons.accuracy,
+  boxTouches: PitchIcon,
+  bigChancesMissed: CloseIcon,
+  // Shooting
+  shots: statIcons.shots,
+  sot: statIcons.shots,
+  xg: statIcons.accuracy,
+  conversion: statIcons.conceded,
+  sotPct: statIcons.shots,
+  finishingPerShot: statIcons.conceded,
+  // Creating
+  assists: statIcons.assists,
+  xa: statIcons.assists,
+  chancesCreated: statIcons.creation,
+  bigChancesCreated: statIcons.creation,
+  crossesWon: statIcons.passing,
+  // On the ball
+  dribbles: statIcons.dribbling,
+  dribblePct: statIcons.dribbling,
+  lbp: ProgressIcon,
+  longBalls: statIcons.passing,
+  passPct: statIcons.passing,
+  longPct: statIcons.passing,
+  dispPer100: LockIcon,
+  // Defending
+  tklIntPadj: statIcons.tackles,
+  recoveriesPadj: ResetIcon,
+  possWonF3: statIcons.pressing,
+  duelPct: statIcons.duels,
+  clearancesPadj: statIcons.clearances,
+  blocksPadj: statIcons.blocks,
+  aerialsWon: statIcons.aerial,
+  aerialPct: statIcons.aerial,
+  dribbledPast: WallIcon,
+  // Discipline and rating
+  fouls: statIcons.discipline,
+  foulsWon: statIcons.discipline,
+  yellow: statIcons.yellow,
+  red: statIcons.red,
+  rating: statIcons.rating,
+  // Goalkeeping
+  goalsPrevented: statIcons.goalkeeping,
+  savePct: statIcons.goalkeeping,
+  saves: statIcons.goalkeeping,
+  goalsConceded: statIcons.conceded,
+  cleanSheets: LockIcon,
+  penSaves: statIcons.penalties,
+  highClaims: ClaimIcon,
+  sweeper: BoltIcon,
+  gkLongPct: statIcons.passing,
+  gkPassPct: statIcons.passing,
+  // All competitions
+  games: statIcons.games,
+  minutes: statIcons.minutes,
+  ga90: statIcons.goals,
+  potm: statIcons.potm,
+  'f-goals': statIcons.goals,
+  'f-assists': statIcons.assists,
+  'f-games': statIcons.games,
+  'f-rating': statIcons.rating,
+};
