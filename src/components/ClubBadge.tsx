@@ -15,15 +15,15 @@ interface ClubBadgeProps {
 }
 
 /** The crest sizes the site uses. */
-export const CREST = { inline: 18, control: 20, row: 24 } as const;
+export const CREST = { inline: 22, control: 24, row: 30 } as const;
 
 /** Share of the plate the crest fills. */
-const FILL = 0.7;
+const FILL = 0.76;
 
 const SHIELD_PATH = 'M10 1 18.5 3.6V11c0 5.4-3.7 9.7-8.5 12-4.8-2.3-8.5-6.6-8.5-12V3.6L10 1Z';
 
 /**
- * A club's crest on a round matte plate, the same wherever it appears: the crest when one was
+ * A club's crest on a round light plate (so dark crests stay readable on the black page), the same wherever it appears: the crest when one was
  * scraped, otherwise a two-tone shield in the club's kit colours, both in the same footprint.
  */
 export function ClubBadge({ squad, size = CREST.inline, bare = false, className = '' }: ClubBadgeProps) {
