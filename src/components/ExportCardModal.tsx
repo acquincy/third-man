@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { CheckIcon, CloseIcon, DownloadIcon, ShareIcon } from './icons';
-import { renderCardToCanvas, type ExportCardPayload } from '../lib/cardRenderer';
+import { renderCardToCanvas, type CardAspectRatio, type ExportCardPayload } from '../lib/cardRenderer';
 import { absoluteUrl } from '../lib/playerLinks';
 import { posterSurname } from '../lib/poster';
 
@@ -123,7 +123,9 @@ export function ExportCardModal({ isOpen, onClose, payload, sharePath }: ExportC
     setRendering(true);
 
     // One format: the upright story, which is how phones post.
-    renderCardToCanvas(canvas, payload, '9:16')
+    // The link-preview build (scripts/og/generate.mjs) sets this to draw the wide card instead.
+    const aspect = (window as { __TM_SHARE_ASPECT?: CardAspectRatio }).__TM_SHARE_ASPECT ?? '9:16';
+    renderCardToCanvas(canvas, payload, aspect)
       .then(
         () =>
           new Promise<Blob | null>((resolve) => canvas.toBlob((b) => resolve(b), 'image/png', 1.0))

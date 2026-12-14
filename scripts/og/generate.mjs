@@ -135,6 +135,10 @@ await context.route(`${site.origin}/**`, async (route) => {
 async function openApp() {
   const page = await context.newPage();
   page.on('pageerror', (err) => console.warn('page error:', err.message));
+  // The share dialog only offers the story format; this asks it for the wide card a link preview needs.
+  await page.addInitScript(() => {
+    window.__TM_SHARE_ASPECT = '16:9';
+  });
   await page.goto(`${siteUrl}/`, { waitUntil: 'load', timeout: 120_000 });
   await page.waitForFunction(() => !document.querySelector('[aria-label="Loading players"]'), null, {
     timeout: 120_000,
@@ -224,7 +228,6 @@ async function capture(page, job) {
   await share.click();
 
   const dialog = page.locator('[role="dialog"][aria-label="Share"]');
-  await dialog.locator('button', { hasText: 'Wide' }).click();
   // The preview is the finished PNG once it is an <img> at full opacity.
   await page.waitForFunction(
     () => {
