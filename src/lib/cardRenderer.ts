@@ -711,7 +711,10 @@ function drawTape(
   });
 }
 
-/** Scoreline, tally, verdict headline and sentence, centred on `cx`. Returns the last baseline. */
+/**
+ * Who is ahead as a symbol (">" left, "<" right, "=" level), then the verdict headline and
+ * sentence, centred on `cx`. No points are printed. Returns the last baseline.
+ */
 function drawScoreBlock(
   ctx: CanvasRenderingContext2D,
   payload: VsCardPayload,
@@ -722,34 +725,20 @@ function drawScoreBlock(
   scoreSize: number,
   headMax: number
 ): number {
-  const { score, verdict } = payload;
-  const a = String(score.a);
-  const b = String(score.b);
+  const { verdict } = payload;
+  const symbol = verdict.winner === 'A' ? '>' : verdict.winner === 'B' ? '<' : '=';
   ctx.font = `900 ${scoreSize}px ${DISPLAY}`;
-  const dashW = ctx.measureText('–').width;
-  const gap = scoreSize * 0.05;
   const baseline = top + scoreSize * 0.73;
-  ctx.textAlign = 'right';
-  ctx.fillStyle = COLORS.ink;
-  ctx.fillText(a, cx - dashW / 2 - gap, baseline);
-  ctx.textAlign = 'left';
-  ctx.fillText(b, cx + dashW / 2 + gap, baseline);
   ctx.textAlign = 'center';
-  ctx.fillStyle = LOSER;
-  ctx.fillText('–', cx, baseline);
+  ctx.fillStyle = verdict.winner === 'A' ? COLORS.signal : verdict.winner === 'B' ? COLORS.rival : LOSER;
+  ctx.fillText(symbol, cx, baseline);
 
   let y = baseline;
-  if (score.draws > 0) {
-    y += 26 * k;
-    ctx.font = `500 ${15 * k}px ${SANS}`;
-    ctx.fillStyle = COLORS.muted;
-    ctx.fillText(`(${score.draws} drawn)`, cx, y);
-  }
 
   const head = verdict.headline.toUpperCase();
   const headSize = fitText(ctx, head, maxW, (sz) => `800 ${sz}px ${DISPLAY}`, Math.round(headMax), 28);
   y += 20 * k + headSize * 0.78;
-  ctx.fillStyle = COLORS.signal;
+  ctx.fillStyle = COLORS.ink;
   ctx.fillText(head, cx, y);
 
   ctx.font = `500 ${17 * k}px ${SANS}`;
@@ -778,8 +767,8 @@ function renderVsCard(
   const pad = land ? 40 : 56;
   const barH = land ? 60 : 96;
   const footH = land ? 54 : 84;
-  // Rounds are always decided per 90; the note says what the figures on the card are.
-  const sample = `Rounds decided on per-90 rates${mode === 'total' ? ', season totals shown' : ''}  ·  ${
+  // Who is ahead is always judged per 90; the note says what the figures on the card are.
+  const sample = `${mode === 'total' ? 'Season totals shown, judged on per-90 rates' : 'Per-90 rates'}  ·  ${
     playerA.lastName
   } ${playerA.minutes.toLocaleString('en-US')} min  ·  ${playerB.lastName} ${playerB.minutes.toLocaleString('en-US')} min`;
 
@@ -794,7 +783,7 @@ function renderVsCard(
   let tapeBottom: number;
   let tapeRows: number;
   if (land) {
-    // Cards at the edges, the score between them, the tape underneath
+    // Cards at the edges, the symbol between them, the tape underneath
     const cardW = 244;
     const cardY = barH + 12;
     drawSeasonCard(ctx, cardA, headshotA, pad, cardY, cardW, COLORS.bg);
@@ -1066,8 +1055,22 @@ export async function renderCardToCanvas(
 }
 
 /**
- * Display rows for a scored head-to-head: one per round, in the order scoreVs judged them.
- * `mode` only changes which figures are shown; the winner of each round comes from the result.
+ * Display rows for a head-to-head: one per stat, in the order scoreVs judged them. `outcome` is
+ * always the per-90 result. `winner` is the side a row highlights: the per-90 result for per-90
+ * figures, and whoever has the better figure on show for season totals, so a row never
+ * highlights the smaller number.
+ */
+function decidedLead(outcome: VsComparisonRow['outcome']): VsComparisonRow['winner'] {
+  return outcome === 'A' || outcome === 'B' ? outcome : 'none';
+}
+
+function shownLead(a: number | null, b: number | null, lowerIsBetter = false): VsComparisonRow['winner'] {
+  if (a === null || b === null || a === b) return 'none';
+  return (lowerIsBetter ? a < b : a > b) ? 'A' : 'B';
+}
+
+/**
+ * See decidedLead and shownLead for which side a row highlights.
  */
 export function buildVsRows(
   playerA: Player,
@@ -1091,7 +1094,7 @@ export function buildVsRows(
       widthA: width(valA),
       widthB: width(valB),
       relativeGap: valA === null || valB === null || maxMag === 0 ? 0 : Math.abs(valA - valB) / maxMag,
-      winner: round.outcome === 'A' || round.outcome === 'B' ? round.outcome : 'none',
+      winner: mode === 'total' ? shownLead(valA, valB, metric.lowerIsBetter) : decidedLead(round.outcome),
       outcome: round.outcome,
     };
   });

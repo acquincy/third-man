@@ -1,0 +1,224 @@
+import { useEffect, useMemo, useState } from 'react';
+import { ChevronDown } from 'lucide-react';
+import { UCL_ID, countsAsMatch, type CompKey, type MatchLogEntry } from '../lib/stats';
+import { getPlayerDetail, otherCompsView, seasonStartOf, viewIn } from '../services/playerRepository';
+import type { Player } from '../types/player';
+
+interface SeasonTallyProps {
+  /** The player's default view. */
+  player: Player;
+  /** The competition the stats below are showing. */
+  comp: CompKey;
+  /** Shows a competition's numbers in the rest of the page. */
+  onSelectComp: (comp: CompKey) => void;
+  /** The card's rarity colour, for the "shown below" marker. */
+  accent: string;
+}
+
+interface CompRow {
+  id: string;
+  name: string;
+  apps: number;
+  goals: number;
+  assists: number;
+  minutes: number;
+  /** Set for a league or the Champions League: the page can show its full stats. */
+  comp?: CompKey;
+}
+
+const n = (v: number) => v.toLocaleString('en-US');
+
+/**
+ * The season at a glance: games, goals, assists and minutes across every club competition, with
+ * a toggle that opens the same numbers per competition (the league, the Champions League, then
+ * the cups and the rest). Picking the league or the Champions League switches the stats below.
+ */
+export function SeasonTally({ player, comp, onSelectComp, accent }: SeasonTallyProps) {
+  const [open, setOpen] = useState(false);
+  const [log, setLog] = useState<MatchLogEntry[] | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    setOpen(false);
+    setLog(null);
+    getPlayerDetail(player.id)
+      .then((detail) => {
+        if (!cancelled) setLog(detail.matchLog);
+      })
+      .catch(() => {
+        if (!cancelled) setLog([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [player.id]);
+
+  const total = viewIn(player, 'all')?.line ?? player.line;
+
+  const rows = useMemo(() => {
+    const out: CompRow[] = [];
+    const fromLine = (key: CompKey): CompRow | null => {
+      const view = viewIn(player, key);
+      if (!view || view.line.apps <= 0) return null;
+      const { apps, goals, assists, minutes } = view.line;
+      return { id: key, name: view.compLabel, apps, goals, assists, minutes, comp: key };
+    };
+    // Leagues first (the default one leads), then the Champions League.
+    const leagueKeys = player.scopes.filter((key) => key.startsWith('league:'));
+    for (const key of leagueKeys) {
+      const row = fromLine(key);
+      if (row) out.push(row);
+    }
+    if (player.lines.ucl) {
+      const row = fromLine('ucl');
+      if (row) out.push(row);
+    }
+
+    // Everything else from the match log, one row per competition, most games first.
+    const known = new Set<number>([UCL_ID, ...leagueKeys.map((key) => Number(key.slice('league:'.length)))]);
+    const seasonStart = seasonStartOf(player);
+    const others = new Map<string, CompRow>();
+    for (const m of log ?? []) {
+      if (m.intl || known.has(m.compId) || !countsAsMatch(m, { seasonStart })) continue;
+      const row = others.get(m.compName) ?? {
+        id: `other:${m.compName}`,
+        name: m.compName,
+        apps: 0,
+        goals: 0,
+        assists: 0,
+        minutes: 0,
+      };
+      row.apps += 1;
+      row.goals += m.goals;
+      row.assists += m.assists;
+      row.minutes += m.minutes;
+      others.set(m.compName, row);
+    }
+    if (others.size > 0) {
+      out.push(...[...others.values()].sort((a, b) => b.apps - a.apps || b.minutes - a.minutes));
+    } else if (log === null || log.length === 0) {
+      // No match log to split them: one row for everything outside the league and Europe.
+      const rest = otherCompsView(player);
+      if (rest) {
+        const { apps, goals, assists, minutes } = rest.line;
+        out.push({ id: 'other', name: 'Other competitions', apps, goals, assists, minutes });
+      }
+    }
+    return out;
+  }, [player, log]);
+
+  const figures = [
+    { label: total.apps === 1 ? 'Game' : 'Games', value: total.apps },
+    { label: total.goals === 1 ? 'Goal' : 'Goals', value: total.goals },
+    { label: total.assists === 1 ? 'Assist' : 'Assists', value: total.assists },
+    { label: 'Minutes', value: total.minutes },
+  ];
+
+  return (
+    <div className="rounded-xl border border-line bg-sunken/60 min-w-0">
+      <div className="px-4 pt-3.5 pb-3">
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 className="label-quiet text-ink-3">Season tally</h2>
+          <span className="text-meta text-ink-4">All competitions, club matches</span>
+        </div>
+        <dl className="mt-2.5 grid grid-cols-4 gap-2">
+          {figures.map((f) => (
+            <div key={f.label} className="min-w-0">
+              <dt className="sr-only">{f.label}</dt>
+              <dd className="font-editorial text-figure text-ink leading-none tabular-nums">{n(f.value)}</dd>
+              <span aria-hidden="true" className="block mt-1 text-meta text-ink-3">
+                {f.label}
+              </span>
+            </div>
+          ))}
+        </dl>
+      </div>
+
+      {rows.length > 0 && (
+        <>
+          <button
+            type="button"
+            onClick={() => setOpen((v) => !v)}
+            aria-expanded={open}
+            aria-controls="tally-by-competition"
+            className="w-full min-h-[44px] px-4 py-2.5 flex items-center justify-between gap-3 border-t border-line text-left text-xs font-medium text-ink-2 hover:text-ink hover:bg-overlay/60 transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-signal/60"
+          >
+            <span>By competition</span>
+            <span className="flex items-center gap-2 text-ink-4">
+              <span className="tabular-nums">{rows.length}</span>
+              <ChevronDown
+                className={`w-4 h-4 transition-transform duration-200 ${open ? 'rotate-180 text-ink' : ''}`}
+                strokeWidth={1.75}
+              />
+            </span>
+          </button>
+
+          {open && (
+            <div id="tally-by-competition" className="border-t border-line pb-1.5">
+              <div
+                aria-hidden="true"
+                className="grid grid-cols-[minmax(0,1fr)_2.5rem_2rem_2rem_3.25rem] gap-2 px-4 pt-2.5 pb-1 text-meta text-ink-4"
+              >
+                <span>Competition</span>
+                <span className="text-right">Games</span>
+                <span className="text-right">G</span>
+                <span className="text-right">A</span>
+                <span className="text-right">Min</span>
+              </div>
+              <ul>
+                {rows.map((row) => {
+                  const shown = row.comp === comp;
+                  const cells = (
+                    <>
+                      <span className="min-w-0 flex items-center gap-2">
+                        <span className="truncate text-ink">{row.name}</span>
+                        {shown && (
+                          <span
+                            className="shrink-0 inline-flex items-center h-5 px-1.5 rounded-full text-meta font-medium"
+                            style={{
+                              color: accent,
+                              backgroundColor: `color-mix(in srgb, ${accent} 16%, transparent)`,
+                              boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${accent} 45%, transparent)`,
+                            }}
+                          >
+                            Stats below
+                          </span>
+                        )}
+                      </span>
+                      <span className="text-right text-ink-2">{row.apps}</span>
+                      <span className="text-right font-semibold text-ink">{row.goals}</span>
+                      <span className="text-right font-semibold text-ink">{row.assists}</span>
+                      <span className="text-right text-ink-3">{n(row.minutes)}</span>
+                    </>
+                  );
+                  const grid =
+                    'w-full grid grid-cols-[minmax(0,1fr)_2.5rem_2rem_2rem_3.25rem] items-center gap-2 px-4 py-2 text-xs tabular-nums text-left';
+                  return (
+                    <li key={row.id}>
+                      {row.comp ? (
+                        <button
+                          type="button"
+                          onClick={() => onSelectComp(row.comp!)}
+                          aria-pressed={shown}
+                          title={shown ? undefined : `Show ${row.name} stats below`}
+                          className={`${grid} min-h-[44px] sm:min-h-0 hover:bg-overlay/60 transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-signal/60`}
+                        >
+                          {cells}
+                        </button>
+                      ) : (
+                        <div className={grid}>{cells}</div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+              <p className="px-4 pt-1.5 pb-1 text-meta text-ink-4">
+                Tap the league or the Champions League to see its full stats below.
+              </p>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

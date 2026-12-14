@@ -86,6 +86,10 @@
 
   /* Second side in a head-to-head; never used for tiers */
   --color-rival: #5ab8ff;
+
+  /* In-form board: the hottest players, and the ones on the rise */
+  --color-hot: #ff8a3d;
+  --color-rise: #3ddc97;
 }
 
 @layer base {

@@ -105,6 +105,64 @@ export interface FormLeader {
   rating: number | null;
   minutes: number;
   matches: number;
+  /** Goals + assists gained on the window before; set for risers. */
+  gain: number | null;
+}
+
+export interface InFormBoardData {
+  /** 'days30' when the data has 30-day windows; older data falls back to each player's last five. */
+  window: 'days30' | 'last5';
+  /** The most goals and assists in the window. */
+  hot: FormLeader[];
+  /** Players producing clearly more than in the window before, who are not already in `hot`. */
+  rising: FormLeader[];
+}
+
+const MIN_WINDOW_MINUTES = 180;
+const MIN_RISE = 2;
+
+const byOutput = (a: FormLeader, b: FormLeader) =>
+  b.goals + b.assists - (a.goals + a.assists) || (b.rating ?? 0) - (a.rating ?? 0) || a.minutes - b.minutes;
+
+/**
+ * The home page's in-form board, big five outfield players only. With 30-day windows in the
+ * data: the hottest players by goals and assists in the last 30 days (two games and 180 minutes
+ * at least), then the risers, ranked by how many more goals and assists they have than in the
+ * 30 days before (two more at least; they must have played in both windows).
+ */
+export function inFormBoard(players: Player[], hotLimit = 6, risingLimit = 4): InFormBoardData {
+  const outfield = big5(players).filter((p) => p.roleGroup !== 'GK');
+  if (!outfield.some((p) => p.form30)) {
+    return { window: 'last5', hot: inFormLeaders(players, hotLimit), rising: [] };
+  }
+
+  const eligible = outfield.filter(
+    (p) => p.form30 !== null && p.form30.matches >= 2 && p.form30.minutes >= MIN_WINDOW_MINUTES
+  );
+  const leaders = eligible.map((player): FormLeader => {
+    const f = player.form30!;
+    const prev = player.prev30;
+    return {
+      player,
+      goals: f.goals,
+      assists: f.assists,
+      rating: f.avgRating,
+      minutes: f.minutes,
+      matches: f.matches,
+      gain: prev && prev.minutes >= 90 ? f.goals + f.assists - (prev.goals + prev.assists) : null,
+    };
+  });
+
+  const hot = leaders
+    .filter((l) => l.goals + l.assists > 0)
+    .sort(byOutput)
+    .slice(0, hotLimit);
+  const hotIds = new Set(hot.map((l) => l.player.id));
+  const rising = leaders
+    .filter((l) => !hotIds.has(l.player.id) && l.gain !== null && l.gain >= MIN_RISE)
+    .sort((a, b) => (b.gain ?? 0) - (a.gain ?? 0) || byOutput(a, b))
+    .slice(0, risingLimit);
+  return { window: 'days30', hot, rising };
 }
 
 /**
@@ -123,14 +181,10 @@ export function inFormLeaders(players: Player[], limit = 6): FormLeader[] {
         rating: f.avgRating,
         minutes: f.minutes,
         matches: f.matches,
+        gain: null,
       };
     })
     .filter((r) => r.goals + r.assists > 0)
-    .sort(
-      (a, b) =>
-        b.goals + b.assists - (a.goals + a.assists) ||
-        (b.rating ?? 0) - (a.rating ?? 0) ||
-        a.minutes - b.minutes
-    )
+    .sort(byOutput)
     .slice(0, limit);
 }

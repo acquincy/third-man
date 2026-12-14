@@ -40,14 +40,21 @@ export function DebateOfTheWeek({ debate, onOpen, onOpenProfile }: DebateOfTheWe
   useEffect(() => setRevealed(false), [debate.id]);
 
   // Both players in the same kind of competition: their leagues where both have one.
-  const { playerA, playerB, score, verdict } = useMemo(() => {
+  const { playerA, playerB, verdict } = useMemo(() => {
     const kind = resolveVsScope(debate.playerA, debate.playerB, 'league');
     const a = viewForKind(debate.playerA, kind) ?? debate.playerA;
     const b = viewForKind(debate.playerB, kind) ?? debate.playerB;
     const { result } = scoreMatchup(a, b);
-    return { playerA: a, playerB: b, score: result.score, verdict: result.verdict };
+    return { playerA: a, playerB: b, verdict: result.verdict };
   }, [debate]);
-  const decided = score.a + score.b + score.draws;
+  // ">" when the left player is ahead, "<" when the right one is, "=" when nothing splits them.
+  const symbol = verdict.winner === 'A' ? '>' : verdict.winner === 'B' ? '<' : '=';
+  const symbolLabel =
+    verdict.winner === 'A'
+      ? `${playerA.lastName} is ahead of ${playerB.lastName}`
+      : verdict.winner === 'B'
+        ? `${playerB.lastName} is ahead of ${playerA.lastName}`
+        : `${playerA.lastName} and ${playerB.lastName} are level`;
 
   return (
     <section
@@ -74,26 +81,21 @@ export function DebateOfTheWeek({ debate, onOpen, onOpenProfile }: DebateOfTheWe
             <>
               <div
                 role="img"
-                aria-label={`Rounds won out of ${decided}: ${playerA.lastName} ${score.a}, ${playerB.lastName} ${score.b}${
-                  score.draws > 0 ? `, ${score.draws} drawn` : ''
+                aria-label={symbolLabel}
+                className={`font-score leading-none select-none text-[clamp(4rem,11vw,6.5rem)] ${
+                  verdict.winner === 'A' ? 'text-signal' : verdict.winner === 'B' ? 'text-rival' : 'text-ink-3'
                 }`}
-                className="font-score text-ink leading-none tabular-nums select-none text-[clamp(4rem,11vw,6.5rem)]"
               >
-                {score.a}
-                <span className="text-ink-4 mx-[0.08em]">–</span>
-                {score.b}
+                {symbol}
               </div>
-              {score.draws > 0 && (
-                <p className="mt-1 text-body text-ink-3 tabular-nums">({score.draws} drawn)</p>
-              )}
-              <p className="mt-3 font-editorial text-figure leading-[0.95] text-signal">{verdict.headline}</p>
+              <p className="mt-3 font-editorial text-figure leading-[0.95] text-ink">{verdict.headline}</p>
               <p className="mt-2 text-body text-ink-2 leading-snug max-w-[40ch] mx-auto">{verdict.line}</p>
               <button
                 type="button"
                 onClick={() => onOpen(playerA, playerB)}
                 className="mt-4 inline-flex items-center justify-center gap-1.5 h-11 sm:h-10 px-4 text-body font-semibold bg-ink hover:bg-white text-signal-ink rounded-lg transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal/60"
               >
-                See every round
+                See every stat
                 <ArrowRight className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
               </button>
             </>
@@ -103,17 +105,17 @@ export function DebateOfTheWeek({ debate, onOpen, onOpenProfile }: DebateOfTheWe
                 aria-hidden="true"
                 className="font-score text-ink-4 leading-none select-none text-[clamp(4rem,11vw,6.5rem)]"
               >
-                ?<span className="mx-[0.08em]">–</span>?
+                ?
               </div>
               <p className="mt-2 text-body text-ink-3 leading-snug max-w-[34ch] mx-auto">
-                Pick your side first. The score is how many rounds each wins on this season&apos;s numbers.
+                Pick your side first, then see who this season&apos;s numbers put ahead.
               </p>
               <button
                 type="button"
                 onClick={() => setRevealed(true)}
                 className="mt-4 inline-flex items-center justify-center h-11 px-5 text-body font-semibold bg-signal hover:brightness-110 text-signal-ink rounded-lg transition-[filter] duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-ink/70"
               >
-                Reveal the score
+                Reveal who&apos;s ahead
               </button>
             </>
           )}
