@@ -88,7 +88,7 @@
 
   /* ---- The track and the bar ---------------------------------------------
      --now and --prev are percentages of the shared scale; --inform-scale is the
-     scale's end in goals + assists per 90, for the whole-number rules; --step
+     number of tick steps across the scale, for the rules behind the bars; --step
      runs 0 (the leader) to 1 (the last row) and sets the bar's colour. */
 
   .inform-track {

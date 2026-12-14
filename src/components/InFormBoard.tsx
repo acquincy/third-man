@@ -29,7 +29,9 @@ const decimal = (n: number | null, digits = 1) => (n === null ? '–' : n.toFixe
 const signed = (n: number) => `${n < 0 ? '−' : '+'}${Math.abs(n).toFixed(2)}`;
 /** A change this small prints as 0.00, so it is neither a rise nor a dip. */
 const isFlat = (n: number) => Math.abs(n) < 0.005;
-const pct = (value: number, max: number) => `${Math.min(100, Math.max(0, (value / max) * 100))}%`;
+/** Where a figure sits on a scale that runs from lo to hi, as a CSS percentage. */
+const pct = (value: number, hi: number, lo = 0) =>
+  `${Math.min(100, Math.max(0, ((value - lo) / (hi - lo || 1)) * 100))}%`;
 
 const GAP = 8;
 /** A bar at least this share of the scale carries its figure inside its end; a shorter one, just past it. */
@@ -147,7 +149,7 @@ function FormCard({
  * opens the profile (on touch the first tap opens the card, the second the profile).
  */
 export function InFormBoard({ board, onOpenProfile }: InFormBoardProps) {
-  const { leaders, window: span, scaleMax } = board;
+  const { leaders, window: span } = board;
   const [active, setActive] = useState<ActiveCard | null>(null);
   const rows = useRef(new Map<string, HTMLButtonElement>());
   /** What kind of pointer went down last, so a tap is told from a click and from Enter. */
@@ -178,8 +180,17 @@ export function InFormBoard({ board, onOpenProfile }: InFormBoardProps) {
   const days30 = span === 'days30';
   const windowLabel = days30 ? 'Last 30 days' : 'Last 5 games';
   const windowWords = days30 ? 'the last 30 days' : 'the last five club games';
-  // Zero is not printed: the bars start there.
-  const ticks = Array.from({ length: Math.floor(scaleMax) }, (_, i) => i + 1);
+  // The scale is cut to the leaders' own range and counted in tenths, so the gap between first
+  // and tenth shows in the bars: the shortest bar is about half the length of the longest.
+  const rates = leaders.map((l) => l.per90);
+  const top = Math.max(...rates);
+  const low = Math.min(...rates);
+  const lo = Math.max(0, Math.floor((low - Math.max(top - low, 0.2)) * 10) / 10);
+  const hi = Math.max(Math.ceil(top * 10 + 0.5) / 10, lo + 0.2);
+  const tenths = Math.round((hi - lo) * 10);
+  const every = tenths > 16 ? 5 : tenths > 8 ? 2 : 1;
+  const ticks: number[] = [];
+  for (let i = Math.round(lo * 10) + every; i <= Math.round(hi * 10); i += every) ticks.push(i / 10);
   const activeLeader = active ? leaders.find((l) => l.player.id === active.id) : undefined;
 
   return (
@@ -195,7 +206,8 @@ export function InFormBoard({ board, onOpenProfile }: InFormBoardProps) {
           <p>
             This chart covers {days30 ? 'the last 30 days' : 'the last five games'}. Each bar is goals + assists per
             90 minutes in that time, club matches in every competition. The figure is printed on the bar. All bars
-            share one scale, and the greenest bar is the leader.
+            share one scale, cut to the leaders' range and counted in tenths so the gaps between them show. It does
+            not start at zero. The greenest bar is the leader.
           </p>
           {days30 ? (
             <>
@@ -222,7 +234,7 @@ export function InFormBoard({ board, onOpenProfile }: InFormBoardProps) {
         </InfoPopover>
       </header>
 
-      <div className="panel panel-pad inform" style={{ '--inform-scale': scaleMax } as CSSProperties}>
+      <div className="panel panel-pad inform" style={{ '--inform-scale': ticks.length ? (hi - lo) / (ticks[0] - lo) : 1 } as CSSProperties}>
         <ol className="inform-chart">
           {leaders.map((leader, index) => {
             const { player, per90, prevPer90, change, goals, assists } = leader;
@@ -234,14 +246,14 @@ export function InFormBoard({ board, onOpenProfile }: InFormBoardProps) {
               change === null || flat
                 ? ''
                 : `, ${rise ? 'up' : 'down'} ${rate(Math.abs(change))} on the 30 days before`;
-            const share = scaleMax > 0 ? per90 / scaleMax : 0;
-            const prevShare = prevPer90 !== null && scaleMax > 0 ? prevPer90 / scaleMax : null;
+            const share = (per90 - lo) / (hi - lo);
+            const prevShare = prevPer90 !== null ? (prevPer90 - lo) / (hi - lo) : null;
             const notch = prevShare !== null && prevShare > 0.01 ? (prevShare <= share ? 'in' : 'out') : null;
             const rowStyle = {
-              '--now': pct(per90, scaleMax),
+              '--now': pct(per90, hi, lo),
               '--step': leaders.length > 1 ? index / (leaders.length - 1) : 0,
               '--i': index,
-              ...(prevPer90 !== null ? { '--prev': pct(prevPer90, scaleMax) } : null),
+              ...(prevPer90 !== null && prevShare !== null && prevShare > 0.01 ? { '--prev': pct(prevPer90, hi, lo) } : null),
             } as CSSProperties;
 
             return (
@@ -325,10 +337,10 @@ export function InFormBoard({ board, onOpenProfile }: InFormBoardProps) {
               <span
                 key={t}
                 className="tick-chip"
-                style={{ left: pct(t, scaleMax) }}
-                data-edge={t === 0 ? 'start' : t === scaleMax ? 'end' : undefined}
+                style={{ left: pct(t, hi, lo) }}
+                data-edge={t === hi ? 'end' : undefined}
               >
-                {t}
+                {t.toFixed(1)}
               </span>
             ))}
           </div>
